@@ -1,7 +1,7 @@
 {
   "procedure": "docs/qualification/verification-review.md",
   "campaign": "evidence/2026-12-19/github-72209eb-exact-accepted.json",
-  "reviewed_on": "2026-12-20",
+  "reviewed_on": "2026-12-21",
   "reviews": [
     {
       "id": "FMT.OCI.REPLICATION",
@@ -2453,6 +2453,1050 @@
         "denial with fall-back, delete and undelete, and keep-one retention with stock clawhub",
         "no open defect affects the row"
       ]
+    },
+    {
+      "id": "FMT.APT.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestAPTGovernanceWithStockAPT",
+        "TestAPTProxyOfThePublicDebianArchiveWithStockAPT",
+        "TestAPTProxyWithStockAPT"
+      ]
+    },
+    {
+      "id": "FMT.APT.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestAPTGovernanceWithStockAPT",
+        "TestAPTProxyOfThePublicDebianArchiveWithStockAPT",
+        "TestAPTProxyWithStockAPT"
+      ]
+    },
+    {
+      "id": "FMT.RPM.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestRPMProxyFillOutlivesAClientThatGaveUpWithStockDNF",
+        "TestRPMProxyOfThePublicFedoraMirrorWithStockDNF",
+        "TestRPMProxyWithStockDNF",
+        "TestRPMRepositoriesWithStockDNF",
+        "TestRPMSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.RPM.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestRPMProxyFillOutlivesAClientThatGaveUpWithStockDNF",
+        "TestRPMProxyOfThePublicFedoraMirrorWithStockDNF",
+        "TestRPMProxyWithStockDNF",
+        "TestRPMRepositoriesWithStockDNF",
+        "TestRPMSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.RPM.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestRPMProxyFillOutlivesAClientThatGaveUpWithStockDNF",
+        "TestRPMProxyOfThePublicFedoraMirrorWithStockDNF",
+        "TestRPMProxyWithStockDNF",
+        "TestRPMRepositoriesWithStockDNF",
+        "TestRPMSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.APK.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestAPKProxyOfThePublicAlpineMirrorWithStockApk",
+        "TestAPKProxyWithStockApk",
+        "TestAPKRepositoriesWithStockApk",
+        "TestAPKSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.APK.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestAPKProxyOfThePublicAlpineMirrorWithStockApk",
+        "TestAPKProxyWithStockApk",
+        "TestAPKRepositoriesWithStockApk",
+        "TestAPKSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.APK.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestAPKProxyOfThePublicAlpineMirrorWithStockApk",
+        "TestAPKProxyWithStockApk",
+        "TestAPKRepositoriesWithStockApk",
+        "TestAPKSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.OPKG.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestOPKGFeedsWithStockOpkg",
+        "TestOPKGProxyWithStockOpkg",
+        "TestOPKGSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.OPKG.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestOPKGFeedsWithStockOpkg",
+        "TestOPKGProxyWithStockOpkg",
+        "TestOPKGSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.OPKG.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestOPKGFeedsWithStockOpkg",
+        "TestOPKGProxyWithStockOpkg",
+        "TestOPKGSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.NIX.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestNixCachesWithStockNix",
+        "TestNixProxyWithStockNix",
+        "TestNixReleasePromotionWithStockNix",
+        "TestNixRetentionKeepsClosuresWithStockNix",
+        "TestNixSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.NIX.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestNixCachesWithStockNix",
+        "TestNixProxyWithStockNix",
+        "TestNixReleasePromotionWithStockNix",
+        "TestNixRetentionKeepsClosuresWithStockNix",
+        "TestNixSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.NIX.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Keep-one retired the older application but preserved the exact older library path referenced by the retained application. Nix still substituted the closure after retirement. Physical collection was outside this check.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestNixCachesWithStockNix",
+        "TestNixProxyWithStockNix",
+        "TestNixReleasePromotionWithStockNix",
+        "TestNixRetentionKeepsClosuresWithStockNix",
+        "TestNixSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.VAGRANT.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64. Vagrant has no native Linux arm64 build.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestVagrantBoxesWithStockVagrant",
+        "TestVagrantProxyWithStockVagrant",
+        "TestVagrantReleasePromotionWithStockVagrant",
+        "TestVagrantSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.VAGRANT.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64. Vagrant has no native Linux arm64 build.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestVagrantBoxesWithStockVagrant",
+        "TestVagrantProxyWithStockVagrant",
+        "TestVagrantReleasePromotionWithStockVagrant",
+        "TestVagrantSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.VAGRANT.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64. Vagrant has no native Linux arm64 build.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestVagrantBoxesWithStockVagrant",
+        "TestVagrantProxyWithStockVagrant",
+        "TestVagrantReleasePromotionWithStockVagrant",
+        "TestVagrantSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.P2.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestP2GroupOwnersAndRetentionWithStockTycho",
+        "TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho",
+        "TestP2RepositoriesWithStockTycho",
+        "TestP2SurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.P2.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestP2GroupOwnersAndRetentionWithStockTycho",
+        "TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho",
+        "TestP2RepositoriesWithStockTycho",
+        "TestP2SurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.P2.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestP2GroupOwnersAndRetentionWithStockTycho",
+        "TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho",
+        "TestP2RepositoriesWithStockTycho",
+        "TestP2SurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.BOWER.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestBowerRepositoriesWithStockBower",
+        "TestBowerSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.BOWER.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestBowerRepositoriesWithStockBower",
+        "TestBowerSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.BOWER.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestBowerRepositoriesWithStockBower",
+        "TestBowerSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.VCS.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted push published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestVCSRepositoriesWithStockGit",
+        "TestVCSSurviveDaemonRestartAndInterruptedPush"
+      ]
+    },
+    {
+      "id": "FMT.VCS.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestVCSRepositoriesWithStockGit",
+        "TestVCSSurviveDaemonRestartAndInterruptedPush"
+      ]
+    },
+    {
+      "id": "FMT.VCS.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The client lost access on credential revocation, a reader could not publish, and the other tenant could not read the same package.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestVCSRepositoriesWithStockGit",
+        "TestVCSSurviveDaemonRestartAndInterruptedPush"
+      ]
+    },
+    {
+      "id": "FMT.VCS.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestVCSRepositoriesWithStockGit",
+        "TestVCSSurviveDaemonRestartAndInterruptedPush"
+      ]
+    },
+    {
+      "id": "FMT.P2.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Tycho resolved governed bundles through the proxy and used the cache during an outage within the stale window. The Eclipse site exercised composite and compressed indexes.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestP2GroupOwnersAndRetentionWithStockTycho",
+        "TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho",
+        "TestP2RepositoriesWithStockTycho",
+        "TestP2SurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.SKILLS.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The first member holding the name or path kept ownership through a denial. The client could not install the lower copy, and the stock client could resolve the owner before denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestSkillsGroupWithProxyMembersWithStockClawHub",
+        "TestSkillsProxyOfClawHubWithStockClawHub",
+        "TestSkillsProxyWithStockClawHub",
+        "TestSkillsRepositoriesWithStockClawHub",
+        "TestSkillsSurviveDaemonRestartAndInterruptedUploads"
+      ]
+    },
+    {
+      "id": "FMT.SKILLS.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The stock ClawHub client installed the exact cached package during an upstream outage within the stale window. Review and denial still withheld it.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestSkillsGroupWithProxyMembersWithStockClawHub",
+        "TestSkillsProxyOfClawHubWithStockClawHub",
+        "TestSkillsProxyWithStockClawHub",
+        "TestSkillsRepositoriesWithStockClawHub",
+        "TestSkillsSurviveDaemonRestartAndInterruptedUploads"
+      ]
+    },
+    {
+      "id": "FMT.PUPPET.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestPuppetForgePublishWithStockCurlAndPuppet",
+        "TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet",
+        "TestPuppetModuleRepositoryWithStockPuppet",
+        "TestPuppetProxyOfThePublicForgeWithStockPuppet",
+        "TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet",
+        "TestPuppetRepositoryAuthorizationWithStockPuppet",
+        "TestPuppetRepositoryLifecycleWithStockPuppet",
+        "TestPuppetRepositorySearchWithCurl",
+        "TestPuppetSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.PUPPET.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The client lost access on credential revocation, a reader could not publish, and the other tenant could not read the same package.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestPuppetForgePublishWithStockCurlAndPuppet",
+        "TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet",
+        "TestPuppetModuleRepositoryWithStockPuppet",
+        "TestPuppetProxyOfThePublicForgeWithStockPuppet",
+        "TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet",
+        "TestPuppetRepositoryAuthorizationWithStockPuppet",
+        "TestPuppetRepositoryLifecycleWithStockPuppet",
+        "TestPuppetRepositorySearchWithCurl",
+        "TestPuppetSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.PUPPET.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestPuppetForgePublishWithStockCurlAndPuppet",
+        "TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet",
+        "TestPuppetModuleRepositoryWithStockPuppet",
+        "TestPuppetProxyOfThePublicForgeWithStockPuppet",
+        "TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet",
+        "TestPuppetRepositoryAuthorizationWithStockPuppet",
+        "TestPuppetRepositoryLifecycleWithStockPuppet",
+        "TestPuppetRepositorySearchWithCurl",
+        "TestPuppetSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.BAZEL.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An interrupted upload published no usable version. After a complete publication and daemon restart the stock client retrieved the original content.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel",
+        "TestBazelGroupWithProxyMemberWithStockBazel",
+        "TestBazelHostedPatchesWithStockBazel",
+        "TestBazelProxyAppliesPatchesAndOverlaysFromARedirectingRegistry",
+        "TestBazelProxyOfTheBazelCentralRegistryWithStockBazel",
+        "TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel",
+        "TestBazelRegistryAuthorizationWithStockBazel",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestBazelRegistrySearchWithCurl",
+        "TestBazelRegistryWithStockBazel",
+        "TestBazelSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.BAZEL.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The client lost access on credential revocation, a reader could not publish, and the other tenant could not read the same package.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel",
+        "TestBazelGroupWithProxyMemberWithStockBazel",
+        "TestBazelHostedPatchesWithStockBazel",
+        "TestBazelProxyAppliesPatchesAndOverlaysFromARedirectingRegistry",
+        "TestBazelProxyOfTheBazelCentralRegistryWithStockBazel",
+        "TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel",
+        "TestBazelRegistryAuthorizationWithStockBazel",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestBazelRegistrySearchWithCurl",
+        "TestBazelRegistryWithStockBazel",
+        "TestBazelSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.BAZEL.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Denial and retirement removed the version from resolution. Keep-one retention retired the older version and restore made it usable again.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel",
+        "TestBazelGroupWithProxyMemberWithStockBazel",
+        "TestBazelHostedPatchesWithStockBazel",
+        "TestBazelProxyAppliesPatchesAndOverlaysFromARedirectingRegistry",
+        "TestBazelProxyOfTheBazelCentralRegistryWithStockBazel",
+        "TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel",
+        "TestBazelRegistryAuthorizationWithStockBazel",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestBazelRegistrySearchWithCurl",
+        "TestBazelRegistryWithStockBazel",
+        "TestBazelSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.PUPPET.SEARCH",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Forge v3 search by name, owner and summary omitted denied versions and other tenants. OpenVox has no search command, so curl exercised discovery and Puppet exercised installation.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestPuppetForgePublishWithStockCurlAndPuppet",
+        "TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet",
+        "TestPuppetModuleRepositoryWithStockPuppet",
+        "TestPuppetProxyOfThePublicForgeWithStockPuppet",
+        "TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet",
+        "TestPuppetRepositoryAuthorizationWithStockPuppet",
+        "TestPuppetRepositoryLifecycleWithStockPuppet",
+        "TestPuppetRepositorySearchWithCurl",
+        "TestPuppetSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.PUPPET.REPLICATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "OpenVox installed the module and dependency from an independent read-only installation. Source denial withdrew the dependency and stopped the next install.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestPuppetForgePublishWithStockCurlAndPuppet",
+        "TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet",
+        "TestPuppetModuleRepositoryWithStockPuppet",
+        "TestPuppetProxyOfThePublicForgeWithStockPuppet",
+        "TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet",
+        "TestPuppetRepositoryAuthorizationWithStockPuppet",
+        "TestPuppetRepositoryLifecycleWithStockPuppet",
+        "TestPuppetRepositorySearchWithCurl",
+        "TestPuppetSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsPuppetModulesWithStockPuppet",
+        "TestReplicationPullsPuppetModulesWithStockPuppet"
+      ]
+    },
+    {
+      "id": "FMT.COCOAPODS.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Trunk publication and lint ran with Xcode. A restart served the published archive unchanged and an interrupted upload left no installable pod.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64. All six CocoaPods journeys also passed on macOS arm64 with Xcode.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsProxyOfThePublicCDNWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestCocoaPodsTrunkPushWithStockPod"
+      ]
+    },
+    {
+      "id": "FMT.COCOAPODS.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The public CDN supplied git sources cached as archives. Offline reads respected both the stale window and must-revalidate.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64. All six CocoaPods journeys also passed on macOS arm64 with Xcode.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsProxyOfThePublicCDNWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestCocoaPodsTrunkPushWithStockPod"
+      ]
+    },
+    {
+      "id": "FMT.COCOAPODS.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The trunk-published pod resolved through a group. Namespace ownership and review withheld disallowed members.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64. All six CocoaPods journeys also passed on macOS arm64 with Xcode.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsProxyOfThePublicCDNWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestCocoaPodsTrunkPushWithStockPod"
+      ]
+    },
+    {
+      "id": "FMT.COCOAPODS.SEARCH",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Authorized search found the trunk-published version and omitted a separate denied podspec.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64. All six CocoaPods journeys also passed on macOS arm64 with Xcode.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsProxyOfThePublicCDNWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestCocoaPodsTrunkPushWithStockPod"
+      ]
+    },
+    {
+      "id": "FMT.COCOAPODS.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "A reader could not push, revocation stopped access and another tenant could not publish into this repository.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64. All six CocoaPods journeys also passed on macOS arm64 with Xcode.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsProxyOfThePublicCDNWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestCocoaPodsTrunkPushWithStockPod"
+      ]
+    },
+    {
+      "id": "FMT.COCOAPODS.REPLICATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The replica served the trunk-published source through pod install in another tenant. A separate pod graph covered dependencies.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64. All six CocoaPods journeys also passed on macOS arm64 with Xcode.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsProxyOfThePublicCDNWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestCocoaPodsTrunkPushWithStockPod"
+      ]
+    },
+    {
+      "id": "FMT.COCOAPODS.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "Show keep-one retention with a stock client. The trunk and governance journeys covered manual retirement and restore only."
+      ]
+    },
+    {
+      "id": "FMT.P2.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "Show a reader refused bundle publication. Tycho did stop on credential revocation and the other tenant did not resolve the bundle."
+      ]
+    },
+    {
+      "id": "FMT.BOWER.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "Show a reader refused archive publication. Revocation and tenant isolation passed with stock Bower."
+      ]
+    },
+    {
+      "id": "FMT.LUAROCKS.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock LuaRocks published and installed signed rocks. A separate process recovered after an interrupted publication.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestLuaRocksAPIKeyIsTakenOnlyFromTheUploadPath",
+        "TestLuaRocksBinaryRocksWithStockLuaRocks",
+        "TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants",
+        "TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks",
+        "TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage",
+        "TestLuaRocksSignaturesWithStockLuaRocksAndGPG",
+        "TestLuaRocksSurviveDaemonRestartAndInterruptedUpload",
+        "TestLuaRocksToolVersionNeedsNoCredential",
+        "TestLuaRocksVersionIDIsStableAndDistinct",
+        "TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants"
+      ]
+    },
+    {
+      "id": "FMT.LUAROCKS.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The proxy preserved rock signatures for the client and checked archive digests and policy across outages.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestLuaRocksAPIKeyIsTakenOnlyFromTheUploadPath",
+        "TestLuaRocksBinaryRocksWithStockLuaRocks",
+        "TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants",
+        "TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks",
+        "TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage",
+        "TestLuaRocksSignaturesWithStockLuaRocksAndGPG",
+        "TestLuaRocksSurviveDaemonRestartAndInterruptedUpload",
+        "TestLuaRocksToolVersionNeedsNoCredential",
+        "TestLuaRocksVersionIDIsStableAndDistinct",
+        "TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants"
+      ]
+    },
+    {
+      "id": "FMT.LUAROCKS.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Ordered member ownership survived a daemon restart. The group preserved signature files and failed closed on denial.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestLuaRocksAPIKeyIsTakenOnlyFromTheUploadPath",
+        "TestLuaRocksBinaryRocksWithStockLuaRocks",
+        "TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants",
+        "TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks",
+        "TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage",
+        "TestLuaRocksSignaturesWithStockLuaRocksAndGPG",
+        "TestLuaRocksSurviveDaemonRestartAndInterruptedUpload",
+        "TestLuaRocksToolVersionNeedsNoCredential",
+        "TestLuaRocksVersionIDIsStableAndDistinct",
+        "TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants"
+      ]
+    },
+    {
+      "id": "FMT.TERRAFORM.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Signed providers and modules resolved with stock clients. The hosted network mirror worked with Terraform and OpenTofu and restart preserved the published bytes.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestTerraformGroupWithStockOpenTofuOwnsModulesAndProvidersAcrossPolicyAndTenants",
+        "TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants",
+        "TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform",
+        "TestTerraformProviderRegistryWithStockOpenTofuSignaturesPolicyAndTenants",
+        "TestTerraformProxyCachesGitModulesWithStockOpenTofu",
+        "TestTerraformProxyOfThePublicRegistriesServesGitModulesWithStockOpenTofu",
+        "TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyAndOutage",
+        "TestTerraformSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.TERRAFORM.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Git module locations resolved through the public and controlled upstreams. The proxy governed the captured module and provider bytes through an outage.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestTerraformGroupWithStockOpenTofuOwnsModulesAndProvidersAcrossPolicyAndTenants",
+        "TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants",
+        "TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform",
+        "TestTerraformProviderRegistryWithStockOpenTofuSignaturesPolicyAndTenants",
+        "TestTerraformProxyCachesGitModulesWithStockOpenTofu",
+        "TestTerraformProxyOfThePublicRegistriesServesGitModulesWithStockOpenTofu",
+        "TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyAndOutage",
+        "TestTerraformSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.TERRAFORM.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The group retained provider and module ownership across a daemon restart and stopped resolution on denial at the owner.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestTerraformGroupWithStockOpenTofuOwnsModulesAndProvidersAcrossPolicyAndTenants",
+        "TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants",
+        "TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform",
+        "TestTerraformProviderRegistryWithStockOpenTofuSignaturesPolicyAndTenants",
+        "TestTerraformProxyCachesGitModulesWithStockOpenTofu",
+        "TestTerraformProxyOfThePublicRegistriesServesGitModulesWithStockOpenTofu",
+        "TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyAndOutage",
+        "TestTerraformSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.ANSIBLE.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Galaxy resolved collections from the owning member. Replication copied the owner\u2019s archive, a second pass changed nothing and denial withdrew it.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestAnsibleCollectionSignaturesWithStockGalaxyAndGPG",
+        "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants",
+        "TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy",
+        "TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart",
+        "TestAnsibleRolesWithStockGalaxyAcrossPolicyLifecycleAndTenants",
+        "TestAnsibleSurviveDaemonRestartAndInterruptedUpload",
+        "TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy"
+      ]
+    },
+    {
+      "id": "FMT.RUBYGEMS.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Grouped gem search returned only the owner\u2019s version. Replication served the same archive and withdrew it on denial. The restart journey also passed.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestReplicationPullsRubyGemsGroupGemsWithStockGem",
+        "TestRubyGemsGroupWithStockGemAndBundlerOwnsNamesAcrossPolicyAndTenants",
+        "TestRubyGemsProxyMaturityFromUpstreamPublicationTimesWithStockGem",
+        "TestRubyGemsProxyOfRubyGemsOrgWithStockBundler",
+        "TestRubyGemsProxyVersionsWithholdWhatPolicyWithholdsWithStockGem",
+        "TestRubyGemsProxyWithStockGemAndBundlerPinsUpstreamDigests",
+        "TestRubyGemsSignaturesWithStockGem",
+        "TestRubyGemsSurviveDaemonRestartAndInterruptedPush",
+        "TestRubyGemsWithStockGemAndBundlerAcrossPolicyLifecycleAndTenants",
+        "TestRubyGemsWithheldHelpers"
+      ]
+    },
+    {
+      "id": "FMT.GIT-LFS.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Git LFS switched remotes during an outage under the configured failover policy. Lock listing and interrupted cache fill recovery passed.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestGitLFSGroupFailsOverBetweenRemotesWithStockGitLFS",
+        "TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts",
+        "TestGitLFSLocksThroughProxyAndGroupWithStockGitLFS",
+        "TestGitLFSLocksWithStockGitLFS",
+        "TestGitLFSProxyOfAPublicGitHostWithStockGitLFS",
+        "TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage",
+        "TestGitLFSSurviveDaemonRestartAndInterruptedTransfer",
+        "TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants",
+        "TestReplicationPullsGitLFSProxyObjectsWithStockGitLFS"
+      ]
+    },
+    {
+      "id": "FMT.GIT-LFS.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The public Git host, lock listing, outage, authorization, cache restart and replica journeys passed with exact LFS objects.",
+        "The listed Linux tests passed in both phases on Linux amd64 and arm64.",
+        "The stock-client record and these journeys cover content, access, tenant isolation, denial and recovery for this operation. No open defect was found affecting the reviewed behavior."
+      ],
+      "server_tests": [
+        "TestGitLFSGroupFailsOverBetweenRemotesWithStockGitLFS",
+        "TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts",
+        "TestGitLFSLocksThroughProxyAndGroupWithStockGitLFS",
+        "TestGitLFSLocksWithStockGitLFS",
+        "TestGitLFSProxyOfAPublicGitHostWithStockGitLFS",
+        "TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage",
+        "TestGitLFSSurviveDaemonRestartAndInterruptedTransfer",
+        "TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants",
+        "TestReplicationPullsGitLFSProxyObjectsWithStockGitLFS"
+      ]
     }
   ],
   "amendments": [
@@ -2462,5 +3506,6 @@
       "change": "A stock-client conformance check counts when it passed on Linux amd64 and arm64 and Go journeys that exercise the same server paths for the row ran plainly and under the race detector.",
       "reason": "The conformance suite drives the campaign's production binary as a separate process, as an operator runs it, so it never runs under the race detector; the campaign runs it once per architecture and its verifier requires exactly one conformance report each. Race coverage of the server paths comes from the Go journeys. Decisions logged before this amendment stand on the reasons recorded with them."
     }
-  ]
+  ],
+  "latest_campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json"
 }

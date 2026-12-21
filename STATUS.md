@@ -8,6 +8,17 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-21 progress
 
+203 capabilities are verified at their recorded candidates, 206 are
+implementing, 38 are planned and 3 are implemented pending verification.
+
+- [The review at `7f7b1b9`](docs/qualification/verification-review.json)
+  verified 54 more operations. These cover 16 group, 13 hosted, 11
+  lifecycle, six proxy, four authorization, two search and two replication
+  rows. Each decision lists the server tests that ran, including the six
+  CocoaPods tests that also ran with Xcode. Three reviewed rows stayed
+  open. CocoaPods demonstrated manual retirement and restore but lacked
+  policy-driven retention. The p2 and Bower tests showed credential
+  revocation but lacked an explicit reader publication refusal.
 - [The campaign at `7f7b1b9`](evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json)
   passed the candidate's verifier and the stricter local verifier at
   `3249bce`. All 28 independently downloaded logs matched in length and
