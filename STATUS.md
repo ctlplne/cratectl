@@ -11,6 +11,12 @@ Broad readiness, security and packaging remain unqualified.
 213 capabilities are verified at their recorded candidates, 196 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Bower and p2 reader publication checks at `ed893fd`](evidence/2026-12-21/reader-publication-ed893fd-local.json)
+  passed on macOS arm64 with real PostgreSQL, normally and under the
+  race detector. A reader's first upload returned 403. The owner found
+  no file, then published the same bytes. Stock Bower and Tycho consumed
+  the packages. Lint, unit tests and race tests passed on that checkout.
+  The new checks still need a whole accepted campaign.
 - [A second review at `7f7b1b9`](docs/qualification/verification-review.json)
   verified ten more operations. Signed release bundles, resumption,
   integrity, acknowledgments, rate limits, rollout and withdrawal passed

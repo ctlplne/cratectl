@@ -1,0 +1,54 @@
+{
+  "candidate": "ed893fdcb143a7810e4a5c38f2124f4156e2bd76",
+  "date": "2026-12-21",
+  "scope": "Clean detached checkout. Local darwin/arm64, Go 1.27.5 and real PostgreSQL 16.15 through scripts/native_db.py on loopback 35432.",
+  "clients": {
+    "bower": "1.8.14",
+    "node": "26.0.0",
+    "git": "2.54.0",
+    "maven": "3.10.0",
+    "tycho": "5.0.4",
+    "jdk": "21.0.13+9"
+  },
+  "status": "passed",
+  "observations": [
+    "A provisioned reader attempted the first PUT at a new path with the real Bower archive or Tycho-built bundle. The server refused it with 403, an owner GET found no publication (404), and the owner published identical bytes (201).",
+    "Stock Bower and Tycho consumed the corresponding packages as readers. Both journeys also tested revocation and stale cache policy."
+  ],
+  "server": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestBowerRepositoriesWithStockBower|TestP2RepositoriesWithStockTycho)$' ./internal/server",
+      "passed": [
+        "TestBowerRepositoriesWithStockBower",
+        "TestP2RepositoriesWithStockTycho"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 183.493,
+      "sha256": "498bce671de589c66407c8ce86136285aeac619b21d88cddb1d90f739af1fb8a"
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestBowerRepositoriesWithStockBower|TestP2RepositoriesWithStockTycho)$' ./internal/server",
+      "passed": [
+        "TestBowerRepositoriesWithStockBower",
+        "TestP2RepositoriesWithStockTycho"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 134.87,
+      "sha256": "34c7f688decdd1701bb5c94dd33d3604bf045acd434fcb7a10c1b8b4af77562b"
+    }
+  },
+  "local_gates": {
+    "command": "make lint test race",
+    "status": "passed",
+    "log_sha256": "8cc724212a1b91f6899d7c6748d9fd45e6d9d3903e65626623fec344d698434f",
+    "go_packages_reporting_ok_per_phase": 50,
+    "packages_without_tests_per_phase": 6,
+    "diagnostic": "The first lint run tried port 38443 during the stock client tests. The successful run ran all three targets sequentially with no concurrent service tests."
+  },
+  "limits": [
+    "Publication checks use the HTTP handlers. The stock clients perform consumption. This does not measure other roles or native Eclipse UI behavior.",
+    "Local only. The accepted 7f7b1b9 campaign predates these first-publication assertions. Repeat them in an accepted campaign before verification."
+  ]
+}
