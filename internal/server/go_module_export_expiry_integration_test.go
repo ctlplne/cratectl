@@ -13,6 +13,25 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+func ageGoExport(t *testing.T, ctx context.Context, owner *pgx.Conn, tenant, id string) {
+	t.Helper()
+	tx, err := owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, tenant); err != nil {
+		t.Fatal(err)
+	}
+	// Simulate the passage of time for one fixture in its tenant.
+	if tag, err := tx.Exec(ctx, `UPDATE cratectl.artifact_exports SET created_at=clock_timestamp()-interval '2 hours',expires_at=clock_timestamp()-interval '1 hour',max_expires_at=clock_timestamp()+interval '21 hours' WHERE tenant=$1 AND id=$2`, tenant, id); err != nil || tag.RowsAffected() != 1 {
+		t.Fatal("age exactly one export", tag, err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead(t *testing.T) {
 	s, token, admin, req, d := exportServerFixture(t)
 	raw, _ := json.Marshal(req)
@@ -28,21 +47,7 @@ func TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead(t *tes
 		t.Fatal(err)
 	}
 	defer owner.Close(ctx)
-	tx, err := owner.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, admin.Tenant); err != nil {
-		t.Fatal(err)
-	}
-	// Declared owned timestamp aging, not a real clock-shift qualification.
-	if _, err := tx.Exec(ctx, `UPDATE cratectl.artifact_exports SET created_at=clock_timestamp()-interval '2 hours',expires_at=clock_timestamp()-interval '1 hour',max_expires_at=clock_timestamp()+interval '21 hours' WHERE id=$1`, created.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := tx.Commit(ctx); err != nil {
-		t.Fatal(err)
-	}
+	ageGoExport(t, ctx, owner, admin.Tenant, created.ID)
 	list := func() store.GoExportSession {
 		t.Helper()
 		// List is deliberately read-only; GET /ID would itself reconcile expiry.

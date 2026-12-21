@@ -292,3 +292,152 @@ func testGoPurge(t *testing.T, bucket bool) {
 		t.Fatal("live module lost shared go.mod", w.Code)
 	}
 }
+
+// A scheduled purge closes the online version. Until a terminal export
+// event commits, the worker must still retain all of the package's bytes.
+func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
+	s, d, token, admin := schemaServer(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	verify := goPurgeBucket(t, s, admin.Tenant)
+	api := lifecycleHTTP(t, s, token)
+	const repo = "scheduled-go"
+	const base = "/api/v1/repositories/" + repo
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "go", Mode: "hosted", Access: "tenant"})
+	c := gomodule.Coordinate{Module: "example.test/Owned/scheduled", Version: "v1.0.0"}
+	archive, _ := goPublicationFixture(t, c, "scheduled historical content")
+	if w := goHTTP(t, s, token, "PUT", "/go/"+repo+"/"+c.Prefix()+".zip", archive); w.Code != 201 {
+		t.Fatal("publish", w.Code, w.Body.String())
+	}
+	objects := goInventory(t, s, admin, repo)
+	if len(objects) != 3 {
+		t.Fatal("partial publication", len(objects))
+	}
+	for _, a := range objects {
+		r := store.ArtifactStateRequest{Path: a.Path, Digest: a.Digest, Action: "delete", Reason: "retire before scheduled purge"}
+		if w := api("PUT", base+"/artifacts/lifecycle", r, "retire-"+a.Path); w.Code != 200 {
+			t.Fatal("retire", w.Code, w.Body.String())
+		}
+	}
+	req := store.GoExportRequest{Repository: repo, Module: c.Module, Version: c.Version, Retired: true, LifetimeSeconds: 3600}
+	var session store.GoExportSession
+	if w := api("POST", "/api/v1/go/exports", req, "scheduled-snapshot"); w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &session) != nil || !session.Retired {
+		t.Fatal("retired session", w.Code, w.Body.String())
+	}
+	// Age only this database's retirements and four local test files.
+	owner, err := pgx.Connect(ctx, d.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	if tag, err := owner.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET changed_at=changed_at-interval '2 hours' WHERE tenant=$1 AND repository=$2`, admin.Tenant, repo); err != nil || tag.RowsAffected() != 3 {
+		t.Fatal(tag, err)
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	age := func(digest string) string {
+		t.Helper()
+		f, err := s.Blobs.Open(admin.Tenant, digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		if err := os.Chtimes(f.Name(), old, old); err != nil {
+			t.Fatal(err)
+		}
+		return f.Name()
+	}
+	manifestPath := age(session.Manifest.Digest)
+	paths := map[string]string{}
+	for _, a := range objects {
+		paths[a.Digest] = age(a.Digest)
+	}
+	schedule := store.PurgeScheduleRequest{
+		PurgeScheduleSettings: store.PurgeScheduleSettings{IntervalSeconds: 3600, RetiredSeconds: 3600, MaxTargets: 3, Reason: "expire retired modules", Enabled: true},
+		AuthorizeFuturePurges: true, RunImmediately: true,
+	}
+	if w := api("PUT", base+"/purge-schedule", schedule, "schedule-retired-version"); w.Code != 200 {
+		t.Fatal("authorize purge", w.Code, w.Body.String())
+	}
+	stop := repairWorker(t, s, d)
+	defer stop()
+	wait := func(label string, done func() bool) {
+		t.Helper()
+		for !done() {
+			select {
+			case <-ctx.Done():
+				t.Fatal("waiting for", label)
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	}
+	wait("purge", func() bool {
+		state, err := s.DB.PurgeScheduleOf(ctx, admin, repo)
+		if err != nil || state.LastError != "" || !state.Enabled {
+			t.Fatal("purge schedule", state, err)
+		}
+		if state.LastRunAt == nil {
+			return false
+		}
+		if state.LastPurged != 3 || state.AuthorizedActor != admin.Actor {
+			t.Fatal("scheduled version", state)
+		}
+		return true
+	})
+	collect := func(revision int64, want int, key string) {
+		t.Helper()
+		r := store.CASReclaimScheduleRequest{
+			CASReclaimScheduleSettings: store.CASReclaimScheduleSettings{IntervalSeconds: 3600, PageSize: 2, Reason: "reclaim unused objects", Enabled: true},
+			ExpectedRevision:           revision, AuthorizeFutureReclamation: true, RunImmediately: true,
+		}
+		if w := api("PUT", "/api/v1/maintenance/cas-reclamation-schedule", r, key); w.Code != 200 {
+			t.Fatal("authorize collection", w.Code, w.Body.String())
+		}
+		wait(key, func() bool {
+			state, err := s.DB.CASReclaimScheduleOf(ctx, admin)
+			if err != nil || state.LastError != "" || !state.Enabled {
+				t.Fatal("collection schedule", state, err)
+			}
+			if state.Run <= revision || state.Phase != "idle" {
+				return false
+			}
+			if state.Run != revision+1 || state.LastReclaimed != want || state.LastRunAt == nil || state.NextDueAt == nil || time.Until(*state.NextDueAt) < 50*time.Minute {
+				t.Fatal("scheduled collection", state)
+			}
+			return true
+		})
+	}
+	collect(0, 0, "while-pinned")
+	for digest, p := range paths {
+		verify(digest, "200")
+		if _, err := os.Stat(p); err != nil {
+			t.Fatal("lost pinned local object", err)
+		}
+	}
+	ageGoExport(t, ctx, owner, admin.Tenant, session.ID)
+	// The list never reconciles expiry, so only the worker can release pins.
+	wait("worker expiry", func() bool {
+		rows, _, err := s.DB.GoExports(ctx, admin, 0, 10)
+		if err != nil || len(rows) != 1 {
+			t.Fatal("list sessions", err)
+		}
+		v := rows[0]
+		if v.State != "expired" {
+			return false
+		}
+		if v.Generation != 2 || v.PayloadPinsRetained || !v.ManifestRetained || v.Manifest != session.Manifest || !v.Retired || v.CreatedSequence != session.CreatedSequence || v.DeliveryVerified {
+			t.Fatal("expired receipt", v)
+		}
+		return true
+	})
+	collect(1, 3, "after-worker-expiry")
+	for digest, p := range paths {
+		verify(digest, "404")
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Fatal("unreferenced local object remains", err)
+		}
+	}
+	verify(session.Manifest.Digest, "200")
+	if _, err := os.Stat(manifestPath); err != nil {
+		t.Fatal("lost historical manifest", err)
+	}
+}
