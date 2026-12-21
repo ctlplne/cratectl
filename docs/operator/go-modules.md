@@ -137,6 +137,13 @@ an older undersized schedule with `schedule_target_limit_too_small` and
 leaves every version intact. Read the schedule, review the new limit
 and resubmit it with its current revision and explicit authorization.
 
+A release that names a Go ZIP also retains its matching `.mod` and
+`.info`. After purge, scheduled collection keeps all three objects
+wherever the release still references them. A separate export also
+protects its objects until the server records cancellation or expiry.
+If collection removes fewer files than the purge marked, check the
+release manifest, export receipts and inventory before retrying.
+
 Protocol and authentication: [official Go module reference](https://go.dev/ref/mod).
 The [architecture record](../adr/0044-go-module-publication.md) explains admission
 and the separate proxy/group requirements.

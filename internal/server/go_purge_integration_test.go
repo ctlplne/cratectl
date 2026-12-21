@@ -305,12 +305,28 @@ func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
 	const base = "/api/v1/repositories/" + repo
 	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "go", Mode: "hosted", Access: "tenant"})
 	c := gomodule.Coordinate{Module: "example.test/Owned/scheduled", Version: "v1.0.0"}
-	archive, _ := goPublicationFixture(t, c, "scheduled historical content")
-	if w := goHTTP(t, s, token, "PUT", "/go/"+repo+"/"+c.Prefix()+".zip", archive); w.Code != 201 {
-		t.Fatal("publish", w.Code, w.Body.String())
+	released := gomodule.Coordinate{Module: "example.test/Owned/released", Version: "v1.1.0"}
+	for _, version := range []gomodule.Coordinate{c, released} {
+		archive, _ := goPublicationFixture(t, version, version.Module)
+		if w := goHTTP(t, s, token, "PUT", "/go/"+repo+"/"+version.Prefix()+".zip", archive); w.Code != 201 {
+			t.Fatal("publish", w.Code, w.Body.String())
+		}
+	}
+	// Naming the release ZIP must retain all three required representations.
+	releaseBody := map[string]any{"name": "scheduled", "version": "1.0", "artifacts": []map[string]string{{"repository": repo, "path": released.Prefix() + ".zip"}}}
+	var release store.Release
+	if w := api("POST", "/api/v1/releases", releaseBody, "go-schedule-release"); w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &release) != nil || len(release.Manifest) != 3 {
+		t.Fatal("record release", w.Code, w.Body.String())
+	}
+	retained := map[string]bool{}
+	for n, a := range release.Manifest {
+		if a.Repository != repo || a.Path != released.Prefix()+[]string{".info", ".mod", ".zip"}[n] {
+			t.Fatal("release binding", a.Repository, a.Path)
+		}
+		retained[a.Digest] = true
 	}
 	objects := goInventory(t, s, admin, repo)
-	if len(objects) != 3 {
+	if len(objects) != 6 {
 		t.Fatal("partial publication", len(objects))
 	}
 	for _, a := range objects {
@@ -324,13 +340,13 @@ func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
 	if w := api("POST", "/api/v1/go/exports", req, "scheduled-snapshot"); w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &session) != nil || !session.Retired {
 		t.Fatal("retired session", w.Code, w.Body.String())
 	}
-	// Age only this database's retirements and four local test files.
+	// Age only this database's retirements and seven local test files.
 	owner, err := pgx.Connect(ctx, d.OwnerDSN)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer owner.Close(ctx)
-	if tag, err := owner.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET changed_at=changed_at-interval '2 hours' WHERE tenant=$1 AND repository=$2`, admin.Tenant, repo); err != nil || tag.RowsAffected() != 3 {
+	if tag, err := owner.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET changed_at=changed_at-interval '2 hours' WHERE tenant=$1 AND repository=$2`, admin.Tenant, repo); err != nil || tag.RowsAffected() != 6 {
 		t.Fatal(tag, err)
 	}
 	old := time.Now().Add(-48 * time.Hour)
@@ -352,7 +368,7 @@ func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
 		paths[a.Digest] = age(a.Digest)
 	}
 	schedule := store.PurgeScheduleRequest{
-		PurgeScheduleSettings: store.PurgeScheduleSettings{IntervalSeconds: 3600, RetiredSeconds: 3600, MaxTargets: 3, Reason: "expire retired modules", Enabled: true},
+		PurgeScheduleSettings: store.PurgeScheduleSettings{IntervalSeconds: 3600, RetiredSeconds: 3600, MaxTargets: 6, Reason: "expire retired modules", Enabled: true},
 		AuthorizeFuturePurges: true, RunImmediately: true,
 	}
 	if w := api("PUT", base+"/purge-schedule", schedule, "schedule-retired-version"); w.Code != 200 {
@@ -378,12 +394,15 @@ func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
 		if state.LastRunAt == nil {
 			return false
 		}
-		if state.LastPurged != 3 || state.AuthorizedActor != admin.Actor {
+		if state.LastPurged != 6 || state.AuthorizedActor != admin.Actor {
 			t.Fatal("scheduled version", state)
 		}
 		return true
 	})
-	collect := func(revision int64, want int, key string) {
+	if len(paths) != 6 || len(retained) != 3 {
+		t.Fatal("expected six distinct objects, three retained by release")
+	}
+	authorize := func(revision int64, key string) {
 		t.Helper()
 		r := store.CASReclaimScheduleRequest{
 			CASReclaimScheduleSettings: store.CASReclaimScheduleSettings{IntervalSeconds: 3600, PageSize: 2, Reason: "reclaim unused objects", Enabled: true},
@@ -392,6 +411,9 @@ func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
 		if w := api("PUT", "/api/v1/maintenance/cas-reclamation-schedule", r, key); w.Code != 200 {
 			t.Fatal("authorize collection", w.Code, w.Body.String())
 		}
+	}
+	collected := func(revision int64, want int, key string) {
+		t.Helper()
 		wait(key, func() bool {
 			state, err := s.DB.CASReclaimScheduleOf(ctx, admin)
 			if err != nil || state.LastError != "" || !state.Enabled {
@@ -406,7 +428,8 @@ func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
 			return true
 		})
 	}
-	collect(0, 0, "while-pinned")
+	authorize(0, "while-pinned")
+	collected(0, 0, "pinned inventory")
 	for digest, p := range paths {
 		verify(digest, "200")
 		if _, err := os.Stat(p); err != nil {
@@ -429,15 +452,67 @@ func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
 		}
 		return true
 	})
-	collect(1, 3, "after-worker-expiry")
+	stop()
+	authorize(1, "after-worker-expiry")
+	job := startGoCollectionInventory(t, ctx, s, d.OwnerDSN, admin.Tenant)
+	// Resume from the persisted inventory ID with a fresh runtime pool.
+	db, err := store.Open(ctx, d.RuntimeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Pool.Close()
+	replacement := New(db, s.Blobs, "")
+	finish := repairWorker(t, replacement, d)
+	defer finish()
+	collected(1, 3, "resumed collection")
+	if completed, err := db.Job(ctx, admin, job); err != nil || completed.State != "succeeded" {
+		t.Fatal("original inventory job", completed.State, err)
+	}
 	for digest, p := range paths {
+		if retained[digest] {
+			verify(digest, "200")
+			b, err := os.ReadFile(p)
+			if err != nil || crypt.Digest(b) != digest {
+				t.Fatal("released object missing or changed", err)
+			}
+			continue
+		}
 		verify(digest, "404")
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Fatal("unreferenced local object remains", err)
 		}
 	}
 	verify(session.Manifest.Digest, "200")
-	if _, err := os.Stat(manifestPath); err != nil {
-		t.Fatal("lost historical manifest", err)
+	if b, err := os.ReadFile(manifestPath); err != nil || crypt.Digest(b) != session.Manifest.Digest {
+		t.Fatal("lost or changed historical manifest", err)
 	}
+}
+
+// Stop at a committed boundary without racing the polling worker. A different
+// worker must be able to resume exactly this inventory on the next poll.
+func startGoCollectionInventory(t *testing.T, ctx context.Context, s *Server, ownerDSN, tenant string) string {
+	t.Helper()
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, ownerDSN, tenant, "initial-inventory-worker", "worker", token, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	wi, err := s.DB.AuthenticateWorker(ctx, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := s.DB.AdvanceCASReclaimSchedule(ctx, wi, func() (string, blob.JournalCheckpoints, error) {
+		root, err := s.Blobs.InventoryRoot(tenant)
+		if err != nil {
+			return "", blob.JournalCheckpoints{}, err
+		}
+		checks, err := s.Blobs.JournalCheckpoints(tenant, root)
+		return root, checks, err
+	})
+	if err != nil || run.State != "inventory_started" || run.Job == "" || run.Run != 2 {
+		t.Fatal("begin inventory", run, err)
+	}
+	return run.Job
 }
