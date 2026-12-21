@@ -4136,6 +4136,78 @@
         "TestSAMLSignInWithStockKeycloak",
         "TestSAMLSignInWithStockSimpleSAMLphp"
       ]
+    },
+    {
+      "id": "FMT.NUGET.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "PowerShell published and installed a dependency graph. The hosted publication and lifecycle cases passed. DEFECT.0149 still affects the registration projection on macOS. The Windows client and symbol package requirements are still open."
+      ],
+      "server_tests": [
+        "TestNuGetConcurrentCoordinatesAndCompleteIndexBudget",
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetHostedPublicationPolicyBytesAndLifecycle",
+        "TestNuGetListingIsDurableAndPreservesConsumption",
+        "TestNuGetMalformedPublicationCannotCommit",
+        "TestNuGetRegistrationRemovesOnlyEquivalentDependencies",
+        "TestNuGetRepositoriesWithStockPowerShell"
+      ]
+    },
+    {
+      "id": "FMT.NUGET.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "PowerShell and dotnet exercised proxy registrations, search and failure recovery. The remote registration metadata remains uncached. Native Windows package clients and symbol handling are unqualified."
+      ],
+      "server_tests": [
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetProxyCatalogRefreshesWithoutFreshness",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetProxyRegistrationsFromRemoteAndStoredPackages",
+        "TestNuGetRepositoriesWithStockPowerShell",
+        "TestNuGetSearchThroughProxiesAndGroups",
+        "TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet",
+        "TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials"
+      ]
+    },
+    {
+      "id": "FMT.NUGET.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The owner, membership, proxy registration, paging, outage and search cases passed. There is no native nuget.exe or Chocolatey consumer record here. The group inherits the registration limits of its members."
+      ],
+      "server_tests": [
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetProxyRegistrationsFromRemoteAndStoredPackages",
+        "TestNuGetRepositoriesWithStockPowerShell",
+        "TestNuGetSearchThroughProxiesAndGroups",
+        "TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet"
+      ]
+    },
+    {
+      "id": "FMT.NUGET.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "PowerShell exercised publication refusal, same-name tenant separation and denial. The shared catalog, hosted and group cases exercised credential and grant revocation. Native Windows client authorization is still unqualified."
+      ],
+      "server_tests": [
+        "TestNuGetCredentialIsScopedAndUnambiguous",
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges",
+        "TestNuGetHostedPublicationPolicyBytesAndLifecycle",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetRepositoriesWithStockPowerShell"
+      ]
     }
   ],
   "amendments": [

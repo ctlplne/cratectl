@@ -37,6 +37,12 @@ implementing, 38 are planned and 3 are implemented pending verification.
   attempts failed before registry access. The macOS workflow now checks
   SwiftPM and Xcode separately. The Linux workflow requires Swift 6.4.3
   and its native target. Both workflow changes await an authorized run.
+- [NuGet review at `7f7b1b9`](docs/qualification/verification-review.json)
+  confirmed PowerShell installation, proxy and group registration, search,
+  policy and tenant checks in both Linux phases. Hosted, proxy, group and
+  authorization remain in progress. Native Windows client coverage,
+  symbol and metadata support, and the macOS registration difference in
+  DEFECT.0149 remain open where applicable.
 - The [client records](docs/qualification/parity.json) now include
   versions for 58 previously empty entries at `72209eb`. Six secondary
   client versions across four operations were absent from the original
