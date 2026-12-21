@@ -57,6 +57,8 @@ class QualificationLedgers(unittest.TestCase):
                 decision = decisions[row['id'], row['candidate']]
                 self.assertEqual(decision['decision'], 'verified')
                 self.assertTrue(decision['reasons'])
+                self.assertTrue(row['client_versions'])
+                self.assertIn('Verified at', row['limits'])
                 path = decision.get('campaign', self.review['campaign'])
                 self.assertIn(path, row['evidence'])
                 if path not in campaigns:

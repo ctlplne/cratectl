@@ -11,6 +11,11 @@ Broad readiness, security and packaging remain unqualified.
 229 capabilities are verified at their recorded candidates, 180 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- The [client records](docs/qualification/parity.json) now include
+  versions for 58 previously empty entries at `72209eb`. Six secondary
+  client versions across four operations were absent from the original
+  reports. They are identified in
+  [remaining work](docs/qualification/remaining.json) for a fresh run.
 - Capability and journey records now agree on state, candidate and
   evidence for all 450 operations. The reconciliation restored missing
   links in 24 journeys and used local replay evidence for three

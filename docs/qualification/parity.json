@@ -5380,7 +5380,9 @@
       "clients": [
         "apt-get"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "apt": "3.0.4"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -5956,7 +5958,10 @@
         "dnf",
         "yum"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "dnf5": "5.2.18",
+        "rpm": "6.0.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -6545,7 +6550,9 @@
       "clients": [
         "apk"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "apk-tools": "3.0.9"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -7097,7 +7104,10 @@
       "clients": [
         "opkg"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "opkg": "2024-10-16 (38eccbb1)",
+        "usign": "OpenWrt 24.10.5"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -14129,7 +14139,11 @@
       "clients": [
         "knife"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "Berkshelf": "8.1.31",
+        "Ruby": "4.0.10",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -14589,7 +14603,11 @@
       "clients": [
         "puppet"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "OpenVox": "9.5.0",
+        "Ruby": "4.0.10",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -14661,7 +14679,11 @@
       "clients": [
         "puppet"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "OpenVox": "9.5.0",
+        "Ruby": "4.0.10",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -15104,7 +15126,9 @@
       "clients": [
         "vagrant"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "Vagrant": "2.4.9"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -16205,7 +16229,11 @@
       "clients": [
         "bower"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "Bower": "1.8.14",
+        "git": "2.54.0",
+        "Node.js": "26"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -17267,7 +17295,11 @@
       "clients": [
         "bazel"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "Bazel": "9.3.3",
+        "Bazelisk": "1.31.0",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -17340,7 +17372,11 @@
       "clients": [
         "bazel"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "Bazel": "9.3.3",
+        "Bazelisk": "1.31.0",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -18374,7 +18410,9 @@
       "clients": [
         "huggingface_hub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "huggingface_hub": "2.5.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -18455,7 +18493,9 @@
       "clients": [
         "huggingface_hub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "huggingface_hub": "2.5.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -21349,7 +21389,9 @@
       "clients": [
         "nix"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "Nix": "2.32.4"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -22739,7 +22781,9 @@
       "clients": [
         "git"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "git": "2.54.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -23699,7 +23743,11 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.TEMPLATES",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "twine": "7.0.0",
+        "pip": "26.1.2",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -23754,7 +23802,11 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.PROPERTIES",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Maven": "3.10.0",
+        "Bazel": "9.3.3",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -23810,7 +23862,9 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.LABELS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -23865,7 +23919,10 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.OWNERSHIP",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "scim2-cli": "0.8.0 (Linux CI pin)",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -24545,7 +24602,12 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.ARCHIVE",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "twine": "7.0.0 (Linux CI pin)",
+        "pip": "local version unrecorded",
+        "Versity Gateway": "1.12.0",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -25260,7 +25322,12 @@
       "dependencies": [],
       "acceptance_journey": "J.AUTH.LDAP",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "OpenLDAP slapd": "2.7.2",
+        "twine": "7.0.0 (Linux CI pin)",
+        "pip": "local version unrecorded",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -25382,7 +25449,9 @@
       "dependencies": [],
       "acceptance_journey": "J.AUTH.EMERGENCY-ACCESS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cratectld": "72209eba76326a4c5b8cecb79dd60e6a51fc475b"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -25777,7 +25846,9 @@
       "dependencies": [],
       "acceptance_journey": "J.AUTH.PROVIDER-EXCEPTION",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cratectld": "72209eba76326a4c5b8cecb79dd60e6a51fc475b"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -26032,7 +26103,16 @@
       "dependencies": [],
       "acceptance_journey": "J.SEC.SIGNATURES",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cosign": "3.1.6",
+        "pip": "26.1.2",
+        "Maven": "3.10.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0",
+        "curl": "8.7.1",
+        "GnuPG": "2.5.24",
+        "RubyGems": "4.1.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -26093,7 +26173,14 @@
       "dependencies": [],
       "acceptance_journey": "J.SEC.PROVENANCE",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cosign": "3.1.6",
+        "pip": "26.1.2",
+        "Maven": "3.10.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -26278,7 +26365,16 @@
       "dependencies": [],
       "acceptance_journey": "J.SEC.MATURITY",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "osv-scanner": "2.7.1",
+        "syft": "1.57.2",
+        "curl": "8.7.1",
+        "npm": "11.16.0",
+        "pip": "26.1.2",
+        "cargo": "1.100.0",
+        "gem": "4.1.0",
+        "dotnet": "10.0.403"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -26700,7 +26796,14 @@
       "dependencies": [],
       "acceptance_journey": "J.SEC.REVERSE-IMPACT",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "osv-scanner": "2.7.1",
+        "syft": "1.57.2",
+        "curl": "8.7.1",
+        "Playwright": "1.64.1",
+        "axe-core": "4.14.0",
+        "govulncheck": "1.11.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27131,7 +27234,10 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.COSIGN",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cosign": "3.1.6 and 2.6.6",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27256,7 +27362,10 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.INTOTO",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cosign": "3.1.6 and 2.6.6",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27314,7 +27423,10 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.SLSA",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cosign": "3.1.6 and 2.6.6",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27372,7 +27484,10 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.PRIVATE-TRUST",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cosign": "3.1.6 and 2.6.6",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27430,7 +27545,10 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.OFFLINE-VERIFY",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cosign": "3.1.6 and 2.6.6",
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27488,7 +27606,20 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.IMMUTABLE-MANIFEST",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "cosign": "3.1.6 and 2.6.6",
+        "LuaRocks": "3.13.0",
+        "CocoaPods": "1.17.0",
+        "Conan": "2.35.0",
+        "OpenTofu": "1.13.9",
+        "Terraform": "1.17.2",
+        "Bower": "1.8.14",
+        "Nix": "2.32.4",
+        "git": "2.54.0",
+        "Go": "1.27.5 (campaign toolchain)",
+        "huggingface_hub": "2.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27552,7 +27683,9 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.STAGES",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27607,7 +27740,9 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.APPROVALS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27662,7 +27797,9 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.SEPARATION-OF-DUTIES",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27716,7 +27853,41 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.PROMOTION",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "LuaRocks": "3.13.0",
+        "CocoaPods": "1.17.0",
+        "Conan": "2.35.0",
+        "OpenTofu": "1.12.6 and 1.13.9",
+        "Terraform": "1.17.2",
+        "Bower": "1.8.14",
+        "Nix": "2.32.4",
+        "git": "2.54.0",
+        "Go": "1.27.5 (campaign toolchain)",
+        "huggingface_hub": "2.5.0",
+        "cosign": "3.1.6 and 2.6.6",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0",
+        "twine": "7.0.0",
+        "pip": "26.1.2",
+        "Helm": "4.2.2",
+        "GnuPG": "2.5.24",
+        "gem": "4.1.0",
+        "Composer": "2.11.4",
+        "micromamba": "2.9.0",
+        "cargo": "1.100.0",
+        "dotnet": "10.0.403",
+        "Dart": "3.14.2",
+        "ansible-core": "2.22.0",
+        "Swift": "6.4",
+        "R": "4.6.2",
+        "Bazel": "9.3.3",
+        "Berkshelf": "8.1.31",
+        "OpenVox": "9.5.0",
+        "Vagrant": "2.4.9",
+        "git-lfs": "3.8.1",
+        "ClawHub": "0.28.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27801,7 +27972,13 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.ROLLBACK",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0",
+        "cosign": "3.1.6 and 2.6.6",
+        "huggingface_hub": "2.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27858,7 +28035,10 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.MONITORING",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "cosign": "3.1.6 and 2.6.6"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27912,7 +28092,11 @@
       "dependencies": [],
       "acceptance_journey": "J.RELEASE.EVIDENCE-EXPORT",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "OpenSSL": "4.1.1",
+        "cratectl": "72209eba76326a4c5b8cecb79dd60e6a51fc475b"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -28499,7 +28683,11 @@
       "dependencies": [],
       "acceptance_journey": "J.DIST.EDGE",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "cratectl": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+        "OpenSSL": "version unrecorded",
+        "curl": "version unrecorded"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -29024,7 +29212,9 @@
       "dependencies": [],
       "acceptance_journey": "J.STATE.PROJECTIONS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -29301,7 +29491,10 @@
       "dependencies": [],
       "acceptance_journey": "J.STORE.QUOTAS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "npm": "11.16.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -29357,7 +29550,10 @@
       "dependencies": [],
       "acceptance_journey": "J.STORE.ENCRYPTION",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "Versity Gateway": "1.12.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -29412,7 +29608,12 @@
       "dependencies": [],
       "acceptance_journey": "J.STORE.CUSTOMER-KEYS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "Versity Gateway": "1.12.0",
+        "local-kms": "3.11.7",
+        "AWS CLI": "1.46.3"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -29797,7 +29998,10 @@
       "dependencies": [],
       "acceptance_journey": "J.STORE.GC-SAFETY",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "Versity Gateway": "1.12.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30077,7 +30281,11 @@
       "dependencies": [],
       "acceptance_journey": "J.OPS.FEDERATION-CONFLICTS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "Playwright": "1.64.1",
+        "axe-core": "4.14.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30133,7 +30341,11 @@
       "dependencies": [],
       "acceptance_journey": "J.OPS.LOOP-PROTECTION",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.7.1",
+        "npm": "version unrecorded",
+        "Node.js": "version unrecorded"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30547,7 +30759,9 @@
       "dependencies": [],
       "acceptance_journey": "J.OPS.OTEL",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "OpenTelemetry Collector contrib": "0.167.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30604,7 +30818,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.NEXUS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30709,7 +30929,11 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.HARBOR",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Harbor": "2.16.0",
+        "ORAS": "1.3.6 and 1.4.0",
+        "curl": "8.17.0 (image)"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30822,7 +31046,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.INVENTORY",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30875,7 +31105,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.DRY-RUN",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30928,7 +31164,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.INCREMENTAL",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -30981,7 +31223,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.CHECKPOINTS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -31034,7 +31282,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.CUTOVER",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -31087,7 +31341,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.ROLLBACK",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -31265,7 +31525,13 @@
       "dependencies": [],
       "acceptance_journey": "J.MIGRATE.INVENTORY-VERIFICATION",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Nexus Repository OSS": "3.70.4",
+        "pip": "26.1.2",
+        "ORAS": "1.3.6 and 1.4.0",
+        "npm": "11.16.0",
+        "Node.js": "26.0.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",

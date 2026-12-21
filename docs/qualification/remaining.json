@@ -1187,5 +1187,27 @@
     "limits": [
       "Expanded native Linux grant, outage and frozen recovery cases remain open."
     ]
+  },
+  "prior_campaign_client_versions": {
+    "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+    "campaign": "evidence/2026-12-19/github-72209eb-exact-accepted.json",
+    "rows_updated": 58,
+    "basis": "Use the retained fixture reports for stock versions, the campaign source for named Linux pins and the exact revision for cratectl binaries. Tool versions can differ between hosts. A recorded version on a local fixture does not identify every CI runner.",
+    "unrecorded": {
+      "REPO.ARCHIVE": [
+        "pip"
+      ],
+      "AUTH.LDAP": [
+        "pip"
+      ],
+      "DIST.EDGE": [
+        "OpenSSL",
+        "curl"
+      ],
+      "OPS.LOOP-PROTECTION": [
+        "npm",
+        "Node.js"
+      ]
+    }
   }
 }
