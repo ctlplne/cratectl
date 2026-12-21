@@ -1,0 +1,98 @@
+{
+  "as_of": "2026-12-21",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "branch": "main",
+  "starting_commit": "9a26973dfa4970e620123197f2048354372ccf1e",
+  "ledger_commit": "67c79e96232874f0aa62466c054b3d483bd205f7",
+  "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
+  "binary_sha256": {
+    "cratectl": "ea5d8a4cf436db5eb572f9e5c82e07449ea532e082827dc33473548793da18c0",
+    "cratectld": "16fbf368ec121297494f60b60631affd64584e773bdec8e11b4cf33aa25ae2c4"
+  },
+  "sdk_process_sha256": {
+    "plain": {
+      "cratectl-mcp": "2b6fad535d7c7ad0950792b388bd077d29aab5c16b03929386e0dbb451c54eb5",
+      "client": "fa2854e505b807cf96f0ec78e693101194b8d6f142453c9c072e695323352100"
+    },
+    "race": {
+      "cratectl-mcp": "c3da0d23585ca1671f33a4bdcfba570be6596a2ecdb8acd0d348c6e2f9a9d6c0",
+      "client": "3d171775485fb92b6c1bbc8a05215df25413b5480e6ef9721bd93afd5a1d83aa"
+    }
+  },
+  "deployment": "One macOS arm64 host. Local filesystem, project PostgreSQL 16.15 on loopback 35432, daemon with TLS on loopback 38443, separate MCP adapter and local SDK client over stdio. Disposable test database and client state.",
+  "tools": {
+    "Go": "1.27.5",
+    "MCP Go SDK": "1.8.0",
+    "MCP protocol": "2026-07-28",
+    "cratectl": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
+    "cratectld": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d"
+  },
+  "local_evidence": {
+    "report": "evidence/2026-12-21/mcp-integration-93c418a-local.json",
+    "sha256": "432e50ac2b78c60707a71d74622c50e297f5c4f0c89ca3e7b50ea3edca28245f",
+    "result": "One selected integration test in each phase, 28 SDK checks per phase, two daemon stops and restarts, deleted path unavailable, exact restored bytes. Lint, unit and race targets returned success. Go reused some cached unit results. The later ledger checks ran separately."
+  },
+  "gates": {
+    "security": {
+      "exit_code": 2,
+      "reason": "Security campaign is not yet complete; see docs/qualification/remaining.json"
+    },
+    "packaging": {
+      "exit_code": 2,
+      "reason": "Release packaging is not yet qualified; see docs/qualification/remaining.json"
+    }
+  },
+  "earlier_evidence": {
+    "accepted": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+    "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+    "limits": "Historical campaign for an earlier candidate. Eight workflows ran. Twenty-one unselected workflows are itemized there. The npm MCP fixture and related local results have their own candidate digests.",
+    "offline_graph_failures": "Two offline graph tests in the 689a2ef Go export run required native Linux. They failed their prerequisite on macOS. See evidence/2026-12-21/go-replica-export-689a2ef-local.json."
+  },
+  "capability_counts_at_recorded_candidates": {
+    "implementing": 180,
+    "verified": 229,
+    "planned": 38,
+    "implemented": 3
+  },
+  "unfinished": 221,
+  "open_defect_records": {
+    "DEFECT.0122": "GitHub ARM durable-jobs journey fails after68assertions; raw failure detail was not collected",
+    "DEFECT.0126": "Stock Go1.27.3 retains an unexpected ZIP sum after rejection; controlled retry extracts altered inert bytes on all three native hosts",
+    "DEFECT.0149": "macOS ARM64 NuGet SDK reads a different number of dependencies from HTTP registration and the original Nuspec for a supplementary Unicode flag case"
+  },
+  "open_defect_scope": "Entries explicitly labeled open in docs/qualification/defects.json. Local repairs also need the corresponding accepted replays.",
+  "verdicts": {
+    "assisted_design_partner": {
+      "status": "not qualified",
+      "basis": "The local exercise covered scoped inspection, grant and review decisions, revocation, restart and lifecycle recovery on one generic artifact. It did not qualify a customer deployment, full package workflows or supported recovery objectives."
+    },
+    "ordinary_operator": {
+      "status": "not qualified",
+      "basis": "The fixture used preinstalled PostgreSQL, a prepared runtime role, an owned TLS fixture and a developer toolchain. Fresh installation, upgrades, first operator configuration and assistive technology still need end-to-end qualification."
+    },
+    "enterprise": {
+      "status": "not qualified",
+      "basis": "The release gates for security and packaging return failure. Independent failover, partition, capacity, native Windows, 24-hour mixed-load and disconnected installation campaigns remain open."
+    }
+  },
+  "external_inputs": {
+    "LEGAL.GRANT": "Owner-approved cratectl Additional Use Grant before distribution",
+    "QUAL.PAID-COMPARISON": "Licensed self-managed benchmark systems",
+    "QUAL.LARGE-PROFILE": "Independent hosts and standard/large capacity",
+    "QUAL.WINDOWS": "A Windows host (amd64 and arm64) for native CLI and package-client qualification",
+    "OPS.CLUSTER": "Independent hosts and an HA PostgreSQL for multi-host HA, database failover and partition runs",
+    "FMT.AI-EDITOR-EXTENSIONS": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+    "FMT.SKILLS": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API)."
+  },
+  "other_owner_decisions": [
+    "Hex remains owner-gated.",
+    "Pushing a new candidate, dispatching CI and publishing releases require owner authority. No remote state was changed."
+  ],
+  "comparisons": "No new hands-on comparison against licensed self-managed systems. No parity, performance or superiority conclusion.",
+  "next_local_work": [
+    "Exercise a cached Conan proxy across a real daemon restart with an offline source.",
+    "Extend group replication to owner-selected Conan revisions.",
+    "Check SAML tenant isolation and restart recovery, then review the results with the two provider fixtures."
+  ]
+}

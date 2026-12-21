@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 229 capabilities are verified at their recorded candidates, 180 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Readiness at `93c418a2`](evidence/2026-12-21/readiness-93c418a-local.json)
+  remains unqualified for assisted use, ordinary installation and
+  enterprise release. Security and packaging both returned failure.
+  This local series starts after `9a26973d`. Review it with
+  `git log 9a26973d..main`. The next local checks concern a populated
+  Conan proxy across a restart, Conan group replication and SAML
+  tenant isolation. No new Linux campaign has run on this series.
 - The [client records](docs/qualification/parity.json) now include
   versions for 58 previously empty entries at `72209eb`. Six secondary
   client versions across four operations were absent from the original
