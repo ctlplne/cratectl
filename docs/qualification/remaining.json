@@ -1282,5 +1282,22 @@
       "AUTH.REVOCATION",
       "AUTH.SERVICE-TOKENS"
     ]
+  },
+  "go_retired_export_local_checkpoint": {
+    "candidate": "25c781912898faabd6cb2030079672cc1644c0f1",
+    "capabilities": [
+      "FMT.GO.LIFECYCLE",
+      "REPO.GC",
+      "MIGRATE.EXPORT"
+    ],
+    "evidence": [
+      "evidence/2026-12-21/go-lifecycle-25c78191-local.json"
+    ],
+    "limits": [
+      "Scoped local runs with 28 named top-level tests in each phase. Race instrumentation covers test processes. Subprocess clients and candidate binaries are ordinary builds. No new Linux campaign or complete integration, conformance, security or packaging verdict.",
+      "Historical export covers a single locally published version with at least one retired representation before purge. Replica withdrawal, import and dependency selection are refused. No registry admission or independent checksum service claim.",
+      "Controlled fixture timestamps exercised age limits. The scheduled purge regression covers the common scheduler with generic content. Go-specific manual purge, references and physical removal were checked on local storage. Large repository grouping cost and remote storage need separate qualification.",
+      "Browser checks cover the built console with simulated management responses and eight automated accessibility scans. API and client tests exercised real storage separately."
+    ]
   }
 }

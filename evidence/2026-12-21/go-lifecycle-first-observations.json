@@ -1,0 +1,47 @@
+{
+  "observed_on": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "postgresql": "16.15",
+  "observations": {
+    "DEFECT.0229": {
+      "base": "86f9ca0333a87fdb4cea5918ceb4002303dd95ec",
+      "local_changes": true,
+      "check": "TestGoPurgeRequiresWholeRetiredVersion",
+      "result": "After aging only the deleted ZIP by two hours in the isolated fixture, the preview returned that path alone. The two live siblings would not have been purged.",
+      "log_sha256": "87fa6e70d203dfce528e293dd75a13c3f35f944ea8fac5d6db0e5a04308d257c"
+    },
+    "retired_export": {
+      "base": "e3d3f091495c9ddf76413e233c6590404bbc1436",
+      "local_changes": true,
+      "check": "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+      "result": "An ordinary export stopped after ZIP withdrawal. The explicit historical preview returned HTTP 400 invalid_go_export.",
+      "log_sha256": "42872bae34b8e4c457b634dc26407ab50cbb8d56163303fdf0ef7dc3ce2c77a8"
+    },
+    "DEFECT.0230": {
+      "base": "e3d3f091495c9ddf76413e233c6590404bbc1436",
+      "local_changes": true,
+      "check": "TestGoPurgeRequiresWholeRetiredVersion",
+      "result": "With the historical export change in development, the new inventory after cancellation still yielded zero collectable files. CAS counted all three paths as referenced, although only go.mod was shared.",
+      "log_sha256": "0d1a8bd1ed584835d742aece1a0f8d860bc4aa4764d31bdf0536711941c8a63e"
+    },
+    "test_boundary": {
+      "base": "d1e2b4d47aff554dcb31728b187936694a297fbc",
+      "local_changes": false,
+      "check": "make lint",
+      "result": "The architecture check rejected a new direct process invocation in a server test. The two offline scenarios now share the existing stock Go client helper. The architecture rules did not change.",
+      "log_sha256": "0b352d58d5c49f6fe5f86acca767d2d9094dc2012b8e526eec89c47cff9676dc"
+    },
+    "DEFECT.0231": {
+      "base": "02c5a1eab893d28caed1a1702d853707d2b3d73d",
+      "local_changes": false,
+      "check": "TestGoModuleExportExpiryIndexBoundsIdleAndDueWorkThroughRetainedHistory",
+      "result": "The expiry worker fetched the session kind from the journal even for an idle visit. The fixture observed a bitmap heap scan in the plan.",
+      "log_sha256": "13aff13c94f5190175f8faabeb6af4ac82d1b020c23c86ce3699f2f318b9d8c7"
+    }
+  },
+  "replay": "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
+  "limits": [
+    "Each development failure identifies its committed base. The working tree also contained the stated regression when local_changes is true.",
+    "Focused output hashes identify disposable logs. Only the specific outcomes above are retained."
+  ]
+}

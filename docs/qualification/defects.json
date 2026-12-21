@@ -2324,6 +2324,36 @@
       "repair": "Retain the complete normalized registration through the common retrieval lease. Keep the shortest fresh and stale windows, require fresh catalogs and recompute visibility and URLs under current policy after each fill.",
       "replay": "evidence/2026-12-21/nuget-access-a1973282-local.json",
       "limits": "Both Linux architectures await an accepted replay. See ADR 0230."
+    },
+    {
+      "id": "DEFECT.0229",
+      "summary": "An irreversible purge could split a hosted Go version at a partial withdrawal, hold, age boundary or path limit.",
+      "state": "repaired and replayed locally",
+      "candidate": "e3d3f091495c9ddf76413e233c6590404bbc1436",
+      "first_failure": "evidence/2026-12-21/go-lifecycle-first-observations.json",
+      "repair": "Classify entire versions before applying the bound and verify the three lifecycle digests against the immutable publication.",
+      "replay": "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
+      "limits": "macOS ARM64 with PostgreSQL 16.15. Accepted Linux replays remain. See ADR 0231."
+    },
+    {
+      "id": "DEFECT.0230",
+      "summary": "CAS collection treated cancelled and durably expired Go export item rows as permanent references.",
+      "state": "repaired and replayed locally",
+      "candidate": "d1e2b4d47aff554dcb31728b187936694a297fbc",
+      "first_failure": "evidence/2026-12-21/go-lifecycle-first-observations.json",
+      "repair": "Exclude payload items only for an exact terminal parent in the same tenant. Preserve manifests, requirement references and every active pin.",
+      "replay": "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
+      "limits": "macOS ARM64 with PostgreSQL 16.15. Accepted Linux replays remain. See ADR 0231."
+    },
+    {
+      "id": "DEFECT.0231",
+      "summary": "Looking up a creation event during idle export expiry changed the bounded index plan.",
+      "state": "repaired and replayed locally",
+      "candidate": "25c781912898faabd6cb2030079672cc1644c0f1",
+      "first_failure": "evidence/2026-12-21/go-lifecycle-first-observations.json",
+      "repair": "Select just the earliest active identity, generation and due status. Read the full event-linked receipt when committing expiry.",
+      "replay": "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
+      "limits": "macOS ARM64 with PostgreSQL 16.15. Accepted Linux replays remain. See ADR 0231."
     }
   ]
 }

@@ -1,0 +1,217 @@
+{
+  "candidate": "25c781912898faabd6cb2030079672cc1644c0f1",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "25c781912898faabd6cb2030079672cc1644c0f1",
+    "sha256": {
+      "cratectl": "2900605e835d62bed4379803dcafc99e86c72a8deec29f558b97aef9b8925542",
+      "cratectld": "264542b9173a0cb3f46163eff42f35c84a1efc736147e5d865990941c1432960"
+    }
+  },
+  "tests": {
+    "server": {
+      "plain": {
+        "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestGoModuleHostedLifecycleWithStockGo|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestGoRetiredExportCollectionWithStockGo|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoModuleExportManagementActualHTTPAndResumableCurrentPolicy|TestGoModuleExportManagementHeartbeatFencesCancelledTransfer|TestReplicationPullsGoModulesWithStockGo|TestGoModuleCurrentGrantsRevocationAndTenantCollision|TestCredentialAdministrationRevokesAndRotatesAcrossClients|TestCASReclamationRemovesOnlyUnreferencedObservedObjects|TestCASReclamationRecordsRemovalIntentAcrossLostWorker|TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl)$' ./internal/server",
+        "passed": [
+          "TestCASReclamationRemovesOnlyUnreferencedObservedObjects",
+          "TestCASReclamationRecordsRemovalIntentAcrossLostWorker",
+          "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+          "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+          "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+          "TestGoModuleHostedLifecycleWithStockGo",
+          "TestGoModuleExportManagementActualHTTPAndResumableCurrentPolicy",
+          "TestGoModuleExportManagementHeartbeatFencesCancelledTransfer",
+          "TestGoModuleCurrentGrantsRevocationAndTenantCollision",
+          "TestGoPurgeRequiresWholeRetiredVersion",
+          "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+          "TestGoRetiredExportCollectionWithStockGo",
+          "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+          "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+          "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+          "TestReplicationPullsGoModulesWithStockGo"
+        ],
+        "skips": 0,
+        "failures": 0,
+        "seconds": 33.653,
+        "sha256": "95d689a6f2b142ca4a21ab389b4323cc51b96adc1cf4bd5f3333ef43ff0d1f44"
+      },
+      "race": {
+        "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestGoModuleHostedLifecycleWithStockGo|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestGoRetiredExportCollectionWithStockGo|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoModuleExportManagementActualHTTPAndResumableCurrentPolicy|TestGoModuleExportManagementHeartbeatFencesCancelledTransfer|TestReplicationPullsGoModulesWithStockGo|TestGoModuleCurrentGrantsRevocationAndTenantCollision|TestCredentialAdministrationRevokesAndRotatesAcrossClients|TestCASReclamationRemovesOnlyUnreferencedObservedObjects|TestCASReclamationRecordsRemovalIntentAcrossLostWorker|TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl)$' ./internal/server",
+        "passed": [
+          "TestCASReclamationRemovesOnlyUnreferencedObservedObjects",
+          "TestCASReclamationRecordsRemovalIntentAcrossLostWorker",
+          "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+          "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+          "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+          "TestGoModuleHostedLifecycleWithStockGo",
+          "TestGoModuleExportManagementActualHTTPAndResumableCurrentPolicy",
+          "TestGoModuleExportManagementHeartbeatFencesCancelledTransfer",
+          "TestGoModuleCurrentGrantsRevocationAndTenantCollision",
+          "TestGoPurgeRequiresWholeRetiredVersion",
+          "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+          "TestGoRetiredExportCollectionWithStockGo",
+          "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+          "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+          "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+          "TestReplicationPullsGoModulesWithStockGo"
+        ],
+        "skips": 0,
+        "failures": 0,
+        "seconds": 37.795,
+        "sha256": "912de1b4dcbce02ceb23fa722b997f43c0b8cd9a594721206dcd3ac5c9d14068"
+      }
+    },
+    "store": {
+      "plain": {
+        "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestGoModuleRetiredExportSignedManifestNativeOfflineSDK|TestGoModuleExportSignedManifestNativeOfflineSDK|TestGoModuleExportImmutableSnapshotStageReplayAndOriginalJournal|TestGoModuleExportCurrentPolicyRenewAcknowledgeCancelAndPins|TestGoModuleExportRevalidatesPolicyBytesEpochAndStagedHandle|TestGoModuleExportSetAtomicPinsReplayCurrentPolicyAndTerminalRelease|TestGoModuleExportSetRevalidatesUnselectedResolutionInputAfterExternalReads|TestGoModuleExportWorkerExpiryQueueRollbackReplicasAndReferenceSafety|TestGoModuleExportSetWorkerExpiryQueueRollbackAndReplicaFence|TestGoModuleExportExpiryIndexBoundsIdleAndDueWorkThroughRetainedHistory|TestGoModuleExportForcedRLSImmutableRuntimeAndDurableExpiry|TestGoModuleExportWorkerExpiryRequiresCurrentPurposeAndTenant)$' ./internal/store",
+        "passed": [
+          "TestGoModuleExportWorkerExpiryQueueRollbackReplicasAndReferenceSafety",
+          "TestGoModuleExportWorkerExpiryRequiresCurrentPurposeAndTenant",
+          "TestGoModuleExportExpiryIndexBoundsIdleAndDueWorkThroughRetainedHistory",
+          "TestGoModuleExportSetRevalidatesUnselectedResolutionInputAfterExternalReads",
+          "TestGoModuleExportSetAtomicPinsReplayCurrentPolicyAndTerminalRelease",
+          "TestGoModuleExportSetWorkerExpiryQueueRollbackAndReplicaFence",
+          "TestGoModuleExportImmutableSnapshotStageReplayAndOriginalJournal",
+          "TestGoModuleExportRevalidatesPolicyBytesEpochAndStagedHandle",
+          "TestGoModuleExportCurrentPolicyRenewAcknowledgeCancelAndPins",
+          "TestGoModuleExportForcedRLSImmutableRuntimeAndDurableExpiry",
+          "TestGoModuleExportSignedManifestNativeOfflineSDK",
+          "TestGoModuleRetiredExportSignedManifestNativeOfflineSDK"
+        ],
+        "skips": 0,
+        "failures": 0,
+        "seconds": 18.146,
+        "sha256": "39ad87cb6b41c41ce553980abbedbd223484f035dda30f964cb400db3e922897"
+      },
+      "race": {
+        "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestGoModuleRetiredExportSignedManifestNativeOfflineSDK|TestGoModuleExportSignedManifestNativeOfflineSDK|TestGoModuleExportImmutableSnapshotStageReplayAndOriginalJournal|TestGoModuleExportCurrentPolicyRenewAcknowledgeCancelAndPins|TestGoModuleExportRevalidatesPolicyBytesEpochAndStagedHandle|TestGoModuleExportSetAtomicPinsReplayCurrentPolicyAndTerminalRelease|TestGoModuleExportSetRevalidatesUnselectedResolutionInputAfterExternalReads|TestGoModuleExportWorkerExpiryQueueRollbackReplicasAndReferenceSafety|TestGoModuleExportSetWorkerExpiryQueueRollbackAndReplicaFence|TestGoModuleExportExpiryIndexBoundsIdleAndDueWorkThroughRetainedHistory|TestGoModuleExportForcedRLSImmutableRuntimeAndDurableExpiry|TestGoModuleExportWorkerExpiryRequiresCurrentPurposeAndTenant)$' ./internal/store",
+        "passed": [
+          "TestGoModuleExportWorkerExpiryQueueRollbackReplicasAndReferenceSafety",
+          "TestGoModuleExportWorkerExpiryRequiresCurrentPurposeAndTenant",
+          "TestGoModuleExportExpiryIndexBoundsIdleAndDueWorkThroughRetainedHistory",
+          "TestGoModuleExportSetRevalidatesUnselectedResolutionInputAfterExternalReads",
+          "TestGoModuleExportSetAtomicPinsReplayCurrentPolicyAndTerminalRelease",
+          "TestGoModuleExportSetWorkerExpiryQueueRollbackAndReplicaFence",
+          "TestGoModuleExportImmutableSnapshotStageReplayAndOriginalJournal",
+          "TestGoModuleExportRevalidatesPolicyBytesEpochAndStagedHandle",
+          "TestGoModuleExportCurrentPolicyRenewAcknowledgeCancelAndPins",
+          "TestGoModuleExportForcedRLSImmutableRuntimeAndDurableExpiry",
+          "TestGoModuleExportSignedManifestNativeOfflineSDK",
+          "TestGoModuleRetiredExportSignedManifestNativeOfflineSDK"
+        ],
+        "skips": 0,
+        "failures": 0,
+        "seconds": 37.937,
+        "sha256": "52fcb75e4ba6783142138d0a3d1ce13135555c21f17cfe37a19cb23661481b82"
+      }
+    }
+  },
+  "tools": {
+    "Go": "1.27.5",
+    "OpenSSL": "4.1.1",
+    "curl": "8.7.1",
+    "huggingface_hub": "2.5.0",
+    "PostgreSQL": "16.15",
+    "Chromium": "156.0.8078.4"
+  },
+  "environment": "Project Go toolchain, isolated go-build cache and candidate binaries in a clean detached checkout. Real disposable PostgreSQL databases on loopback 35432. Owned HTTP and HTTPS fixtures on loopback 38443. Local content storage.",
+  "first_observations": "evidence/2026-12-21/go-lifecycle-first-observations.json",
+  "repairs": {
+    "whole_version": "e3d3f091495c9ddf76413e233c6590404bbc1436",
+    "retired_profile_and_terminal_pins": "d1e2b4d47aff554dcb31728b187936694a297fbc",
+    "stock_client_harness": "02c5a1eab893d28caed1a1702d853707d2b3d73d",
+    "indexed_expiry": "25c781912898faabd6cb2030079672cc1644c0f1"
+  },
+  "observed": [
+    "Stock Go followed retirement and restore over HTTPS. Retention withdrew complete versions. A manual purge closed the oldest withdrawn version while the same ZIP remained available from another repository.",
+    "The PostgreSQL purge preview skipped partial retirement, a recent sibling and a protected sibling. A two-path budget selected nothing and reported more. A new hold invalidated the plan. After release, the three-path apply replayed exactly and all restore requests returned 410.",
+    "A purged export and a new historical preview returned 410. Acknowledged export-set items still protected the bytes after cancellation of the single export. Only after both cancellations did CAS remove the two unshared objects. The shared go.mod still downloaded and neither manifest appeared in the removal plan.",
+    "The CLI created a retired export over HTTPS. A live session could not fetch a retired sibling. Current decisions, generation, restoration, repeated withdrawal, tenant and administrative checks remained in force. A replica could not export a source withdrawal through the historical mode.",
+    "External OpenSSL signed the fixture checkpoint. Collection required explicit opt-in and resumed against the same session. The CLI refused destination import. After the HTTPS server stopped, go-module-offline and stock go mod download with a fresh file proxy and no network fallback returned the exact original ZIP.",
+    "A separate fully withdrawn version retained its historical session identity and manifest after worker expiry. Complete signed history and hashes were checked offline. The file proxy produced matching module and ZIP h1 sums and original inert bytes.",
+    "With 32768 terminal rows, 4096 future sessions and 1024 other-tenant due sessions, idle and due queries each used the partial index, returned one row and touched four buffers in both modes.",
+    "The candidate credential CLI and stock hf journey passed both modes, including invalidation of a prior grant and a second server on the same database. The separate credential review uses the earlier accepted Linux revision."
+  ],
+  "console": {
+    "spec": "web/tests/go-exports.spec.mjs",
+    "served": "Clean embedded assets, loopback HTTP, Playwright management response stand-ins",
+    "proof": {
+      "phase": "complete",
+      "checks": [
+        "export UI stand-in identifies immutable creation event and retained package/manifest references without claiming destination trust",
+        "export UI stand-in exposes exact first/resume/offline commands and explicit destination import with repository validation, separate config/signer, stable key/new attempt and no requests or source-approval grant",
+        "export UI stand-in previews explicit hosted source epoch and submits one idempotent typed create, retaining the confirmed creation event",
+        "export UI stand-in withholds commands and mutations for unsafe generation or missing source coordinate bindings",
+        "export UI stand-in disables stale generation actions while current state is loading",
+        "export UI stand-in denial hides previous session commands and disables creation",
+        "export UI stand-in explicitly reconciles expiry with exact generation/manifest and retains the historical manifest",
+        "Retired export requires a fresh preview and shows only explicit historical collection and offline commands",
+        "export UI stand-in avoids policy or export requests for readers",
+        "export UI stand-ins retain no credential in page or persistent browser storage and emit no page errors"
+      ],
+      "accessibility": [
+        {
+          "state": "export historical source list",
+          "violations": 0,
+          "findings": []
+        },
+        {
+          "state": "export collection command scroll region",
+          "violations": 0,
+          "findings": []
+        },
+        {
+          "state": "export explicit destination import instructions",
+          "violations": 0,
+          "findings": []
+        },
+        {
+          "state": "export unsigned preview and current recheck",
+          "violations": 0,
+          "findings": []
+        },
+        {
+          "state": "export unsafe generation",
+          "violations": 0,
+          "findings": []
+        },
+        {
+          "state": "export unreconciled expiry",
+          "violations": 0,
+          "findings": []
+        },
+        {
+          "state": "retired Go source preview",
+          "violations": 0,
+          "findings": []
+        },
+        {
+          "state": "export reader denied",
+          "violations": 0,
+          "findings": []
+        }
+      ],
+      "browser": "156.0.8078.4",
+      "scope": "Actual Chromium and embedded console with explicit owned management response stand-ins. UI requests, role rendering, exact generation, loading/denial/expiry and collection/import instructions only. Actual PostgreSQL/CAS/auth/policy/manifest/signature/SDK and historical upgrade proof are separate. No full console/WCAG/export/GC/readiness verdict."
+    },
+    "log_sha256": "491b391a8a51a610663853e9fe55cc8afcd80f3b376d697a96a50fcdd5c47884"
+  },
+  "limits": [
+    "Scoped local runs with 28 named top-level tests in each phase. Race instrumentation covers test processes. Subprocess clients and candidate binaries are ordinary builds. No new Linux campaign or complete integration, conformance, security or packaging verdict.",
+    "Historical export covers a single locally published version with at least one retired representation before purge. Replica withdrawal, import and dependency selection are refused. No registry admission or independent checksum service claim.",
+    "Controlled fixture timestamps exercised age limits. The scheduled purge regression covers the common scheduler with generic content. Go-specific manual purge, references and physical removal were checked on local storage. Large repository grouping cost and remote storage need separate qualification.",
+    "Browser checks cover the built console with simulated management responses and eight automated accessibility scans. API and client tests exercised real storage separately."
+  ],
+  "harness_notes": [
+    "The stock client briefly left two private telemetry directories. Both were removed by exact identity. The offline helper now sets explicit cache paths without a user home.",
+    "The detached checkout needed a local copy of the pinned web dependencies for reproducible asset names and the matching Playwright runner. A symlinked build differed and a mixed runner failed before executing tests. Only the clean local copy counted."
+  ]
+}
