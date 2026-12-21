@@ -101,14 +101,33 @@ setting, versions without an upstream SHA-256 are not offered.
 Additional version forms, other distribution formats and broader package
 metadata remain open.
 
-## Hosted discovery
+## Find packages
 
-Run `composer search TERMS` against a project that lists the hosted
-repository. Search matches package names and the start of descriptions from
-visible ZIP manifests. `composer search --only-name TERM` and the native
-package list use names from current retained, policy-allowed versions.
-Full-text search returns up to 100 matches. Proxy and group discovery through
-the native search command require separate support.
+Run `composer search TERMS` against a project configured for a hosted
+repository, proxy or group. Search matches names and the beginning of
+descriptions from visible ZIP manifests. `composer search --only-name TERM`
+and `list.json` use the names of retained, policy-allowed versions.
+Search returns up to 100 results and reports the number of matches.
+Links point back through the requested repository.
+
+A search never contacts upstream. Proxy results require a validated,
+fresh cached ZIP and a fresh catalog that still binds the same version,
+source and installation metadata. A package that has never been fetched
+can be missing from search. Request its exact package metadata and
+distribution through the proxy, then search again. Check the current
+review decision and the retrieval status if the name is still missing.
+
+Groups keep a hosted package with its first owning member, including
+while access is revoked or the package is withheld. A namespace rule can
+restrict the group to a single member. Where no hosted member owns the
+package, a later proxy needs fresh negative catalog results from earlier
+proxies. A missing or expired result leaves the name out of discovery.
+
+Proxy and group discovery examine up to 256 matching names and at most
+10,000 matching archive rows, subject to the configured version and
+metadata limits. If a query returns `503 metadata_budget_exceeded`,
+narrow the search terms or list filter. The server returns no partial
+list when a budget is exceeded.
 
 ## Retire and restore a hosted version
 

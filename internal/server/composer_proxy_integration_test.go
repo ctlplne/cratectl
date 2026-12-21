@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -75,7 +76,7 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 	// a group over plain HTTP on the owned port.
 	s.PublicURL = authority
 	var mode atomic.Int32
-	var metadataReads, archiveReads, foreignReads atomic.Int64
+	var metadataReads, archiveReads, foreignReads, emptyReads atomic.Int64
 	origin := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/composer/") {
 			s.ServeHTTP(w, r)
@@ -83,6 +84,9 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 		}
 		w.Header().Set("Cache-Control", "max-age=120")
 		switch r.URL.Path {
+		case "/empty/" + index:
+			emptyReads.Add(1)
+			w.WriteHeader(404)
 		case packages + index:
 			metadataReads.Add(1)
 			if r.Header.Get("Authorization") != "Bearer "+indexCredential {
@@ -155,6 +159,10 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 	if w := api("PUT", "/api/v1/repositories/"+repo+"/grants", map[string]any{"actor": actor, "read": true}, "cratectl-composer-proxy-grant"); w.Code != 200 {
 		t.Fatal("grant Composer proxy reader", w.Code, w.Body.String())
 	}
+	const query = "search.json?q=composer-app"
+	if got := request(s, reader, query, 200, false).Body.String(); got != `{"results":[],"total":0}` || metadataReads.Load()+archiveReads.Load() != 0 {
+		t.Fatal("cold discovery must stay local", got)
+	}
 	request(s, reader, index, 404, false)
 	request(s, reader, coordinate.Path(), 400, false)
 	request(s, reader, coordinate.Path()+"?sha256="+crypt.Digest(replacement), 409, false)
@@ -168,7 +176,17 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 			t.Fatal(err)
 		}
 	}
+	discover := func(visible bool) {
+		t.Helper()
+		before := metadataReads.Load() + archiveReads.Load()
+		got := request(New(s.DB, s.Blobs, s.PublicURL), reader, query, 200, false).Body.String()
+		if strings.Contains(got, coordinate.Name) != visible || before != metadataReads.Load()+archiveReads.Load() {
+			t.Fatal("discovery lost current policy or contacted origin", got)
+		}
+	}
+	discover(false)
 	decide("allowed")
+	discover(true)
 	w := request(s, reader, index, 200, false)
 	if !strings.Contains(w.Body.String(), s.PublicURL+root+locator) || strings.Contains(w.Body.String(), authority+downloads) {
 		t.Fatal("Composer metadata did not rebind the distribution to the local digest-pinned route")
@@ -181,6 +199,7 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 		t.Fatal("cached Composer archive did not survive restart without upstream traffic")
 	}
 	decide("denied")
+	discover(false)
 	request(s, reader, index, 404, false)
 	request(s, reader, locator, 403, false)
 	decide("allowed")
@@ -229,6 +248,34 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 	cmd.Dir, cmd.Stdout, cmd.Stderr = consumer, &out, &out
 	cmd.Env = []string{"PATH=" + filepath.Dir(php) + ":/usr/bin:/bin", "HOME=" + consumer, "COMPOSER_HOME=" + filepath.Join(consumer, "home"),
 		"COMPOSER_CACHE_DIR=" + filepath.Join(consumer, "cache"), "COMPOSER_NO_INTERACTION=1", "COMPOSER_AUTH=" + string(auth), "NO_PROXY=*", "no_proxy=*"}
+	if list := group(mix, "list.json?filter=cratectl/*", 200).Body.String(); list != `{"packageNames":["cratectl/composer-app","cratectl/composer-lib"]}` {
+		t.Fatal("mixed group discovery", list)
+	}
+	if got := group(pinnedMix, query, 200).Body.String(); got != `{"results":[],"total":0}` {
+		t.Fatal("namespace confinement", got)
+	}
+	limited := New(s.DB, s.Blobs, s.PublicURL)
+	limited.NativeVersionLimit = 1
+	if w := nugetHTTP(t, limited, reader, "GET", "/composer/"+mix+"/list.json", nil, ""); w.Code != 503 || strings.Contains(w.Body.String(), coordinate.Name) {
+		t.Fatal("version budget returned a partial list", w.Code)
+	}
+	limited.NativeVersionLimit = 100
+	limited.NativeMetadataBytes = 10
+	if w := nugetHTTP(t, limited, reader, "GET", "/composer/"+mix+"/"+query, nil, ""); w.Code != 503 || strings.Contains(w.Body.String(), coordinate.Name) {
+		t.Fatal("metadata budget returned partial search", w.Code)
+	}
+	search := exec.Command(php, composerCLI, "--no-interaction", "--no-ansi", "--no-scripts", "--no-plugins", "search", "--format=json", "--type=library", "cratectl/composer")
+	search.Dir, search.Env = consumer, cmd.Env
+	raw, err := search.Output()
+	var found []composerSearchResult
+	if err != nil || json.Unmarshal(raw, &found) != nil || len(found) != 2 {
+		t.Fatal("stock Composer mixed search", err, len(found))
+	}
+	for n, name := range []string{"cratectl/composer-app", "cratectl/composer-lib"} {
+		if found[n].Name != name || found[n].URL != s.PublicURL+"/composer/"+mix+"/p2/"+name+".json" {
+			t.Fatal("stock search exposed the wrong package or member address", found[n])
+		}
+	}
 	if err := cmd.Run(); err != nil {
 		t.Fatal("stock composer through the mixed group", err, out.String())
 	}
@@ -242,6 +289,63 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 	group(pinnedMix, index, 404)
 	group(pinnedMix, locator, 404)
 
+	// The lower mirror can appear only after a fresh absence from the
+	// earlier mirror. Discovery itself must never go to the origin.
+	const earlier, ordered = "composer-earlier", "composer-ordered"
+	emptyIndex := upstream.Config{URL: authority + "/empty/", Networks: networks}
+	mavenRepositories(t, s, admin, store.Repository{Name: earlier, Format: "composer", Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &emptyIndex, DownloadSources: []upstream.Config{archiveConfig}, Cache: store.CacheSettings{FreshSeconds: 120, NegativeSeconds: 30}}})
+	mavenRepositories(t, s, admin, store.Repository{Name: ordered, Format: "composer", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{earlier, repo}}})
+	assertOrdered := func(visible bool) {
+		t.Helper()
+		got := group(ordered, query, 200).Body.String()
+		if strings.Contains(got, coordinate.Name) != visible {
+			t.Fatal("ordered proxy search", got)
+		}
+	}
+	expire := func(member string) {
+		t.Helper()
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			tag, err := tx.Exec(ctx, `UPDATE cratectl.retrievals SET fresh_until=clock_timestamp()-interval '1 second' WHERE repository=$1 AND path=$2`, member, store.ComposerCatalogPath(coordinate.Name, false))
+			if err == nil && tag.RowsAffected() != 1 {
+				return fmt.Errorf("missing cached catalog for %s", member)
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertOrdered(false)
+	if emptyReads.Load() != 0 {
+		t.Fatal("search contacted the earlier origin")
+	}
+	group(earlier, index, 404)
+	assertOrdered(true)
+	expire(earlier)
+	assertOrdered(false)
+	if emptyReads.Load() != 1 {
+		t.Fatal("unexpected negative catalog traffic", emptyReads.Load())
+	}
+	expire(repo)
+	discover(false)
+	request(s, reader, index, 200, false)
+	discover(true)
+
+	// A denied hosted publication reserves the entire identity,
+	// including against a fresh proxy archive.
+	private := composerFixture(t, "New private owner")
+	if w := nugetHTTP(t, s, token, "PUT", "/composer/"+local+"/"+coordinate.Path(), private, "application/zip"); w.Code != 201 {
+		t.Fatal("hosted publication", w.Code)
+	}
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, local, coordinate.Path(), crypt.Digest(private), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := group(mix, query, 200).Body.String(); got != `{"results":[],"total":0}` {
+		t.Fatal("withheld hosted owner exposed cached proxy", got)
+	}
+	discover(true)
 	mode.Store(1)
 	request(s, reader, index, 502, true)
 	if archiveReads.Load() != 1 || foreignReads.Load() != 0 {
@@ -249,12 +353,14 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 	}
 	mode.Store(2)
 	request(s, reader, index, 404, true)
+	discover(false)
 	request(s, reader, locator, 409, false)
 	mode.Store(5)
 	request(s, reader, index, 200, true)
 	request(s, reader, locator, 200, false)
 	mode.Store(3)
 	request(s, reader, locator, 502, true)
+	discover(false)
 	state, err := s.DB.Retrieval(ctx, admin, repo, path)
 	if err != nil || state.State != "failed" || state.LastError != "upstream_integrity_failure" {
 		t.Fatal("Composer proxy did not retain the rejected checksum outcome", state.State, state.LastError, err)
@@ -426,11 +532,22 @@ func TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch(t *testing.T) {
 		t.Fatal("stock composer through the group", got, archiveReads.Load())
 	}
 
+	discover := func(visible bool) {
+		t.Helper()
+		for _, endpoint := range []string{on, group} {
+			list := get(endpoint, "list.json?filter=cratectl/pinned-*", 200, false).Body.String()
+			if strings.Contains(list, name) != visible {
+				t.Fatal("first-fetch pin discovery", endpoint, list)
+			}
+		}
+	}
+	discover(true)
 	// The origin regenerates the archive: a forced refill is refused and the
 	// pinned bytes are retained; once the origin serves them again, so does
 	// the proxy.
 	regenerated.Store(true)
 	get(on, locator, 502, true)
+	discover(false)
 	if state, err := s.DB.Retrieval(ctx, admin, on, pin); err != nil || state.State != "failed" || state.LastError != "upstream_integrity_failure" {
 		t.Fatal("the proxy did not refuse changed bytes for a first-fetch pin", state.State, state.LastError, err)
 	}
@@ -455,7 +572,9 @@ func TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch(t *testing.T) {
 	decide("denied")
 	get(on, locator, 403, false)
 	get(on, index, 404, false)
+	discover(false)
 	decide("allowed")
+	discover(true)
 	if w := get(on, locator, 200, false); !bytes.Equal(w.Body.Bytes(), original) {
 		t.Fatal("the proxy did not serve the pinned bytes after the denial was lifted")
 	}

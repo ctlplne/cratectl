@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-21",
+  "candidate": "2ecb1329de5801887501cf8b83a39eda4346509c",
+  "qualification": "documented missing feature before implementation",
+  "platform": "macOS arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "test": "In-process HTTP handlers linked into the Go integration binary with three local test extensions, before changing the implementation. The registry product files match 2ecb1329.",
+  "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs|TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority|TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch)$' ./internal/server",
+  "exit_code": 1,
+  "observed": [
+    "=== RUN   TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs",
+    "    composer_integration_test.go:142: Composer cratectl-composer-group GET list.json?filter=cratectl%2Fcomposer-* returned 404, expected 200: {\"error\":{\"action\":\"Check the repository and package coordinate.\",\"code\":\"not_found\"}}",
+    "--- FAIL: TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs (1.00s)",
+    "=== RUN   TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority",
+    "    composer_proxy_integration_test.go:159: Composer proxy search.json?q=composer-app returned 404, expected 200: {\"error\":{\"action\":\"Check the repository and package coordinate.\",\"code\":\"not_found\"}}",
+    "--- FAIL: TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority (0.80s)",
+    "=== RUN   TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch",
+    "    composer_proxy_integration_test.go:489: Composer composer-pins-on list.json?filter=cratectl/pinned-* returned 404, expected 200: {\"error\":{\"action\":\"Check the repository and package coordinate.\",\"code\":\"not_found\"}}",
+    "--- FAIL: TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch (3.57s)",
+    "FAIL",
+    "FAIL\tctlplne.dev/cratectl/internal/server\t6.078s",
+    "FAIL"
+  ],
+  "sha256": "f03ef5dbce2845a9555864ea9ccedda393cf85798a671b8b32cb5ed55f221887",
+  "scope": "Hosted discovery existed. Ordered hosted groups, cold proxy discovery and a cached first-fetch pin returned HTTP 404. No external Packagist service was used."
+}

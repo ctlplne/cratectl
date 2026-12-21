@@ -116,6 +116,17 @@ func TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs(t *testing.T) {
 			}
 		}
 	}
+	discover := func(endpoint string, visible bool) {
+		t.Helper()
+		w := request(endpoint, reader, "GET", "list.json?filter=cratectl%2Fcomposer-*", nil, 200)
+		want := `{"packageNames":[]}`
+		if visible {
+			want = `{"packageNames":["cratectl/composer-app"]}`
+		}
+		if w.Body.String() != want {
+			t.Fatal("composer list did not honor ownership", endpoint, w.Body.String())
+		}
+	}
 	original := composerFixture(t, "Owned lower Composer archive.")
 	higher := composerFixture(t, "Owned preferred Composer archive.")
 	old := crypt.Digest(original)
@@ -128,8 +139,11 @@ func TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs(t *testing.T) {
 	request(lower, adminToken, "PUT", "dist/cratectl/composer-app/2.0.0.zip", original, 201)
 	request(group, reader, "GET", index, nil, 403)
 	metadata(explicit, "1.2.3", "2.0.0")
+	discover(group, false)
+	discover(explicit, true)
 	grant(preferred, true)
 	metadata(group, "1.2.3", "2.0.0")
+	discover(group, true)
 	request(group, reader, "GET", file, nil, 400)
 	got := request(group, reader, "GET", oldURL, nil, 200)
 	if got.Header().Get("X-Cratectl-Repository") != lower || !bytes.Equal(got.Body.Bytes(), original) {
@@ -148,6 +162,7 @@ func TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs(t *testing.T) {
 	request(group, adminToken, "PUT", file, higher, 405)
 	request(group, reader, "GET", index, nil, 404)
 	request(group, reader, "GET", oldURL, nil, 403)
+	discover(group, false)
 	if _, err := s.guardResolved(ctx, identity, selected); !errors.Is(err, store.ErrDenied) {
 		t.Fatalf("previous Composer selection bypassed newly owning member: %v", err)
 	}
@@ -163,6 +178,7 @@ func TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs(t *testing.T) {
 	}
 	decide("allowed")
 	metadata(group, "1.2.3")
+	discover(group, true)
 	request(group, reader, "GET", oldURL, nil, 409)
 	got = request(group, reader, "GET", newURL, nil, 200)
 	if got.Header().Get("X-Cratectl-Repository") != preferred || !bytes.Equal(got.Body.Bytes(), higher) {
@@ -173,7 +189,11 @@ func TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs(t *testing.T) {
 	request(group, reader, "GET", index, nil, 404)
 	request(group, reader, "GET", newURL, nil, 403)
 	request(explicit, reader, "GET", oldURL, nil, 200)
+	discover(group, false)
+	discover(explicit, true)
 	grant(preferred, false)
+	discover(group, false)
+	discover(explicit, true)
 	request(group, reader, "GET", index, nil, 403)
 	request(explicit, reader, "GET", oldURL, nil, 200)
 }

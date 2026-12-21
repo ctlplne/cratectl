@@ -62,7 +62,7 @@ func parseComposerSearch(raw string, list bool) (composerSearchQuery, bool) {
 }
 
 func (s *Server) serveComposerSearch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, list bool) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "proxy" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -79,7 +79,7 @@ func (s *Server) serveComposerSearch(w http.ResponseWriter, r *http.Request, i s
 	hits := []store.ComposerSearchHit{}
 	if !query.empty {
 		var err error
-		hits, err = s.DB.ComposerSearch(r.Context(), i, repo.Name, query.text, query.pattern, s.NativeVersionLimit, s.NativeMetadataBytes)
+		hits, err = s.DB.ComposerSearch(r.Context(), i, repo, query.text, query.pattern, s.NativeVersionLimit, s.NativeMetadataBytes)
 		if err != nil {
 			respondErr(w, err)
 			return

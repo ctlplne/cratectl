@@ -166,6 +166,21 @@ func TestComposerAuthorizationWithStockComposer(t *testing.T) {
 	// caller granted on that member.
 	const group = "composer-private-group"
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: group, Format: "composer", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo}}})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: group, Format: "composer", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo}}})
+	discover := func(token string, want int) {
+		t.Helper()
+		w := nugetHTTP(t, p.s, token, "GET", "/composer/"+group+"/search.json?q=private-lib", nil, "")
+		var doc struct {
+			Results []composerSearchResult
+			Total   int
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &doc) != nil || doc.Total != want || len(doc.Results) != want || want == 1 && doc.Results[0].Name != "cratectl/private-lib" {
+			t.Fatal("Composer tenant search visibility", w.Code, doc.Total, want)
+		}
+	}
+	discover(granted, 1)
+	discover(ungranted, 0)
+	discover(p.replicaReader, 1)
 	if payload, out, err := installFrom(group, granted); err != nil || payload != "Owned private library.\n" {
 		t.Fatal("granted reader install through the group", err, payload, out)
 	}
@@ -179,6 +194,8 @@ func TestComposerAuthorizationWithStockComposer(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	discover(granted, 0)
+	discover(p.replicaReader, 1)
 	if _, out, err := install(granted); err == nil {
 		t.Fatal("install of a denied library", out)
 	}

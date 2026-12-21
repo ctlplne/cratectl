@@ -318,14 +318,17 @@ func (s *Store) ComposerProxyArtifact(ctx context.Context, i Identity, repo Repo
 			if err != nil {
 				return err
 			}
-			if (entry.SHA1 != "" && entry.SHA1 != current.SHA1) || !entry.Package.SameInstallation(current.Package) ||
-				(firstFetch && current.SourceURL != entry.URL) {
+			if !composerArchiveMatches(entry, current, firstFetch) {
 				return ErrConflict
 			}
 		}
 		return nil
 	})
 	return artifact, err
+}
+
+func composerArchiveMatches(entry composer.RemoteDistribution, current ComposerPackage, firstFetch bool) bool {
+	return (entry.SHA1 == "" || entry.SHA1 == current.SHA1) && entry.Package.SameInstallation(current.Package) && (!firstFetch || current.SourceURL == entry.URL)
 }
 
 // checkComposerPin refuses a refill of a first-fetch pin whose bytes differ

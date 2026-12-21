@@ -79,7 +79,7 @@ func (s *Server) composer(w http.ResponseWriter, r *http.Request, i store.Identi
 	}{Packages: map[string][]composerVersion{}}
 	if request == "packages.json" {
 		response.MetadataURL = base + "p2/%package%.json"
-		if repo.Mode == "hosted" {
+		if repo.Mode == "hosted" || repo.Mode == "group" || repo.Mode == "proxy" {
 			response.Search = base + "search.json?q=%query%&type=%type%"
 			response.List = base + "list.json"
 		}
