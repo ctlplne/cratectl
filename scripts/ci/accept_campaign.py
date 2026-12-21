@@ -409,11 +409,25 @@ def check_log(raw, spec, source):
                 and len(re.findall(r'PASS ctlplne\.dev/cratectl/internal/server \([0-9.]+s\): 1 passed, 0 failed, 0 skipped', text)) == 1,
                 'ci_identity_live_exchange')
     if kind == 'cocoapods-macos':
-        # Every server CocoaPods journey in the candidate passed once, by
-        # name, and no other test ran.
+        # The macOS workflow reports two invocations. Require every Xcode
+        # and SwiftPM subtest, including both sides of the daemon restart.
         names = source.cocoapods
-        require(names and all(text.count('--- PASS: ' + name + ' (') == 1 for name in names)
-                and text.count(f'PASS: {len(names)} tests, 0 failures, 0 skips') == 1, 'cocoapods_macos_native_inventory')
+        require(names and all(text.count('--- PASS: ' + name + ' (') == 1 for name in names),
+                'cocoapods_macos_native_inventory')
+        expected = Counter()
+        for test, routes in [('TestSwiftSurviveDaemonRestartAndInterruptedPublication', ('hosted', 'group-before', 'group-after')),
+                             ('TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage', ('proxy',))]:
+            expected[test] += 1
+            for client in ('SwiftPM', 'Xcode'):
+                for route in routes:
+                    expected[f'{test}/{client}-{route}'] += 1
+        actual = re.findall(r'(?m)^\S+ --- PASS: (TestSwift\S+) \([0-9.]+s\)$', text)
+        totals = re.findall(r'(?m)^\S+ PASS: (\d+) tests, 0 failures, 0 skips$', text)
+        require(Counter(actual) == expected and totals == [str(len(names)), '2'], 'swift_macos_registry_inventory')
+    if kind == 'native' and 'scripts/ci/bootstrap_linux.sh' in source.paths:
+        machine = {'amd64': 'x86_64', 'arm64': 'aarch64'}[spec['arch']]
+        versions = re.findall(r'(?m)^\S+ PASS: Swift (.+)$', text)
+        require(versions == [f'6.4.3 (swift-6.4.3-RELEASE) on {machine}-unknown-linux-gnu'], 'swift_linux_release')
     if kind in ('native', 'go'):
         # Each package passes twice, plainly and under the race detector. From
         # e6ab856 the native integration targets summarize each package through

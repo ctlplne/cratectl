@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -583,15 +584,53 @@ class CampaignAcceptance(unittest.TestCase):
         log = ('2026-12-20T05:00:00.0Z --- PASS: TestCocoaPodsGovernanceWithStockPod (4.58s)\n'
                '2026-12-20T05:00:05.0Z --- PASS: TestCocoaPodsTrunkPushWithStockPod (5.51s)\n'
                '2026-12-20T05:00:06.0Z PASS: 2 tests, 0 failures, 0 skips\n')
+        stamp = '2026-12-20T05:00:07.0Z '
+        restart = 'TestSwiftSurviveDaemonRestartAndInterruptedPublication'
+        proxy = 'TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage'
+        for name, routes in [(restart, ['group-before', 'hosted', 'group-after']), (proxy, ['proxy'])]:
+            for route in routes:
+                for client in ['Xcode', 'SwiftPM']:
+                    log += f'{stamp}--- PASS: {name}/{client}-{route} (1.20s)\n'
+            log += f'{stamp}--- PASS: {name} (11.0s)\n'
+        log += stamp + 'PASS: 2 tests, 0 failures, 0 skips\n'
         acceptance.check_log(log.encode(), spec, source)
         for raw in [log.replace('--- PASS: TestCocoaPodsTrunkPushWithStockPod', '--- FAIL: TestCocoaPodsTrunkPushWithStockPod'),
                     log.replace('PASS: 2 tests', 'PASS: 1 tests'), log.split('2026-12-20T05:00:05')[0] + 'PASS: 2 tests, 0 failures, 0 skips\n',
-                    log + log, log.replace('0 skips', '1 skips')]:
+                    log + log, log.replace('0 skips', '1 skips'), log.replace('Xcode-proxy', 'SwiftPM-proxy'),
+                    log.replace('Xcode-group-after', 'Xcode-group-before'), log.replace('SwiftPM-hosted', 'SwiftPM-other'),
+                    log.replace('--- PASS: ' + proxy + ' (', '--- PASS: AnotherTest (')]:
             with self.subTest(raw=raw[-80:]), self.assertRaises(EvidenceError):
                 acceptance.check_log(raw.encode(), spec, source)
         source.cocoapods = []
         with self.assertRaises(EvidenceError):
             acceptance.check_log(log.encode(), spec, source)
+
+    def test_native_swift_release_and_architecture_are_bound_to_the_job(self):
+        source = Source()
+        path = 'scripts/ci/bootstrap_linux.sh'
+        source.paths = {path}
+        bootstrap = (ROOT / path).read_text()
+        check = bootstrap[bootstrap.index('  swift_version='):bootstrap.index('\nfi\n.cache/postgresql', bootstrap.index('  swift_version='))]
+        log = ''.join(f'ok  \tctlplne.dev/cratectl/internal/{p}\t1.0s\n' for p in ('store', 'server', 'conformance')) * 2
+        for spec in jobs('main').values():
+            if spec['kind'] != 'native':
+                continue
+            arch = spec['arch']
+            cpu = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
+            version = f'Swift version 6.4.3 (swift-6.4.3-RELEASE)\nTarget: {cpu}-unknown-linux-gnu'
+            def run(value):
+                return subprocess.run(['bash', '-ec', 'swift() { echo "$OUTPUT"; }\n' + check],
+                                      env={'PATH': '/usr/bin:/bin', 'OUTPUT': value, 'architecture': arch},
+                                      text=True, capture_output=True, timeout=5)
+            good = run(version)
+            self.assertEqual(good.returncode, 0, good.stderr)
+            marker = '2026-12-21T01:04:02Z ' + good.stdout.splitlines()[-1] + '\n'
+            acceptance.check_log((log + marker).encode(), spec, source)
+            for changed in [version.replace('6.4.3', '6.4.2'), version.replace('RELEASE', 'SNAPSHOT'), version.replace(cpu, 'other')]:
+                self.assertNotEqual(run(changed).returncode, 0)
+            for bad in ['', marker * 2, marker.replace(cpu, 'other'), marker.replace('6.4.3', '6.4.2')]:
+                with self.assertRaises(EvidenceError):
+                    acceptance.check_log((log + bad).encode(), spec, source)
 
     def test_ci_identity_log_names_the_live_exchange_once(self):
         spec = jobs('ci-identity')['Live GitHub Actions identity exchange with real PostgreSQL']

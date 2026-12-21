@@ -180,6 +180,21 @@ host. It posts a login URL that has a path exactly as given, so name the
 login endpoint: the registry URL followed by `login`. Given the registry URL
 alone, SwiftPM posts to the registry root, and cratectl answers 404.
 
+## Check package resolution
+
+Use a clean checkout and a new client cache when checking registry
+changes. After `swift package resolve`, inspect `Package.resolved`.
+Each registry dependency should have kind `registry`, the expected
+scope and name, and a version available from the selected owner.
+A previously populated checkout can hide a registry outage.
+
+The native Linux qualification job checks Swift 6.4.3 and the
+architecture of the runner. The macOS job checks the pins from SwiftPM
+and `xcodebuild -resolvePackageDependencies` separately, including
+group resolution before and after a daemon restart. The Xcode checks
+require a configured full Xcode installation with first-launch components
+available. Xcode support remains pending a successful native run.
+
 ## Limits
 
 cratectl does not check certificate revocation for release signatures;

@@ -11,6 +11,9 @@ on:
       - 'internal/cocoapods/**'
       - 'internal/server/cocoapods*.go'
       - 'internal/store/cocoapods*.go'
+      - 'internal/swiftpkg/**'
+      - 'internal/server/swift*.go'
+      - 'internal/store/swift*.go'
       - 'internal/store/migrations/**'
 
 permissions:
@@ -21,7 +24,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
     name: Stock CocoaPods and real PostgreSQL (darwin-arm64)
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 45
     concurrency:
       group: cratectl-cocoapods-macos-${{ github.ref }}-${{ github.sha }}
       cancel-in-progress: false
@@ -51,4 +54,12 @@ jobs:
           status=0
           go test -p=1 -count=1 -timeout=25m -tags=integration -run '^TestCocoaPods' -json ./internal/server > .private/cocoapods-tests.json || status=$?
           python3 scripts/ci/go_test_outcomes.py .private/cocoapods-tests.json TestCocoaPods
+          exit "$status"
+      - name: Resolve Swift registry packages with SwiftPM and Xcode
+        run: |
+          xcodebuild -version
+          swift --version
+          status=0
+          go test -p=1 -count=1 -timeout=10m -tags=integration -run '^(TestSwiftSurviveDaemonRestartAndInterruptedPublication|TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage)$' -json ./internal/server > .private/swift-registry-tests.json || status=$?
+          python3 scripts/ci/go_test_outcomes.py .private/swift-registry-tests.json TestSwift
           exit "$status"

@@ -474,8 +474,21 @@ if test "$client_set" = all; then
   # Ubuntu's luarocks needs a Lua JSON library for upload; fail here, not in the test.
   "lua$(luarocks config lua_version)" -e 'require("cjson")'
   .cache/dart-3.14.2/dart-sdk/bin/dart --suppress-analytics --version
-  # The runner image provides Swift; record which one the Swift journeys use.
-  swift --version
+  # Pin the release already exercised on both native Linux runners. An
+  # image change must not qualify a different compiler by accident.
+  swift_version="$(swift --version)"
+  printf '%s\n' "$swift_version"
+  case "$architecture" in
+    amd64) swift_arch=x86_64 ;;
+    arm64) swift_arch=aarch64 ;;
+    *) exit 1 ;;
+  esac
+  if ! grep -Eq '(^| )Swift version 6\.4\.3 \(swift-6\.4\.3-RELEASE\)$' <<<"$swift_version" ||
+     ! grep -Fxq "Target: $swift_arch-unknown-linux-gnu" <<<"$swift_version"; then
+    echo 'Native Swift qualification requires the Swift 6.4.3 release for this Linux architecture.' >&2
+    exit 1
+  fi
+  printf 'PASS: Swift 6.4.3 (swift-6.4.3-RELEASE) on %s-unknown-linux-gnu\n' "$swift_arch"
 fi
 .cache/postgresql-16.15-install/bin/psql --version
 printf 'Real PostgreSQL and native binaries are ready for the %s client set on this %s runner.\n' "$client_set" "$architecture"

@@ -214,7 +214,8 @@ def jobs(family, schema=17, requirement_portability=False):
         # CocoaPods and Xcode on a macOS runner.
         add('Stock CocoaPods and real PostgreSQL (darwin-arm64)', 'darwin-arm64',
             ['Prepare PostgreSQL, the candidate and stock CocoaPods',
-             'CocoaPods hosted, group, replica, governance and proxy journeys'], kind='cocoapods-macos')
+             'CocoaPods hosted, group, replica, governance and proxy journeys',
+             'Resolve Swift registry packages with SwiftPM and Xcode'], kind='cocoapods-macos')
     if family == 'windows':
         for arch, runner, machine in [('amd64', 'windows-2025', 'X64'), ('arm64', 'windows-11-arm', 'ARM64')]:
             result['Native Windows private configuration (' + arch + ')'] = {

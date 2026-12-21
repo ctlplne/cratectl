@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -318,13 +319,20 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 	consumer := app("first")
 	login("reader", reader, proxy)
 	mustSwift("reader", consumer, append([]string{"package"}, append(global("reader"), "resolve")...)...)
-	resolved, err := os.ReadFile(filepath.Join(consumer, "Package.resolved"))
-	if err != nil || !bytes.Contains(resolved, []byte(`"identity" : "example.greeter"`)) || !bytes.Contains(resolved, []byte(`"version" : "1.1.0"`)) ||
-		!bytes.Contains(resolved, []byte(`"identity" : "example.words"`)) || !bytes.Contains(resolved, []byte(`"kind" : "registry"`)) {
-		t.Fatal("stock SwiftPM resolved the wrong graph", err, string(resolved))
-	}
+	wantPins := map[string]string{"example.greeter": "1.1.0", "example.words": "1.0.0"}
+	t.Run("SwiftPM-proxy", func(t *testing.T) {
+		checkSwiftPins(t, filepath.Join(consumer, "Package.resolved"), wantPins)
+	})
 	if out := mustSwift("reader", consumer, append([]string{"run"}, append(global("reader"), "App")...)...); !strings.Contains(out, "Hello, registry!!") {
 		t.Fatal("stock SwiftPM program", out)
+	}
+
+	if runtime.GOOS == "darwin" {
+		login("xcode", reader, proxy)
+		dir := app("xcode")
+		t.Run("Xcode-proxy", func(t *testing.T) {
+			resolveSwiftWithXcode(t, home("xcode"), dir, registry(proxy), reader, wantPins)
+		})
 	}
 
 	// In a group, the hosted member owns the identities it holds and the
