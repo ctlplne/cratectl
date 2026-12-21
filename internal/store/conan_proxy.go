@@ -194,7 +194,9 @@ func DecodeConanProxyCatalog(a Artifact, limit int) (ConanProxyCatalog, error) {
 // ConanProxyVisible lists the revisions of a catalog that current policy lets
 // the caller see, newest first by upstream time. A revision is withdrawn when
 // a cached file of it is denied or deleted, or its fill failed within the
-// retry window. Under review only complete cached revisions whose files are
+// retry window without a usable stale copy. A transient outage can keep a
+// complete revision visible until the stale deadline, as for downloads.
+// Under review only complete cached revisions whose files are
 // all allowed are listed. revisions is the catalog's list; at is the recipe
 // revision and package ID of a package listing, or the bare reference.
 func (s *Store) ConanProxyVisible(ctx context.Context, i Identity, repo Repository, at conanpkg.Location, revisions []ConanProxyRevision, limit int) ([]ConanProxyRevision, error) {
@@ -212,11 +214,15 @@ func (s *Store) ConanProxyVisible(ctx context.Context, i Identity, repo Reposito
 		if r.Format != ConanFormat || r.Mode != "proxy" {
 			return ErrConflict
 		}
+		if r.SourceRevision != repo.SourceRevision {
+			return ErrSourceChanged
+		}
 		prefix := at.Reference.Prefix()
 		if at.PackageID != "" {
 			prefix = at.Reference.Prefix() + at.Revision + "/package/" + at.PackageID + "/"
 		}
 		withdrawn := map[string]bool{}
+		stale := map[string]bool{}
 		revisionOf := func(p string) (string, bool) {
 			l, ok := conanpkg.ParsePath(p)
 			if !ok || l.Reference != at.Reference || l.PackageID != at.PackageID || at.PackageID != "" && l.Revision != at.Revision {
@@ -227,19 +233,24 @@ func (s *Store) ConanProxyVisible(ctx context.Context, i Identity, repo Reposito
 			}
 			return l.Revision, l.PackageID == ""
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,600) FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+		rows, err := tx.Query(ctx, `SELECT left(a.path,2049),false FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND starts_with(a.path,$3)
  AND (COALESCE(nl.deleted,false) OR COALESCE(d.decision,a.decision)='denied')
-UNION ALL SELECT left(path,600) FROM cratectl.retrievals WHERE repository=$1 AND starts_with(path,$3)
+UNION ALL SELECT left(r.path,2049),
+ r.state='failed' AND r.last_error='transient_upstream_failure' AND r.stale_until>clock_timestamp()
+ AND r.source_revision=$5 AND EXISTS (SELECT 1 FROM cratectl.artifacts a
+  WHERE (a.tenant,a.repository,a.path,a.source_revision)=(r.tenant,r.repository,r.path,r.source_revision))
+FROM cratectl.retrievals r WHERE repository=$1 AND starts_with(path,$3)
  AND state IN ('negative','failed') AND fresh_until>clock_timestamp() LIMIT $4`,
-			r.Name, conanMediaTypes, prefix, limit+1)
+			r.Name, conanMediaTypes, prefix, limit+1, r.SourceRevision)
 		if err != nil {
 			return err
 		}
 		count := 0
 		for rows.Next() {
 			var p string
-			if err := rows.Scan(&p); err != nil {
+			var usable bool
+			if err := rows.Scan(&p, &usable); err != nil {
 				rows.Close()
 				return err
 			}
@@ -248,7 +259,11 @@ UNION ALL SELECT left(path,600) FROM cratectl.retrievals WHERE repository=$1 AND
 				return ErrMetadataLimit
 			}
 			if id, ok := revisionOf(p); ok {
-				withdrawn[id] = true
+				if usable {
+					stale[id] = true
+				} else {
+					withdrawn[id] = true
+				}
 			}
 		}
 		rows.Close()
@@ -256,15 +271,15 @@ UNION ALL SELECT left(path,600) FROM cratectl.retrievals WHERE repository=$1 AND
 			return err
 		}
 		var complete map[string]bool
-		if r.RequireReview {
-			entries, err := conanFilesInTx(ctx, tx, r.Name, true, prefix, limit)
+		if r.RequireReview || len(stale) != 0 {
+			entries, err := conanFilesInTx(ctx, tx, r.Name, r.RequireReview, prefix, limit)
 			if err != nil {
 				return err
 			}
 			complete = conanCompleteRevisions(entries, at)
 		}
 		for _, rev := range revisions {
-			if !withdrawn[rev.ID] && (complete == nil || complete[rev.ID]) {
+			if !withdrawn[rev.ID] && ((!r.RequireReview && !stale[rev.ID]) || complete[rev.ID]) {
 				visible = append(visible, rev)
 			}
 		}

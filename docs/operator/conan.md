@@ -142,8 +142,11 @@ conan install --requires=zlib/1.3.1 -r cpp-remote
 - Reference search (`conan search`) adds the upstream's own answer, cached
   under the cache policy, so recipes not cached yet are found; package search
   and revision lists show only cached revisions.
-- Cached catalogs and revisions are served within the fresh and stale windows
-  while the upstream is down.
+- During a transient upstream outage, cached catalogs and complete revisions
+  remain available within their fresh and stale windows, including after a
+  daemon restart. Current review, denial and deletion rules still apply.
+  If a required file has passed its stale deadline, retry after the upstream
+  recovers.
 - `conan upload` and `conan remove` answer `405`.
 
 ## Metadata and signature files
