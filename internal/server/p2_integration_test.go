@@ -121,6 +121,15 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 	put(409, "p2-b", "artifacts.jar", read("artifacts.jar"))
 	put(400, "p2-b", "p2.index", "version=1\nartifact.repository.factory.order=artifacts.xml.xz,artifacts.xml,\\!\nmetadata.repository.factory.order=content.xml.xz,content.xml,\\!\n")
 	put(400, "p2-b", "plugins/cratectl.p2.other_1.0.0.jar", read(plugin))
+	// Use the actual Tycho bundle before it exists, so neither format
+	// validation nor immutability can account for the refusal.
+	reader := provisionReader(t, p, "p2-consumer")
+	if w := mavenHTTP(t, p.s, reader, "PUT", "/p2/p2-a/"+plugin, read(plugin)); w.Code != 403 {
+		t.Fatal("reader publication", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/p2/p2-a/"+plugin, ""); w.Code != 404 {
+		t.Fatal("a refused publication left a bundle", w.Code)
+	}
 	published := []string{plugin, "artifacts.jar", "content.jar"}
 	// Without xz, Tycho writes no p2.index; clients then read the jars.
 	if _, err := os.Stat(filepath.Join(built, "p2.index")); err == nil {
@@ -152,7 +161,6 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 		}
 		return out
 	}
-	reader := provisionReader(t, p, "p2-consumer")
 	consume(true, reader)
 	consume(false, "not-a-valid-token-for-this-registry-0000")
 	// A revoked credential stops Tycho at once.

@@ -171,6 +171,16 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 	}
 	put(400, "bower-a", "greet/1.0.0.tar.gz", bowerTarball(t, map[string]string{"bower.json": `{"name":"other"}`}))
 	put(400, "bower-a", "greet/1.0.0.tar.gz", []byte("not a tarball"))
+	// The same valid archive must be refused to a reader and accepted
+	// from the owner. Check the coordinate before the owner's first PUT.
+	reader := provisionReader(t, p, "bower-consumer")
+	const first = "/bower/bower-a/greet/1.0.0.tar.gz"
+	if w := mavenHTTP(t, p.s, reader, "PUT", first, string(v100)); w.Code != 403 {
+		t.Fatal("reader publication", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", first, ""); w.Code != 404 {
+		t.Fatal("a refused publication left a package", w.Code)
+	}
 	put(201, "bower-a", "greet/1.0.0.tar.gz", v100)
 	put(201, "bower-a", "greet/1.1.0.tar.gz", v110)
 	put(409, "bower-a", "greet/1.1.0.tar.gz", version("1.1.0", "module.exports = 'changed'\n"))
@@ -205,7 +215,6 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 		got, _ := os.ReadFile(filepath.Join(app, "bower_components", "greet", "greet.js"))
 		return string(got)
 	}
-	reader := provisionReader(t, p, "bower-consumer")
 	if got := install(true, reader, "bower-a", "~1.0.0"); got != "module.exports = 'greet 1.0.0'\n" {
 		t.Fatal("~1.0.0 resolved", got)
 	}
