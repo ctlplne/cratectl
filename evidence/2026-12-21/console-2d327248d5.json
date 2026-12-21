@@ -1,0 +1,114 @@
+{
+  "run": "2d327248d5",
+  "candidate": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+  "source_scope": [
+    "cmd",
+    "internal",
+    "scripts",
+    "web",
+    "api",
+    "go.mod",
+    "go.sum",
+    "Makefile"
+  ],
+  "source_dirty": false,
+  "artifact_digests": {
+    ".cache/ci-build/cratectld": "4f63a010c685ec516ebfb111ac0e4b258b910be1df34fbcd50db9b49fc0e429b",
+    ".cache/ci-build/cratectl": "1838d71a580adc2b6a49c16a912ec2883fd601cb716fed46615759f476a66d3a"
+  },
+  "build_identity": {
+    ".cache/ci-build/cratectld": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+      "vcs.time": "2026-12-21T08:16:30Z",
+      "vcs.modified": "false"
+    },
+    ".cache/ci-build/cratectl": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+      "vcs.time": "2026-12-21T08:16:30Z",
+      "vcs.modified": "false"
+    }
+  },
+  "checks": [
+    "console source and binaries match a clean candidate",
+    "packaged console shell is public and contains no tenant credential",
+    "selected real-browser workflows passed without skips or flaky results",
+    "Restricted proxy creation enforces upstream checksums and shows read-only client configuration.",
+    "Restricted reviewed hosted and group galleries offer HTTPS gateway instructions and a separate hosted writer route.",
+    "A hosted digest approval admits the identical JAR through the group. Denial withdraws the pinned URL.",
+    "No browser errors, credential in the page, or persistent browser storage."
+  ],
+  "topology": "Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.",
+  "limits": [
+    "This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.",
+    "Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.",
+    "Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.",
+    "This run selected only jetbrains. The complete console suite contains 25 tests."
+  ],
+  "build_source_matches_candidate": true,
+  "workflow": "jetbrains",
+  "browser_stats": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "jetbrains_browser": {
+    "checks": [
+      "Restricted proxy creation enforces upstream checksums and shows read-only client configuration.",
+      "Restricted reviewed hosted and group galleries offer HTTPS gateway instructions and a separate hosted writer route.",
+      "A hosted digest approval admits the identical JAR through the group. Denial withdraws the pinned URL.",
+      "No browser errors, credential in the page, or persistent browser storage."
+    ],
+    "accessibility": [
+      {
+        "state": "Private hosted creation",
+        "violations": 0
+      },
+      {
+        "state": "Hosted client configuration",
+        "violations": 0
+      },
+      {
+        "state": "Private group creation",
+        "violations": 0
+      },
+      {
+        "state": "Read-only group configuration",
+        "violations": 0
+      },
+      {
+        "state": "Private proxy creation",
+        "violations": 0
+      },
+      {
+        "state": "Read-only proxy configuration",
+        "violations": 0
+      },
+      {
+        "state": "Plugin digest approval",
+        "violations": 0
+      }
+    ],
+    "browser": "156.0.8078.4",
+    "scope": "Real development loopback HTTP console and registry. HTTPS XML and gateway behavior use separate server tests. No IDE installation."
+  },
+  "database": "cratectl_console_2d327248d5",
+  "worker_controls": [],
+  "status": "passed"
+}

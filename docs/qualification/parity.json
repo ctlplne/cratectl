@@ -20469,11 +20469,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Proxy build-specific updatePlugins.xml from a configured HTTPS gallery and bind each archive to the current catalog, SHA-256, descriptor and local policy. See internal/jetbrains/catalog.go, internal/server/jetbrains_proxy.go, internal/store/jetbrains_proxy.go and docs/operator/jetbrains.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Read-only /jetbrains/{repo}/updatePlugins.xml and generated pinned download URLs",
+        "cli": "IntelliJ installPlugins with both IDs and curl GET",
+        "ui": "Restricted proxy creation, read-only configuration and exact digest review"
       },
       "core": true,
       "dependencies": [
@@ -20485,7 +20485,10 @@
       "clients": [
         "JetBrains IDE"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "IntelliJ IDEA Community": "2025.2.6.6 macOS arm64",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -20501,11 +20504,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement jetbrains proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+      "evidence": [
+        "evidence/2026-12-21/jetbrains-proxy-72ef6666-local.json",
+        "evidence/2026-12-21/console-2d327248d5.json"
+      ],
+      "limits": "One macOS Apple Silicon host, scoped credential, two local installations, test gateway and inert archives. Only pinned HTTPS custom feeds and numeric versions. No public marketplace, interactive browsing, installed updates or full campaign.",
+      "next_action": "Replay concurrent proxy fills, restart, operator expiry, source reconfiguration, mixed group selection and client interruption. Run the complete native campaign."
     },
     {
       "id": "FMT.JETBRAINS.GROUP",

@@ -8,8 +8,16 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-21 progress
 
-232 capabilities are verified at their recorded candidates, 183 are
-implementing, 32 are planned and 3 are implemented pending verification.
+232 capabilities are verified at their recorded candidates, 184 are
+implementing, 31 are planned and 3 are implemented pending verification.
+
+- [Private JetBrains proxy at `72ef6666`](evidence/2026-12-21/jetbrains-proxy-72ef6666-local.json)
+  passed 19 cases per mode. IntelliJ Community installed the two requested
+  plugins through the proxy. Tests covered replacement during transfer,
+  source outages, interrupted upstream downloads and policy changes.
+  [Chromium](evidence/2026-12-21/console-2d327248d5.json) passed seven axe
+  checks. Only pinned custom feeds are supported. Native client retry,
+  interactive updates, proxy concurrency and mixed groups remain open.
 
 - [Private JetBrains galleries at `9f547f4c`](evidence/2026-12-21/jetbrains-9f547f4c-local.json)
   passed 15 cases in each mode, including three IntelliJ Community
@@ -17,8 +25,8 @@ implementing, 32 are planned and 3 are implemented pending verification.
   required a filename for the standalone JAR. Name both plugin IDs
   [on the command line](docs/operator/jetbrains.md). Automatic dependency
   installation did not work. [Chromium on `bbc3712a`](evidence/2026-12-21/console-6172ea6e15.json)
-  passed creation and review with five axe checks. The proxy, installed
-  upgrade, interrupted transfers and native campaign remain open.
+  passed creation and review with five axe checks. The native campaign
+  remains open.
 
 - [Composer discovery at `b061974d`](evidence/2026-12-21/composer-discovery-b061974d-local.json)
   passed ten integration cases in each mode. After

@@ -1,0 +1,159 @@
+{
+  "candidate": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+    "sha256": {
+      "cratectl": "1838d71a580adc2b6a49c16a912ec2883fd601cb716fed46615759f476a66d3a",
+      "cratectld": "4f63a010c685ec516ebfb111ac0e4b258b910be1df34fbcd50db9b49fc0e429b"
+    }
+  },
+  "first_observations": [
+    {
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "change": "Added a local integration case before implementing the proxy.",
+      "outcome": "TestJetBrainsPrivateGalleryProxy failed during creation because the proxy adapter was unavailable.",
+      "log_sha256": "1e3d5037e7517fd621ea3b1e86afffe651710003e5ddae177a542d866b252eea"
+    },
+    {
+      "candidate": null,
+      "change": "Development case for a gallery replaced during transfer.",
+      "outcome": "The test expected HTTP 409. The source change handler returned its established HTTP 503. The replay checks the exact error category and failed retrieval record.",
+      "log_sha256": "2fbe5fd3a8ef7961e1ab4191ba861c1d11598a07226f2fadfcde19128dc4ce76"
+    },
+    {
+      "candidate": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+      "change": "Sandbox run of make lint.",
+      "outcome": "Sandbox rejected the loopback bind of scripts/test_go_tls_proxy.py. Replayed separately with project loopback permission.",
+      "log_sha256": "e74cb88294156674adfe5bfef1ebf7fd3c995de879553fc6ba76d41efc36cf93"
+    },
+    {
+      "candidate": null,
+      "change": "Local upstream package tests before commit.",
+      "outcome": "The sandbox refused an existing arbitrary-port httptest listener. The full upstream unit suite was excluded from this candidate. The scoped tests below exercise the proxy through fixed loopback addresses."
+    }
+  ],
+  "tools": {
+    "IntelliJ IDEA Community": "IC-252.28539.187 (2025.2.6.6), macOS aarch64",
+    "distribution": "https://download.jetbrains.com/idea/ideaIC-2025.2.6.6-aarch64.dmg",
+    "installer_sha256": "e5e04be7cfc55768250ae98e0522210f457c879e30ba0b73255d63be6f486582",
+    "JDK jar": "21.0.13",
+    "curl": "8.7.1"
+  },
+  "environment": "CRATECTL_IDEA_HOME points to the signed Community application Contents directory. Put the JDK bin directory on PATH. Set CRATECTL_QUALIFICATION_BIN_DIR to the candidate build and use scripts/native_db.py to supply the owned database environment.",
+  "native_command": "idea installPlugins dev.cratectl.base dev.cratectl.editor https://127.0.0.1:38443/jetbrains/REPOSITORY/updatePlugins.xml",
+  "integration": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jetbrains_ide -run '^(TestJetBrainsPluginRepositoryLifecycle|TestJetBrainsAuthenticatedGateway|TestJetBrainsPublicationAndDiscovery|TestJetBrainsGroupOwnershipAndReview|TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets|TestJetBrainsConcurrentPublication|TestJetBrainsReleasePromotion|TestJetBrainsPluginReplicationPull|TestJetBrainsPluginReplicationPush|TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites|TestReplicationPushesGenericRepositoriesToAPushReplica|TestJetBrainsReplicaRebuildsTheDescriptor|TestJetBrainsIDEInstallsFromPrivateGroup|TestJetBrainsIDEInstallsFromPrivateHosted|TestJetBrainsIDEInstallsFromPrivateReplica|TestJetBrainsPrivateGalleryProxy|TestJetBrainsProxyCacheFailureAndRecovery|TestJetBrainsProxyReviewAndCatalogReplacement|TestJetBrainsIDEInstallsFromPrivateProxy)$' ./internal/server",
+      "passed": [
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsAuthenticatedGateway",
+        "TestJetBrainsIDEInstallsFromPrivateGroup",
+        "TestJetBrainsIDEInstallsFromPrivateHosted",
+        "TestJetBrainsIDEInstallsFromPrivateReplica",
+        "TestJetBrainsIDEInstallsFromPrivateProxy",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestJetBrainsGroupOwnershipAndReview",
+        "TestJetBrainsConcurrentPublication",
+        "TestJetBrainsReleasePromotion",
+        "TestJetBrainsPrivateGalleryProxy",
+        "TestJetBrainsProxyCacheFailureAndRecovery",
+        "TestJetBrainsProxyReviewAndCatalogReplacement",
+        "TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites",
+        "TestJetBrainsPluginReplicationPull",
+        "TestJetBrainsPluginReplicationPush",
+        "TestJetBrainsReplicaRebuildsTheDescriptor",
+        "TestReplicationPushesGenericRepositoriesToAPushReplica"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 111.613,
+      "sha256": "3bb28fd01a9abac2c6e12b51a53b6a7d11bd49d60361fdd0956726491b478fbe"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jetbrains_ide -race -run '^(TestJetBrainsPluginRepositoryLifecycle|TestJetBrainsAuthenticatedGateway|TestJetBrainsPublicationAndDiscovery|TestJetBrainsGroupOwnershipAndReview|TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets|TestJetBrainsConcurrentPublication|TestJetBrainsReleasePromotion|TestJetBrainsPluginReplicationPull|TestJetBrainsPluginReplicationPush|TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites|TestReplicationPushesGenericRepositoriesToAPushReplica|TestJetBrainsReplicaRebuildsTheDescriptor|TestJetBrainsIDEInstallsFromPrivateGroup|TestJetBrainsIDEInstallsFromPrivateHosted|TestJetBrainsIDEInstallsFromPrivateReplica|TestJetBrainsPrivateGalleryProxy|TestJetBrainsProxyCacheFailureAndRecovery|TestJetBrainsProxyReviewAndCatalogReplacement|TestJetBrainsIDEInstallsFromPrivateProxy)$' ./internal/server",
+      "passed": [
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsAuthenticatedGateway",
+        "TestJetBrainsIDEInstallsFromPrivateGroup",
+        "TestJetBrainsIDEInstallsFromPrivateHosted",
+        "TestJetBrainsIDEInstallsFromPrivateReplica",
+        "TestJetBrainsIDEInstallsFromPrivateProxy",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestJetBrainsGroupOwnershipAndReview",
+        "TestJetBrainsConcurrentPublication",
+        "TestJetBrainsReleasePromotion",
+        "TestJetBrainsPrivateGalleryProxy",
+        "TestJetBrainsProxyCacheFailureAndRecovery",
+        "TestJetBrainsProxyReviewAndCatalogReplacement",
+        "TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites",
+        "TestJetBrainsPluginReplicationPull",
+        "TestJetBrainsPluginReplicationPush",
+        "TestJetBrainsReplicaRebuildsTheDescriptor",
+        "TestReplicationPushesGenericRepositoriesToAPushReplica"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 61.94,
+      "sha256": "9b0713f014f8107d306c66362a7e203bdbf0f587c6cf4839d16b7edd6d495c79"
+    }
+  },
+  "topology": [
+    "One Apple Silicon host. PostgreSQL 16.15 on 127.0.0.1:35432. Disposable tenant databases with a restricted runtime. No external gallery account or publication.",
+    "The lifecycle and gateway tests ran the recorded daemon over HTTPS with file-backed objects. The lifecycle ran the CLI, worker, JDK and curl. The isolated gateway used a generated caller credential and a distinct scoped reader on the daemon.",
+    "The stock IDE cases used the committed Go handler and a test-only gateway requiring a per-run TLS client certificate. Each installer ran headlessly with an isolated empty profile against 127.0.0.1:38443. The native replica test used separate tenants on a shared database.",
+    "The stock proxy case used two installations. A restricted upstream reader fetched from an HTTPS hosted gallery at [::1]:38443. The client reached the proxy through the mTLS gateway on 127.0.0.1:38443. They used separate PostgreSQL databases and object roots.",
+    "The separate curl cases exercised real hosted and proxy installations, plus a controlled HTTPS origin for transfer errors and replacement of the catalog during a fill. The browser used the local development HTTP console."
+  ],
+  "observed": [
+    "IntelliJ installed version 1.10 of each explicitly requested plugin from the hosted feed, group, pull replica and proxy. Each fresh profile fetched one XML document, one JAR and one ZIP. The three installed JAR files matched the published fixture contents.",
+    "Two-source HTTPS case selected 1.9 for IC-241.3 and 1.10 for the default feed. curl read the exact bytes. Requests used a scoped upstream credential and conditional validation. Local denial, origin withdrawal, grant loss and an unlisted path stopped downloads.",
+    "A negative response suppressed repeat requests. A bad digest, truncated body and incompatible descriptor each stopped a fill. A retry succeeded. Cache hits, transient archive failure under a current catalog, catalog outage blocking stale reads, digest replacement and recovery were exercised.",
+    "An origin changed its catalog during a file transfer. The proxy returned HTTP 503 and recorded a failed retrieval. A new request staged an unassessed file for review. Approval admitted the bytes and denial removed the listing and blocked the link.",
+    "Hosted lifecycle, gateway, publication, tenant, group, promotion and push/pull replication regression cases passed again."
+  ],
+  "console": {
+    "proof": "evidence/2026-12-21/console-2d327248d5.json",
+    "candidate": "72ef666677856b7cb217cf9ea5237729d9c40bc1",
+    "workflow": "jetbrains",
+    "browser": "156.0.8078.4",
+    "coverage": "Restricted hosted, group and proxy creation, configuration and approval. Seven axe checks reported no violations. The browser checked proxy settings only."
+  },
+  "limits": [
+    "SHA-256-pinned HTTPS custom galleries only. Numeric versions. No public marketplace, alternate download hosts, signed plugins or mixed proxy groups. Test gateway only.",
+    "One macOS host. Inert fixtures, no executing plugin, no automatic dependency resolution, installed upgrade or interactive browsing. Controlled interrupted transfers were between upstream and proxy. Client interruption, restart and concurrent proxy fills still need separate evidence.",
+    "No full make test, make race, integration, conformance, packaging, security, external comparison or native Linux campaign at this candidate."
+  ],
+  "gates": {
+    "make lint": {
+      "exit": 0,
+      "sha256": "87d3b103543fb5b0a5aae4b943a3747cb304973036845d57b06c47ed1a5932f9"
+    },
+    "go vet -tags=integration,jetbrains_ide ./internal/server ./internal/jetbrains ./internal/store ./internal/upstream": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "go test -v -count=1 -p=1 ./internal/jetbrains ./internal/store": {
+      "exit": 0,
+      "passed": 132,
+      "skipped": 0,
+      "sha256": "36ac7668db1d44786542e23799fd0322ab8d1d91b85ec3f2822d7dbf2f6f7334"
+    },
+    "go test -v -count=1 -p=1 -race ./internal/jetbrains ./internal/store": {
+      "exit": 0,
+      "passed": 132,
+      "skipped": 0,
+      "sha256": "f8ccf3e1aef8de3ce6b935d6bc68806ec000f8d3bb566003ee4b7b31399a3e61"
+    }
+  }
+}
