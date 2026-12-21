@@ -1,0 +1,128 @@
+{
+  "as_of": "2026-12-21",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "branch": "main",
+  "starting_commit": "9a26973dfa4970e620123197f2048354372ccf1e",
+  "candidate": "e89c5c82e7e0f8dc691480280834ba96bb178601",
+  "ledger_commit": "ad022a0c853338938ebd166bb76ea008a151d540",
+  "binary_sha256": {
+    "cratectl": "4c88880f0d95d4ac0803568e98ac82e53c6e83870716dbac6a41afc173418333",
+    "cratectld": "37bab3df0d6bcee526f7c039d7d96675d7691221c25096708a509f3b6b0665bf"
+  },
+  "deployment": "One macOS 27.2 arm64 host. Isolated project databases on PostgreSQL 16.15. Normal cratectld on IPv4 loopback 38443. Each fixture identity provider ran separately on IPv6 loopback 38443. Local filesystem storage and development HTTP.",
+  "tools": {
+    "Go": "1.27.5",
+    "Chromium": "156.0.8078.4",
+    "Playwright": "1.64.1",
+    "Node.js": "26.0.0",
+    "Keycloak": "26.8.3",
+    "Temurin": "21.0.13.1",
+    "SimpleSAMLphp": "2.5.6",
+    "PHP": "8.6.0"
+  },
+  "progress": {
+    "implementing": 180,
+    "verified": 229,
+    "planned": 38,
+    "implemented": 3
+  },
+  "local_evidence": {
+    "report": "evidence/2026-12-21/saml-e89c5c82-local.json",
+    "candidate": "e89c5c82e7e0f8dc691480280834ba96bb178601",
+    "sha256": "b4fadfa95a6f273982f6e013aff0d67441130211849d35b59b23ca5e9ed144e7",
+    "binary_sha256": {
+      "cratectl": "4c88880f0d95d4ac0803568e98ac82e53c6e83870716dbac6a41afc173418333",
+      "cratectld": "37bab3df0d6bcee526f7c039d7d96675d7691221c25096708a509f3b6b0665bf"
+    },
+    "result": "Two fresh sign-ins reached the expected roles and two mismatched group mappings received HTTP 403 before and after restart per provider in each phase. All 32 sign-ins returned the expected outcome. The race detector covered the Go test process."
+  },
+  "gates": {
+    "build": {
+      "exit_code": 0,
+      "vcs_modified": false
+    },
+    "lint_test_race": {
+      "command": "make lint test race",
+      "exit": 0,
+      "log_sha256": "b802790ec645dcfbce46c5619b1270231e972e20a9c09aad3cae230006573485",
+      "limits": "The Go tool reused some unit test results. Both integration phases ran with -count=1."
+    },
+    "security": {
+      "exit_code": 2,
+      "reason": "The security campaign is incomplete."
+    },
+    "packaging": {
+      "exit_code": 2,
+      "reason": "Release packaging remains unqualified."
+    },
+    "integration_scope": "Two SAML journeys with -count=1 in ordinary and race modes. No full integration, conformance or release campaign on this candidate."
+  },
+  "earlier_evidence": {
+    "accepted": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+    "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+    "limits": "Historical campaign for an earlier candidate. Eight workflows ran. Twenty-one unselected workflows are itemized there. The npm MCP fixture and related local results have their own candidate digests.",
+    "offline_graph_failures": "Two offline graph tests in the 689a2ef Go export run required native Linux. They failed their prerequisite on macOS. See evidence/2026-12-21/go-replica-export-689a2ef-local.json.",
+    "previous_readiness": "evidence/2026-12-21/readiness-93c418a-local.json",
+    "conan": {
+      "report": "evidence/2026-12-21/conan-d89993c7-local.json",
+      "candidate": "d89993c73f2065daf875891dedbba1352dde6298",
+      "sha256": "d99fc9d114642f211f223a20d41f712c3e9c1474c076fece227116cf1ecf9efc",
+      "binary_sha256": {
+        "cratectl": "42ba06eff123b416c17e87e24fffbfaa7f83e7389cd22c9708c6a41ed7aa5b9c",
+        "cratectld": "06298f0b59340342867e1b3d0caca70de32e94ffac87c6af0f0ca93398d365e1"
+      }
+    },
+    "swiftpm": {
+      "report": "evidence/2026-12-21/swift-35b3b54d-local.json",
+      "candidate": "35b3b54d3a7d2c791cd038ad834b3389fb61dabc",
+      "sha256": "1e33a9a4999765c6bdc1d4410e9aad801015089763b750bb72293a3d68173583",
+      "binary_sha256": {
+        "cratectl": "d0a7ce37d757709d5118feec4f49e16882a02e3ab377deca956a682fc1286ae1",
+        "cratectld": "6a0b2683e5569e34eaaa47428e2f747716976b390527b8ccda70e30ed774db15"
+      }
+    },
+    "scope": "At d89993c7 Conan 2.35.0 proxy and group deployment and Ansible core 2.22.0 group replication passed locally. Apple Swift 6.4 passed the hosted, group and proxy pin checks at 35b3b54d. Xcode 27.1 could not load CoreSimulator. These earlier results belong to their recorded commits."
+  },
+  "open_defect_records": {
+    "DEFECT.0122": "GitHub ARM durable-jobs journey fails after68assertions; raw failure detail was not collected",
+    "DEFECT.0126": "Stock Go1.27.3 retains an unexpected ZIP sum after rejection; controlled retry extracts altered inert bytes on all three native hosts",
+    "DEFECT.0149": "macOS ARM64 NuGet SDK reads a different number of dependencies from HTTP registration and the original Nuspec for a supplementary Unicode flag case"
+  },
+  "open_defect_scope": "Entries explicitly labeled open in docs/qualification/defects.json. Local repairs also need the corresponding accepted replays.",
+  "verdicts": {
+    "assisted_design_partner": {
+      "status": "not qualified",
+      "basis": "The two local identity providers recovered separate role mappings on fresh sign-in. Customer identity providers, interrupted requests, deployment support and recovery objectives remain unqualified."
+    },
+    "ordinary_operator": {
+      "status": "not qualified",
+      "basis": "The fixtures used prepared PostgreSQL roles, provider installations, test keys and an existing developer toolchain. Blank installation, upgrades, native client matrices and accessibility require further evidence."
+    },
+    "enterprise": {
+      "status": "not qualified",
+      "basis": "Security and packaging gates failed. Multi-host HA, failover, partitions, native Windows clients, extended load, licensed comparisons and disconnected installation remain open."
+    }
+  },
+  "external_inputs": {
+    "LEGAL.GRANT": "Owner-approved cratectl Additional Use Grant before distribution",
+    "QUAL.PAID-COMPARISON": "Licensed self-managed benchmark systems",
+    "QUAL.LARGE-PROFILE": "Independent hosts and standard/large capacity",
+    "QUAL.WINDOWS": "A Windows host (amd64 and arm64) for native CLI and package-client qualification",
+    "OPS.CLUSTER": "Independent hosts and an HA PostgreSQL for multi-host HA, database failover and partition runs",
+    "FMT.AI-EDITOR-EXTENSIONS": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+    "FMT.SKILLS": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API).",
+    "FMT.SWIFT": "Configured macOS runner with Xcode first-launch components. The current workstation reported missing CoreSimulator. No system install or licence acceptance was performed."
+  },
+  "other_owner_decisions": [
+    "Hex remains owner-gated.",
+    "Pushing a new candidate, dispatching CI and publishing releases require owner authority. No remote state was changed."
+  ],
+  "comparisons": "No new hands-on comparison against licensed self-managed systems. No parity, performance or superiority conclusion.",
+  "next_local_work": [
+    "Add NuGet proxy registration coverage during an upstream metadata outage. Preserve current owner, policy and review behavior through recovery.",
+    "Review repository content permissions across concurrent group and policy updates, including ordinary allow and deny results after restart.",
+    "Check the remaining scoped client and lifecycle rows against the exact tests from the accepted 7f7b1b9 campaign before scheduling another run."
+  ],
+  "cleanup": "Removed the temporary detached worktree and its isolated Go build cache, test homes and binaries after checking the retained hashes. No cratectl containers or images remained. Only the pre-existing PostgreSQL service listened on the two project ports."
+}

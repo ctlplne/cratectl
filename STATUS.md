@@ -11,11 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 229 capabilities are verified at their recorded candidates, 180 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
-- [Readiness at `93c418a2`](evidence/2026-12-21/readiness-93c418a-local.json)
+- [Readiness at `e89c5c82`](evidence/2026-12-21/readiness-e89c5c82-local.json)
   remains unqualified for assisted use, ordinary installation and
-  enterprise release. Security and packaging both returned failure.
-  This local series starts after `9a26973d`. Review it with
+  enterprise release. Build, lint, unit and race checks passed. Security
+  and packaging both returned exit code 2. Review this local series with
   `git log 9a26973d..main`. No new Linux campaign has run on this series.
+  Next local checks cover NuGet registrations during an upstream outage
+  and content permissions across concurrent group changes.
 - [SAML at `e89c5c82`](evidence/2026-12-21/saml-e89c5c82-local.json)
   passed with stock Keycloak 26.8.3 and SimpleSAMLphp 2.5.6 on macOS
   arm64. Before and after restarting the daemon, Chromium saw both
