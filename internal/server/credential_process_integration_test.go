@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
+	"ctlplne.dev/cratectl/internal/configfile"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/testnet"
@@ -468,5 +470,175 @@ func TestCredentialAdministrationRevokesAndRotatesAcrossClients(t *testing.T) {
 		if strings.Contains(printed, token) {
 			t.Fatal("the CLI printed a token")
 		}
+	}
+}
+
+// A deployment loses the one-time response after the rotation commits.
+// It can still identify and revoke the unclaimed credential after restart,
+// stage a fresh private configuration and verify it before ending grace.
+func TestCredentialRotationLostResponseRecoversAfterDaemonRestart(t *testing.T) {
+	const endpoint = "/api/v1/credentials"
+	const actor = "handoff-reader"
+	const repo = "handoff-files"
+	const path = "/r/" + repo + "/version.txt"
+	f := newReclaimProcesses(t, "credential-handoff")
+	daemon := f.serveTLS("issue")
+	if code, _ := f.request("POST", "/api/v1/repositories", "create-handoff-files", store.Repository{Name: repo, Format: "generic", Mode: "hosted", Access: "tenant"}); code != 0 {
+		t.Fatal("create repository")
+	}
+	value := []byte("owned handoff payload\n")
+	if code, _ := f.hosted("PUT", path, value); code != 201 {
+		t.Fatal("publish", code)
+	}
+	file := func(name string, data []byte) string {
+		t.Helper()
+		target := filepath.Join(f.private, name)
+		if err := configfile.WriteNewPrivate(target, data); err != nil {
+			t.Fatal(err)
+		}
+		return target
+	}
+	cli := func(args ...string) ([]byte, error) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, f.cli, args...)
+		cmd.Env, cmd.Dir = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private}, f.private
+		return cmd.CombinedOutput()
+	}
+	expiry := time.Now().UTC().Add(12 * time.Hour).Format(time.RFC3339)
+	issueBody := []byte(`{"actor":"handoff-reader","role":"reader","description":"Deployment","expires_at":"` + expiry + `"}`)
+	issueFile := file("issue.json", issueBody)
+	mutate := func(route, key, body, target string, fresh bool) string {
+		t.Helper()
+		raw, err := cli("--url", f.url(), "--ca-file", f.ca, "--token-file", f.adminFile, "--method", "POST", "--path", route, "--idempotency-key", key, "--body-file", body, "--token-output", target)
+		var response struct{ ID, Actor, Role, Token string }
+		if err != nil || json.Unmarshal(raw, &response) != nil || response.Actor != actor || response.Role != "reader" || !store.ValidCredentialID(response.ID) {
+			t.Fatal("credential metadata", key, err)
+		}
+		info, statErr := os.Lstat(target)
+		if fresh {
+			if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm() != 0600 || info.Size() == 0 || response.Token != "written to --token-output" {
+				t.Fatal("private credential handoff", key, statErr)
+			}
+			if bytes.Contains(raw, bytes.TrimSpace(mustRead(t, target))) {
+				t.Fatal("CLI printed a credential")
+			}
+		} else if !os.IsNotExist(statErr) || response.Token != "" {
+			t.Fatal("credential replay created another token", key)
+		}
+		return response.ID
+	}
+	readerConfig := func(name, token string) string {
+		t.Helper()
+		data, err := json.Marshal(configfile.Client{Version: 1, URL: f.url(), TokenFile: token, CAFile: f.ca})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return file(name, data)
+	}
+	read := func(config string, want int) {
+		t.Helper()
+		raw, err := cli("--config", config, "--path", "/api/v1/repositories")
+		if want == 200 && (err != nil || !bytes.Contains(raw, []byte(repo))) || want == 401 && (err == nil || !bytes.Contains(raw, []byte("HTTP 401"))) {
+			t.Fatal("CLI read", want, err)
+		}
+		// Also read the hosted package independently using the configured file.
+		var c configfile.Client
+		if err := configfile.Read(config, &c); err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(t.Context(), "GET", c.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(mustRead(t, c.TokenFile))))
+		resp, err := f.client(15 * time.Second).Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		if err != nil || resp.StatusCode != want || want == 200 && !bytes.Equal(body, value) {
+			t.Fatal("download", resp.StatusCode, want, err)
+		}
+	}
+	original := filepath.Join(f.private, "original.token")
+	oldID := mutate(endpoint, "initial-issue", issueFile, original, true)
+	live := readerConfig("live.json", original)
+	read(live, 200)
+	rotateBody := []byte(`{"expires_at":"` + expiry + `","grace_seconds":3600}`)
+	route := endpoint + "/" + oldID + "/rotate"
+	const key = "rotate-before-restart"
+	req, err := http.NewRequestWithContext(t.Context(), "POST", f.url()+route, bytes.NewReader(rotateBody))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+f.admin)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", key)
+	resp, err := f.client(15 * time.Second).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Discard the body without reading or persisting the one-time token.
+	resp.Body.Close()
+	if resp.StatusCode != 201 || resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatal("rotate", resp.StatusCode)
+	}
+	stopProcess(t, daemon)
+	second := f.serveTLS("recover")
+	read(live, 200)
+	body := file("rotate.json", rotateBody)
+	lost := filepath.Join(f.private, "lost.token")
+	missingID := mutate(route, key, body, lost, false)
+	if missingID == oldID || mutate(route, key, body, lost, false) != missingID {
+		t.Fatal("lost response replay changed identity")
+	}
+	revoke := func(id string) {
+		t.Helper()
+		if code, _ := f.request("POST", endpoint+"/"+id+"/revoke", "revoke-"+id, map[string]int{"grace_seconds": 0}); code != 0 {
+			t.Fatal("revoke")
+		}
+	}
+	revoke(missingID)
+	replacement := filepath.Join(f.private, "replacement.token")
+	newID := mutate(endpoint, "replacement-issue", issueFile, replacement, true)
+	if newID == oldID || newID == missingID {
+		t.Fatal("replacement not distinct")
+	}
+	stage := readerConfig("next.json", replacement)
+	read(stage, 200)
+	if err := os.Rename(stage, live); err != nil {
+		t.Fatal(err)
+	}
+	read(live, 200)
+	revoke(oldID)
+	old := readerConfig("old.json", original)
+	read(old, 401)
+	stopProcess(t, second)
+	f.serveTLS("confirm")
+	read(live, 200)
+	read(old, 401)
+	if mutate(route, key, body, lost, false) != missingID {
+		t.Fatal("late replay changed identity")
+	}
+	code, raw := f.request("GET", endpoint+"?limit=100", "", nil)
+	var listing struct{ Credentials []store.Credential }
+	if code != 0 || json.Unmarshal(raw, &listing) != nil {
+		t.Fatal("credential listing")
+	}
+	expected := map[string]bool{oldID: true, missingID: true, newID: false}
+	for _, item := range listing.Credentials {
+		if item.Actor != actor {
+			continue
+		}
+		if revoked, ok := expected[item.ID]; !ok || revoked != item.Revoked || item.Role != "reader" {
+			t.Fatal("unexpected credential history")
+		}
+		delete(expected, item.ID)
+	}
+	if len(expected) != 0 {
+		t.Fatal("incomplete credential history")
 	}
 }

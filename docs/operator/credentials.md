@@ -86,6 +86,36 @@ revokes the old credential in the same transaction. With `grace_seconds`, the
 old credential instead expires after that period, so deployments can switch to
 the new token first. Only active credentials can be rotated.
 
+## Recover after losing the rotation response
+
+Use a separate tenant administrator for this recovery. A grace period
+allows the original client to keep working until its shortened expiry.
+With immediate revocation, client access resumes once a new credential
+is deployed.
+
+1. Repeat the original rotation with the same administrator, credential
+   ID, idempotency key and byte-for-byte request body. Choose a fresh
+   path for `--token-output`. If the first rotation committed, the CLI
+   returns the replacement ID without writing a token. A restart preserves
+   that result. If the request had never committed, a successful retry
+   can deliver the replacement token to the new file.
+2. If you have the replacement token, verify it against the intended
+   repository. If the replacement ID is known but its token is lost,
+   revoke that ID immediately and issue a fresh credential for the same
+   actor and role using a new key. Check the credential listing for the
+   current revocation states.
+3. Write a new private client configuration referring to the new token
+   file and trusted CA. Test it before switching the deployed
+   configuration. For a file-based deployment, stage the new configuration
+   in the same directory and replace the active file with a rename.
+4. Confirm a read through the deployed configuration. Revoke the original
+   credential if it still has time left in its grace period. Confirm that
+   the old configuration is refused and the new one still works.
+
+Keep the original request and its key until the deployment is confirmed.
+Record the public IDs in the change history. Keep token files out of logs
+and evidence bundles.
+
 ## Audit
 
 Issue, revoke and rotate are journaled as `identity.issued`,
