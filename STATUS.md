@@ -6,6 +6,27 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
+## 2026-12-21 progress
+
+- [The campaign at `7f7b1b9`](evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json)
+  passed the candidate's verifier and the stricter local verifier at
+  `3249bce`. All 28 independently downloaded logs matched in length and
+  SHA-256. Six push workflows and two existing manual runs covered the
+  main suite, Go, JVM, OCI, upgrades, export portability, macOS CocoaPods
+  and live GitHub identity exchange. The other 21 workflows did not run.
+- [Named results](evidence/2026-12-21/linux-ci-7f7b1b9-integration.json)
+  include 1,039 cases on amd64 and 1,030 on arm64, each once normally and
+  once under the race detector. Counts include unit tests and fuzz seeds
+  in the four integration packages. Four Nexus and five Vagrant journeys
+  ran only on amd64. Both Linux jobs passed the RubyGems and Ansible cases
+  from DEFECT.0222 and DEFECT.0223. The stock analyzers ran twice on each
+  Linux architecture. The macOS analyzer steps were skipped.
+- [DEFECT.0224](evidence/2026-12-21/campaign-test-inventory-3249bce.json)
+  showed that passing package summaries could hide a missing test. For
+  candidates with per-test output, the verifier now checks every name
+  against its package and phase. It also checks architecture exclusions
+  and requires both Linux analyzer results. All 66 campaign tests passed.
+
 ## 2026-12-20 progress
 
 148 capabilities are verified, the ledger's first: 261 are implementing,

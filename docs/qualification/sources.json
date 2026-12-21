@@ -77,5 +77,32 @@
         "note": "Pin the format plugin versions independently for each measured journey."
       }
     }
+  },
+  "refresh_2026_12_21": {
+    "observed_on": "2026-12-21",
+    "scope": "Reviewed all 16 official links in GOAL section 23. The original dated observations and unresolved edition and licensing questions still apply. No comparator was run.",
+    "releases": {
+      "nexus_repository": {
+        "version": "3.99.2",
+        "released_on": "2026-12-10",
+        "url": "https://help.sonatype.com/en/nexus-repository-2026-release-notes.html"
+      },
+      "artifactory_self_managed": {
+        "version": null,
+        "url": "https://docs.jfrog.com/releases/docs/artifactory-self-managed-releases",
+        "note": "The current release page could not be retrieved. The indexed lifecycle table ends the 7.173 line at 7.173.18, earlier than the November release observation of 7.173.21. Confirm the actual build before comparison.",
+        "lifecycle_url": "https://docs.jfrog.com/releases/docs/artifactory-end-of-life"
+      },
+      "harbor": {
+        "version": "2.16.0",
+        "url": "https://github.com/goharbor/harbor/releases/tag/v2.16.0"
+      },
+      "pulpcore": {
+        "version": "3.126.1",
+        "released_on": "2026-12-16",
+        "url": "https://pulpproject.org/pulpcore/changes/",
+        "note": "Core only. Pin plugin versions for each migration."
+      }
+    }
   }
 }

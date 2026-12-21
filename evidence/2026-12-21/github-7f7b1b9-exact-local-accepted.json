@@ -1,0 +1,321 @@
+{
+ "schema": 1,
+ "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+ "status": "passed",
+ "source_schema": 22,
+ "verifier": "3249bcee68f44a2e9af21fe4ed7584d2bbda101d",
+ "source_inventory": {
+  "integration_functions": 759,
+  "named_go_functions": 120,
+  "fuzz_targets": 72,
+  "inventory_sha256": "02dfc7249f1033de0e5991dcbd869a49922e1b0935520d15df379e5d7c996bbf"
+ },
+ "unselected_runtime": [],
+ "unselected_workflows": [
+  "browser",
+  "cargo",
+  "cargo-public",
+  "compose",
+  "composer-hosted",
+  "conda-hosted",
+  "conda-proxy",
+  "cran-hosted",
+  "debian-apt",
+  "library",
+  "linux-install",
+  "maven-index",
+  "npm-search",
+  "nuget-proxy",
+  "nuget-public",
+  "oci-catalog",
+  "offline-media",
+  "python-search",
+  "strict",
+  "terraform-provider",
+  "windows"
+ ],
+ "goal_complete": false,
+ "broad_readiness": false,
+ "state": "accepted",
+ "whole_accepted": true,
+ "observed_at": "2026-12-21T02:04:41.512315+00:00",
+ "independent_log_comparison": [
+  {
+   "family": "oci",
+   "run_id": 50680396923,
+   "job_id": 156384407037,
+   "name": "Docker, Podman and Helm (amd64)",
+   "log_sha256": "78e14d1dc76833ec635e03a3297b1f35baf26316ce643638081587404795f62b",
+   "log_bytes": 75288,
+   "matches_verifier": true
+  },
+  {
+   "family": "oci",
+   "run_id": 50680396923,
+   "job_id": 156384407348,
+   "name": "Docker, Podman and Helm (arm64)",
+   "log_sha256": "9b2dd5223f4cb8a32e245406748134249306ab959439dc1c4549ab12b3f74927",
+   "log_bytes": 74420,
+   "matches_verifier": true
+  },
+  {
+   "family": "upgrades",
+   "run_id": 50680396944,
+   "job_id": 156384406938,
+   "name": "Real PostgreSQL controlled upgrades (arm64)",
+   "log_sha256": "d4aef7b2c68ebe040680a10c08daa305496090694818df4f527af5fb862b61fd",
+   "log_bytes": 83580,
+   "matches_verifier": true
+  },
+  {
+   "family": "upgrades",
+   "run_id": 50680396944,
+   "job_id": 156384407154,
+   "name": "Real PostgreSQL controlled upgrades (amd64)",
+   "log_sha256": "42382842bd80a7bf7675aa512b7d8acc5373f95be329604bacd2a2f153026d51",
+   "log_bytes": 84826,
+   "matches_verifier": true
+  },
+  {
+   "family": "go",
+   "run_id": 50680396967,
+   "job_id": 156384407236,
+   "name": "Stock Go hosted and group modules (amd64)",
+   "log_sha256": "d98c035a4038bc689dcfb51ac80dcacdee67f6383acb980d1dc7ebf1b3ea312d",
+   "log_bytes": 449248,
+   "matches_verifier": true
+  },
+  {
+   "family": "go",
+   "run_id": 50680396967,
+   "job_id": 156384407417,
+   "name": "Stock Go hosted and group modules (arm64)",
+   "log_sha256": "f485891b6940ac7899337eb6bf8127535baa1752730490ebae5cec6698b30b32",
+   "log_bytes": 447523,
+   "matches_verifier": true
+  },
+  {
+   "family": "portable",
+   "run_id": 50680397019,
+   "job_id": 156384407281,
+   "name": "Real PostgreSQL signed export source (amd64)",
+   "log_sha256": "48e3cf91521763789761c3f6bce597bc7b3301289cba1ad90b63f04102c5dd92",
+   "log_bytes": 63635,
+   "matches_verifier": true
+  },
+  {
+   "family": "portable",
+   "run_id": 50680397019,
+   "job_id": 156388065603,
+   "name": "Independent signed export consumer (arm64)",
+   "log_sha256": "d06b94a5edd504a31e3c3dea02d83a2e68b447fd65bb1149141b9a3b06dacf8b",
+   "log_bytes": 57155,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156384407520,
+   "name": "Select runtime qualification inputs",
+   "log_sha256": "b74e4bac20a0cce095dee7022a72ac33f9b97aee6aeca27df83e7e01ea8e1a29",
+   "log_bytes": 20316,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156384407793,
+   "name": "Scoped source, binary and history scans",
+   "log_sha256": "2532b9d2907593572f3df0036bb7930e716f0f7d80795a5361f17ef5e13df3d6",
+   "log_bytes": 32537,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388164967,
+   "name": "Real PostgreSQL and stock clients (arm64)",
+   "log_sha256": "cc9ec715059b92b936a0f0d5219f18c04de43ad42d1c806d99660f8ef743b099",
+   "log_bytes": 1625131,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388165009,
+   "name": "Real PostgreSQL and stock clients (amd64)",
+   "log_sha256": "c6b6949cb8a5f3978d2d6299fdf991b05cfd130132f9ff5f9c3b0b2b9c546b44",
+   "log_bytes": 1626237,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388165029,
+   "name": "Bounded native Go fuzz (darwin-arm64)",
+   "log_sha256": "5df5fe5836e6c26bf9f0ae8a47683fde4f796bad9883b0e6c372e81af1f3657c",
+   "log_bytes": 69534,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388165034,
+   "name": "Source and unit (arm64)",
+   "log_sha256": "22fdfdf25a2a5d5c8109b8d1afd9bac4bc55d443e1e21b1ed54fa04d4917996e",
+   "log_bytes": 73627,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388165086,
+   "name": "Bounded native Go fuzz (arm64)",
+   "log_sha256": "5bf04e08d7f942dad5af58f2c8de6a035b41e5272c4945b97ecbb65bcdc81021",
+   "log_bytes": 65204,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388165098,
+   "name": "Source and unit (amd64)",
+   "log_sha256": "3ce517460a20bb3dfb93832b29f45dfd354e3af8ce3970eef9cf3cbb3b23d484",
+   "log_bytes": 74201,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388165107,
+   "name": "Source and unit (darwin-arm64)",
+   "log_sha256": "85dcc44fe2222d7b172ea120aff5c7a72a953b0006c64f17874c5105c26f7380",
+   "log_bytes": 71962,
+   "matches_verifier": true
+  },
+  {
+   "family": "main",
+   "run_id": 50680397055,
+   "job_id": 156388165111,
+   "name": "Bounded native Go fuzz (amd64)",
+   "log_sha256": "0acbc74c8178538bcb8df13981c212b6bd5f48f6ad0c21274b74e63cfd14ce57",
+   "log_bytes": 65861,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408092,
+   "name": "Real Gradle publication and resolution (amd64)",
+   "log_sha256": "b97502e5d65b266ea8c401dec788520ae7bf4c362be12f42b452ed349a500841",
+   "log_bytes": 54029,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408391,
+   "name": "Real Gradle publication and resolution (arm64)",
+   "log_sha256": "d35c59784143f6160b099cb2188b051edcd3bea1b3684d066151faff88c5004e",
+   "log_bytes": 53066,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408467,
+   "name": "Real Ant and Ivy publication and resolution (amd64)",
+   "log_sha256": "288a361406aa1b1c3cc2865e21156c7aa0fd579895e87b863cf7af4eaa469595",
+   "log_bytes": 57286,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408519,
+   "name": "Real Ant and Ivy publication and resolution (arm64)",
+   "log_sha256": "c522faec953819f1a267d57954bd569ac39f739cf619cd3c1ff32f23449723c9",
+   "log_bytes": 56658,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408533,
+   "name": "Real SBT publication and resolution (sbt2 arm64)",
+   "log_sha256": "8a33bc1ee035c2b7d5892c085a2a8355ed3b13f19104f261a7fa01c32475c5d2",
+   "log_bytes": 54198,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408578,
+   "name": "Real SBT publication and resolution (sbt1 arm64)",
+   "log_sha256": "a1d8b5fcaeeecb8b36469b25b49587fcb761767b08bf1a418a3f4738fa70da9b",
+   "log_bytes": 53837,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408621,
+   "name": "Real SBT publication and resolution (sbt1 amd64)",
+   "log_sha256": "9a477e464249213b1122d5efcabddf38c656e09a1b43f0ccaee2019426020302",
+   "log_bytes": 54058,
+   "matches_verifier": true
+  },
+  {
+   "family": "jvm",
+   "run_id": 50680397141,
+   "job_id": 156384408682,
+   "name": "Real SBT publication and resolution (sbt2 amd64)",
+   "log_sha256": "44004dae288ba578cb2a9b1b904088af1cdcc511671538a7dfdd8a0d84ff8c63",
+   "log_bytes": 54911,
+   "matches_verifier": true
+  },
+  {
+   "family": "cocoapods-macos",
+   "run_id": 50680475707,
+   "job_id": 156384657957,
+   "name": "Stock CocoaPods and real PostgreSQL (darwin-arm64)",
+   "log_sha256": "7f98965569d9c3c87b96f0d2380a9ec93d6a72052c835d48354cd9427e846a3f",
+   "log_bytes": 38522,
+   "matches_verifier": true
+  },
+  {
+   "family": "ci-identity",
+   "run_id": 50680478642,
+   "job_id": 156384680715,
+   "name": "Live GitHub Actions identity exchange with real PostgreSQL",
+   "log_sha256": "4279d244e76b09a3e0df244ee820639d9824bb0670e404622ea2538a632a1a5e",
+   "log_bytes": 45363,
+   "matches_verifier": true
+  }
+ ],
+ "verifier_environment": "Local macOS ARM64, clean detached worktree. Called accept_campaign.accept with the repository GitHubEvidenceClient. No workflow was dispatched. The candidate verifier and the stricter verifier produced identical results except for their own commit IDs.",
+ "runs": {
+  "oci": 50680396923,
+  "upgrades": 50680396944,
+  "go": 50680396967,
+  "portable": 50680397019,
+  "main": 50680397055,
+  "jvm": 50680397141,
+  "cocoapods-macos": 50680475707,
+  "ci-identity": 50680478642
+ },
+ "original_job_logs_verified": 28,
+ "acceptance": {
+  "verifier": "3249bcee68f44a2e9af21fe4ed7584d2bbda101d",
+  "verdict": "evidence/2026-12-21/ci-campaign-verdict-7f7b1b9-3249bce.json",
+  "verdict_sha256": "61442d22fcf6a4234b198e955ef13fd0d24e63467929da25c92d562bb9cf29ca",
+  "original_verdict_sha256": "43a1bb0b80839f10dceeb9cde242044121e85d80e9abcb3caa049b6bcb3af45a"
+ },
+ "outcomes": "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
+ "limits": [
+  "Only the exact observed run inventory and required job/report contracts are accepted. Newly dispatched runs require another verdict.",
+  "Unselected and skipped lanes are not passes; original failures and independently reviewed native records retain their scope.",
+  "This is not full450capabilities/41families/laterGOAL readiness, security, packaging or release approval.",
+  "Nine Nexus and Vagrant cases ran only on amd64. Live GitHub identity and macOS CocoaPods were separate workflows. The Linux scanner sandbox checks do not qualify other operating systems."
+ ]
+}

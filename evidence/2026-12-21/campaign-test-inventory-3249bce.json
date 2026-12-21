@@ -1,0 +1,17 @@
+{
+ "candidate": "3249bcee68f44a2e9af21fe4ed7584d2bbda101d",
+ "observed_on": "2026-12-21",
+ "original": "9a26973dfa4970e620123197f2048354372ccf1e",
+ "first_failure": "The prior package-level verifier accepted all ten altered fixtures in test_native_log_binds_each_test_to_its_package_and_phase and accepted a Linux source log with no stock analyzer result. A summary could also omit the workflow exclusions.",
+ "repair": "Derive the package and test pairs from the candidate. Verify each once per named make phase and check the package totals, declared exclusions and Linux scanner steps and results.",
+ "regression": {
+  "scripts/ci/test_accept_campaign.py": 29,
+  "scripts/ci/test_campaign_reports.py": 30,
+  "scripts/ci/test_campaign_transport.py": 7
+ },
+ "replay": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+ "limits": [
+  "The defect was reproduced with changed test fixtures. No incorrect result was found in the 28 original logs.",
+  "Legacy candidates without per-test reporting retain the historical package checks. New build constraints require review."
+ ]
+}
