@@ -118,7 +118,7 @@ func (s *Server) purgeScheduleManagement(w http.ResponseWriter, r *http.Request,
 		}
 		var input store.PurgeScheduleRequest
 		if !decodeManagement(data, &input) {
-			fail(w, 400, "invalid_purge_schedule", "Send interval_seconds of at least 3600, retired_seconds of at least 3600, max_targets of 1 to 1000, a bounded reason, enabled, authorize_future_purges equal to enabled, and expected_revision.")
+			fail(w, 400, "invalid_purge_schedule", "Send interval_seconds of at least 3600, retired_seconds of at least 3600, max_targets of 1 to 1000 (at least 3 for enabled Go schedules), a bounded reason, enabled, authorize_future_purges equal to enabled, and expected_revision.")
 			return true
 		}
 		key := r.Header.Get("Idempotency-Key")
@@ -139,7 +139,7 @@ func (s *Server) purgeScheduleManagement(w http.ResponseWriter, r *http.Request,
 		result, e := s.DB.SetPurgeSchedule(r.Context(), i, bits[1], key, fp, input)
 		switch {
 		case errors.Is(e, store.ErrPurgeInput):
-			fail(w, 400, "invalid_purge_schedule", "Schedule purges for hosted repositories other than OCI, with interval_seconds and retired_seconds of at least 3600, max_targets of 1 to 1000, a bounded reason, and authorize_future_purges equal to enabled.")
+			fail(w, 400, "invalid_purge_schedule", "Schedule purges for hosted repositories other than OCI, with interval_seconds and retired_seconds of at least 3600, max_targets of 1 to 1000 (at least 3 for enabled Go schedules), a bounded reason, and authorize_future_purges equal to enabled.")
 		case errors.Is(e, store.ErrPurgeScheduleChanged):
 			fail(w, 409, "purge_schedule_changed", "The schedule changed since you read it. Read it again and send its current revision as expected_revision.")
 		case e != nil:

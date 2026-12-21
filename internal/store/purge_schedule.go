@@ -102,26 +102,17 @@ func purgeScheduleInTx(ctx context.Context, tx pgx.Tx, repo string, lock bool) (
 	return out, hash, nil
 }
 
-// purgeScheduleRepository admits only repositories a purge applies to.
-func purgeScheduleRepository(ctx context.Context, tx pgx.Tx, i Identity, repo string) error {
-	if i.Role != "admin" {
-		return ErrDenied
-	}
-	record, err := repositoryRecordInTx(ctx, tx, i, repo, "write")
-	if err != nil {
-		return err
-	}
-	if record.Format == "oci" || record.Mode != "hosted" {
-		return ErrPurgeInput
-	}
-	return nil
+// An enabled schedule must be able to select at least one whole version.
+// Always allow an administrator to read or disable an older schedule.
+func (s PurgeScheduleSettings) fits(record Repository) bool {
+	return !s.Enabled || record.Format != "go" || s.MaxTargets >= 3
 }
 
 // PurgeScheduleOf reads a repository's schedule; administrators only.
 func (s *Store) PurgeScheduleOf(ctx context.Context, i Identity, repo string) (PurgeSchedule, error) {
 	var out PurgeSchedule
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		if err := purgeScheduleRepository(ctx, tx, i, repo); err != nil {
+		if _, err := purgeRepository(ctx, tx, i, repo); err != nil {
 			return err
 		}
 		var err error
@@ -142,8 +133,12 @@ func (s *Store) SetPurgeSchedule(ctx context.Context, i Identity, repo, key, fp 
 		return Result{}, ErrDenied
 	}
 	return s.MutateRepository(ctx, i, repo, key, fp, "repository.purge_schedule.changed", func(tx pgx.Tx) (any, int, error) {
-		if err := purgeScheduleRepository(ctx, tx, i, repo); err != nil {
+		record, err := purgeRepository(ctx, tx, i, repo)
+		if err != nil {
 			return nil, 0, err
+		}
+		if !r.fits(record) {
+			return nil, 0, ErrPurgeInput
 		}
 		current, _, err := purgeScheduleInTx(ctx, tx, repo, true)
 		if err != nil && !errors.Is(err, ErrNotFound) {
@@ -186,8 +181,8 @@ type PurgeScheduleRun struct {
 
 // RunDuePurgeSchedule runs the next due scheduled purge as the administrator
 // who enabled it: it selects as a preview would and marks that selection
-// purged in one journaled transaction. A run that left eligible content
-// beyond max_targets is due again at once. A schedule whose administrator no
+// purged in one journaled transaction. Only a run that purged at least one
+// path and has more to scan is due again at once. A schedule whose administrator no
 // longer authenticates as one, or whose repository no longer admits purges,
 // is disabled with the reason recorded. ErrNotFound means none is due.
 func (s *Store) RunDuePurgeSchedule(ctx context.Context, wi WorkerIdentity) (PurgeScheduleRun, error) {
@@ -219,10 +214,17 @@ ORDER BY next_due_at,repository LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&out.Repos
 		} else if err != nil {
 			return err
 		}
-		plan, err := purgePreview(ctx, tx, requester, out.Repository, PurgeRequest{RetiredSeconds: schedule.RetiredSeconds, MaxTargets: schedule.MaxTargets, Reason: schedule.Reason, DryRun: true})
+		record, err := purgeRepository(ctx, tx, requester, out.Repository)
 		if errors.Is(err, ErrDenied) || errors.Is(err, ErrPurgeInput) || errors.Is(err, ErrNotFound) {
 			return stop("schedule_repository_unavailable")
 		}
+		if err != nil {
+			return err
+		}
+		if !schedule.fits(record) {
+			return stop("schedule_target_limit_too_small")
+		}
+		plan, err := selectPurge(ctx, tx, record, PurgeRequest{RetiredSeconds: schedule.RetiredSeconds, MaxTargets: schedule.MaxTargets, Reason: schedule.Reason, DryRun: true})
 		if err != nil {
 			return err
 		}
@@ -242,9 +244,11 @@ ORDER BY next_due_at,repository LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&out.Repos
 		}
 		plan.Purged = len(plan.Items)
 		out.State, out.Purged, out.More, out.Digest = "applied", plan.Purged, plan.More, plan.Digest
+		// Requeue only after making progress. An empty selection must
+		// never be immediately retried, even if a planner reports more.
 		if _, err = tx.Exec(ctx, `UPDATE cratectl.purge_schedules SET last_run_at=clock_timestamp(),last_purged=$2,last_error='',
 next_due_at=CASE WHEN $4::boolean THEN clock_timestamp() ELSE clock_timestamp()+make_interval(secs=>$3::double precision) END WHERE repository=$1`,
-			out.Repository, plan.Purged, float64(schedule.IntervalSeconds), plan.More); err != nil {
+			out.Repository, plan.Purged, float64(schedule.IntervalSeconds), plan.More && plan.Purged > 0); err != nil {
 			return err
 		}
 		return appendEventIntent(ctx, tx, requester, "repository.purge.applied", map[string]any{"plan": plan, "schedule_revision": schedule.Revision, "worker": wi.Actor}, true)

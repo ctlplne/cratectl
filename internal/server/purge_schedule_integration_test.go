@@ -20,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/testnet"
 	"ctlplne.dev/cratectl/internal/worker"
@@ -261,4 +262,139 @@ COALESCE(array_agg(DISTINCT payload::jsonb->>'actor') FILTER (WHERE payload::jso
 		t.Fatal("worker notices", notices)
 	}
 	t.Log("scheduled purge runs:", strings.Join(notices, "; "))
+}
+
+// Drive one worker transaction at a time. A page of recent paths and a
+// legacy Go schedule too small for a version must both leave the due queue.
+func TestScheduledPurgeOnlyRepeatsAfterProgress(t *testing.T) {
+	t.Run("recent page", func(t *testing.T) { testPurgeScheduleProgress(t, "generic") })
+	t.Run("whole Go versions", func(t *testing.T) { testPurgeScheduleProgress(t, "go") })
+}
+
+func testPurgeScheduleProgress(t *testing.T, format string) {
+	s, d, token, admin := schemaServer(t)
+	ctx := t.Context()
+	api := lifecycleHTTP(t, s, token)
+	owner, err := pgx.Connect(ctx, d.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	workerToken, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Provision(ctx, d.OwnerDSN, admin.Tenant, "purge-worker", "worker", workerToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	wi, err := s.DB.AuthenticateWorker(ctx, workerToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const repo = "scheduled"
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: format, Mode: "hosted", Access: "tenant"})
+	retire := func(p, digest string) {
+		t.Helper()
+		r := store.ArtifactStateRequest{Path: p, Digest: digest, Action: "delete", Reason: "retire before scheduled purge"}
+		if w := api("PUT", "/api/v1/repositories/"+repo+"/artifacts/lifecycle", r, "retire-"+repo+"-"+p); w.Code != 200 {
+			t.Fatal("retire", w.Code, w.Body.String())
+		}
+	}
+	schedule := func(limit int, revision int64, want int) {
+		t.Helper()
+		r := store.PurgeScheduleRequest{PurgeScheduleSettings: store.PurgeScheduleSettings{IntervalSeconds: 3600, RetiredSeconds: 3600, MaxTargets: limit, Reason: "purge retired content", Enabled: true}, ExpectedRevision: revision, AuthorizeFuturePurges: true, RunImmediately: true}
+		if w := api("PUT", "/api/v1/repositories/"+repo+"/purge-schedule", r, "schedule-"+strconv.Itoa(limit)+"-"+strconv.FormatInt(revision, 10)); w.Code != want {
+			t.Fatal("schedule", repo, limit, w.Code, w.Body.String())
+		}
+	}
+	idle := func() {
+		t.Helper()
+		if run, err := s.DB.RunDuePurgeSchedule(ctx, wi); !errors.Is(err, store.ErrNotFound) {
+			t.Fatal("unexpected immediate rerun", run, err)
+		}
+	}
+	if format == "generic" {
+		for n := 0; n < 11; n++ {
+			p := "app/" + strconv.Itoa(n) + ".txt"
+			data := []byte(p)
+			if w := repairBytes(t, s, token, "PUT", "/r/"+repo+"/"+p, "", data); w.Code != 201 {
+				t.Fatal(w.Code, w.Body.String())
+			}
+			retire(p, crypt.Digest(data))
+		}
+		schedule(1, 0, 200)
+		run, err := s.DB.RunDuePurgeSchedule(ctx, wi)
+		if err != nil || run.Repository != repo || run.State != "applied" || run.More || run.Purged != 0 {
+			t.Fatal("recent page", run, err)
+		}
+		current, err := s.DB.PurgeScheduleOf(ctx, admin, repo)
+		if err != nil || !current.Enabled || current.NextDueAt == nil || time.Until(*current.NextDueAt) < 50*time.Minute {
+			t.Fatal("no progress must wait for the interval", current, err)
+		}
+		idle()
+		// The last path sorts beyond the old 10*max_targets scan window.
+		const last = "app/9.txt"
+		if tag, err := owner.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET changed_at=changed_at-interval '2 hours' WHERE tenant=$1 AND repository=$2 AND path=$3`, admin.Tenant, repo, last); err != nil || tag.RowsAffected() != 1 {
+			t.Fatal(tag, err)
+		}
+		preview := store.PurgeRequest{RetiredSeconds: 3600, MaxTargets: 1, Reason: "check eligible path", DryRun: true}
+		var plan store.PurgePlan
+		if w := api("POST", "/api/v1/repositories/"+repo+"/purges", preview, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil || len(plan.Items) != 1 || plan.Items[0].Path != last || plan.Skipped["recent"] != 10 || plan.More {
+			t.Fatal("blocked prefix", w.Code, w.Body.String())
+		}
+		schedule(1, 1, 200)
+		run, err = s.DB.RunDuePurgeSchedule(ctx, wi)
+		if err != nil || run.Digest != plan.Digest || run.Purged != 1 || run.More {
+			t.Fatal("scheduled selection diverged", run, err)
+		}
+		idle()
+		return
+	}
+	versions := []gomodule.Coordinate{{Module: "example.test/Owned/retired", Version: "v1.0.0"}, {Module: "example.test/Owned/retired", Version: "v1.1.0"}}
+	for _, c := range versions {
+		archive, _ := goPublicationFixture(t, c, c.Version)
+		if w := goHTTP(t, s, token, "PUT", "/go/"+repo+"/"+c.Prefix()+".zip", archive); w.Code != 201 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	for _, a := range goInventory(t, s, admin, repo) {
+		retire(a.Path, a.Digest)
+	}
+	if tag, err := owner.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET changed_at=changed_at-interval '2 hours' WHERE tenant=$1 AND repository=$2`, admin.Tenant, repo); err != nil || tag.RowsAffected() != 6 {
+		t.Fatal(tag, err)
+	}
+	schedule(4, 0, 200)
+	// Simulate a schedule written before the whole-version minimum.
+	if tag, err := owner.Exec(ctx, `UPDATE cratectl.purge_schedules SET configuration=jsonb_set(configuration,'{max_targets}','2') WHERE tenant=$1 AND repository=$2`, admin.Tenant, repo); err != nil || tag.RowsAffected() != 1 {
+		t.Fatal(tag, err)
+	}
+	run, err := s.DB.RunDuePurgeSchedule(ctx, wi)
+	if err != nil || run.Repository != repo || run.State != "schedule_target_limit_too_small" || run.Purged != 0 {
+		t.Fatal("legacy limit", run, err)
+	}
+	disabled, err := s.DB.PurgeScheduleOf(ctx, admin, repo)
+	if err != nil || disabled.Enabled || disabled.NextDueAt != nil || disabled.LastError != run.State || disabled.Revision != 1 {
+		t.Fatal("legacy schedule", disabled, err)
+	}
+	idle()
+	schedule(1, 1, 400)
+	schedule(2, 1, 400)
+	schedule(4, 1, 200)
+	var previous int64
+	for batch, c := range versions {
+		run, err := s.DB.RunDuePurgeSchedule(ctx, wi)
+		if err != nil || run.Repository != repo || run.State != "applied" || run.Purged != 3 || run.More != (batch == 0) || run.Revision != 2 {
+			t.Fatal("whole batch", run, err)
+		}
+		var sequence int64
+		for _, suffix := range []string{".info", ".mod", ".zip"} {
+			state, err := s.DB.ArtifactState(ctx, admin, repo, c.Prefix()+suffix)
+			if err != nil || !state.Purged || state.Actor != admin.Actor || state.ChangeSequence <= previous || sequence != 0 && sequence != state.ChangeSequence {
+				t.Fatal("batch journal", state, err)
+			}
+			sequence = state.ChangeSequence
+		}
+		previous = sequence
+	}
+	idle()
 }

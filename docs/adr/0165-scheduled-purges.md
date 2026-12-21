@@ -16,14 +16,14 @@ must remain previewable, journaled and restartable.
 ## Decision
 
 1. **Schedule.** `PUT /api/v1/repositories/NAME/purge-schedule` (an
-   administrator, with an Idempotency-Key) sets the schedule:
-   - `interval_seconds` (at least 3600);
+   administrator, with an Idempotency-Key) accepts these fields.
+   - `interval_seconds` (at least 3600)
    - the purge's `retired_seconds` (at least 3600), `max_targets` (1 to
-     1000) and `reason`;
-   - `enabled`;
-   - `authorize_future_purges`, which must equal `enabled`: purges are
-     irreversible, so enabling needs explicit consent;
-   - `run_immediately`;
+     1000, at least 3 for an enabled Go schedule) and `reason`
+   - `enabled`
+   - `authorize_future_purges`, which must equal `enabled` because
+     irreversible purges require explicit consent
+   - `run_immediately`
    - `expected_revision` (0 creates the schedule; a stale revision is
      refused with `409 purge_schedule_changed`).
 
@@ -36,15 +36,18 @@ must remain previewable, journaled and restartable.
    role, the schedule disables itself with `last_error`
    `schedule_authorization_unavailable` and purges nothing. A repository
    that no longer admits purges disables it with
-   `schedule_repository_unavailable`. Each stop is journaled as
-   `repository.purge_schedule.disabled`.
+   `schedule_repository_unavailable`. A Go schedule too small to select
+   one version stops with `schedule_target_limit_too_small`. Each stop
+   is journaled as `repository.purge_schedule.disabled`.
 3. **Run.** When due, the worker selects exactly as a preview would (held
    and recently retired content skipped) and marks that selection purged
    in one transaction, as the administrator. The transaction journals
    `repository.purge.applied` with the plan and its digest, and sets the
-   next due time. A run that left eligible content beyond `max_targets` is
-   due again at once; otherwise the next run is an interval later. An
-   interrupted run changes nothing and runs again when next due.
+   next due time. The planner applies holds and age rules before limiting
+   its results. A run repeats immediately only when it purged at least
+   one path and eligible content remains. All other successful runs
+   wait for the next interval. An interrupted run changes nothing and
+   runs again when next due.
 4. **Reclamation.** It stays a separate, previewed step (ADR 0077). A
    scheduled purge makes bytes collectable exactly as a manual purge does.
 

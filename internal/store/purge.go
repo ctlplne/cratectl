@@ -56,7 +56,7 @@ type PurgeItem struct {
 
 // PurgePlan is the exact selection an apply marks. Skipped counts retired
 // paths left alone due to a hold, recent retirement or incomplete Go
-// version. More reports content beyond the applicable scan or target limit.
+// version. More reports eligible content beyond the target limit.
 type PurgePlan struct {
 	Repository     string         `json:"repository"`
 	RetiredSeconds int64          `json:"retired_seconds"`
@@ -67,22 +67,36 @@ type PurgePlan struct {
 	Purged         int            `json:"purged,omitempty"`
 }
 
-// purgePreview selects, in path order, retired and unpurged content whose
-// retirement is older than the request's age and which no hold protects.
-// OCI repositories are refused: their bytes are also named by tags and by
-// image blob rows, which need reachability collection.
-func purgePreview(ctx context.Context, tx pgx.Tx, i Identity, repo string, r PurgeRequest) (PurgePlan, error) {
-	out := PurgePlan{Repository: repo, RetiredSeconds: r.RetiredSeconds, Items: []PurgeItem{}, Skipped: map[string]int{}}
+// purgeRepository checks the same authority and format for manual and
+// scheduled work. OCI tags and image blobs need reachability collection.
+func purgeRepository(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
 	if i.Role != "admin" {
-		return out, ErrDenied
+		return Repository{}, ErrDenied
 	}
-	record, e := repositoryRecordInTx(ctx, tx, i, repo, "write")
-	if e != nil {
-		return out, e
+	record, err := repositoryRecordInTx(ctx, tx, i, repo, "write")
+	if err != nil {
+		return Repository{}, err
 	}
 	if record.Format == "oci" || record.Mode != "hosted" {
-		return out, ErrPurgeInput
+		return Repository{}, ErrPurgeInput
 	}
+	return record, nil
+}
+
+func purgePreview(ctx context.Context, tx pgx.Tx, i Identity, repo string, r PurgeRequest) (PurgePlan, error) {
+	record, err := purgeRepository(ctx, tx, i, repo)
+	if err != nil {
+		return PurgePlan{}, err
+	}
+	return selectPurge(ctx, tx, record, r)
+}
+
+// selectPurge selects retired, unpurged paths old enough for this request
+// and free of holds, after purgeRepository has authorized the repository.
+func selectPurge(ctx context.Context, tx pgx.Tx, record Repository, r PurgeRequest) (PurgePlan, error) {
+	repo := record.Name
+	out := PurgePlan{Repository: repo, RetiredSeconds: r.RetiredSeconds, Items: []PurgeItem{}, Skipped: map[string]int{}}
+	var e error
 	if record.Format == "go" {
 		e = selectGoPurge(ctx, tx, r, &out)
 	} else {
@@ -103,58 +117,71 @@ func purgePreview(ctx context.Context, tx pgx.Tx, i Identity, repo string, r Pur
 	return out, nil
 }
 
+// Filter before limiting so a prefix of held or recent retirements can't
+// hide an eligible path indefinitely. Return two counts and at most one
+// extra path to distinguish another batch from the end of the selection.
 func selectPathPurge(ctx context.Context, tx pgx.Tx, r PurgeRequest, out *PurgePlan) error {
-	repo := out.Repository
-	// A bounded scan: enough candidates to find MaxTargets eligible ones
-	// among held and recent retirements.
-	rows, e := tx.Query(ctx, `SELECT l.path FROM cratectl.artifact_lifecycle l WHERE l.repository=$1 AND l.deleted AND l.purged_at IS NULL ORDER BY l.path LIMIT $2`,
-		repo, 10*r.MaxTargets+1)
-	if e != nil {
-		return e
-	}
+	const query = `WITH candidates AS (
+ SELECT l.path,CASE WHEN (` + legacyHoldActive + `) OR ` + caseHoldActive + ` OR ` + matterHoldActive + ` THEN 'held'
+      WHEN l.changed_at>statement_timestamp()-make_interval(secs=>$2) THEN 'recent'
+      ELSE 'eligible' END AS reason
+ FROM cratectl.artifact_lifecycle l
+ WHERE l.repository=$1 AND l.deleted AND l.purged_at IS NULL
+)
+SELECT ARRAY(SELECT path FROM candidates WHERE reason='eligible' ORDER BY path COLLATE "C" LIMIT $3),
+ count(*) FILTER(WHERE reason='held'),count(*) FILTER(WHERE reason='recent')
+FROM candidates`
 	var paths []string
+	var held, recent int
+	if err := tx.QueryRow(ctx, query, out.Repository, float64(r.RetiredSeconds), r.MaxTargets+1).Scan(&paths, &held, &recent); err != nil {
+		return err
+	}
+	if held > 0 {
+		out.Skipped["held"] = held
+	}
+	if recent > 0 {
+		out.Skipped["recent"] = recent
+	}
+	if len(paths) > r.MaxTargets {
+		out.More = true
+		paths = paths[:r.MaxTargets]
+	}
+	if len(paths) == 0 {
+		return nil
+	}
+	// Resolve exact artifact bindings in one bounded query. A disappearing
+	// or changed path must never silently shorten a confirmed batch.
+	rows, err := tx.Query(ctx, `SELECT l.path,l.digest,a.size,l.revision,l.changed_at,octet_length(l.actor)
+ FROM unnest($2::text[]) WITH ORDINALITY AS p(path,n)
+ JOIN cratectl.artifact_lifecycle l ON l.repository=$1 AND l.path=p.path AND l.deleted AND l.purged_at IS NULL
+ JOIN cratectl.artifacts a ON (a.tenant,a.repository,a.path,a.digest)=(l.tenant,l.repository,l.path,l.digest)
+ WHERE NOT ((`+legacyHoldActive+`) OR `+caseHoldActive+` OR `+matterHoldActive+`)
+ AND l.changed_at<=statement_timestamp()-make_interval(secs=>$3)
+ ORDER BY p.n LIMIT $4`, out.Repository, paths, float64(r.RetiredSeconds), len(paths))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
 	for rows.Next() {
-		var p string
-		if e = rows.Scan(&p); e != nil {
-			rows.Close()
-			return e
+		var item PurgeItem
+		var actorBytes int
+		if err := rows.Scan(&item.Path, &item.Digest, &item.Size, &item.Revision, &item.RetiredAt, &actorBytes); err != nil {
+			return err
 		}
-		paths = append(paths, p)
+		if actorBytes > 256 {
+			return ErrMetadataLimit
+		}
+		if item.Path != paths[len(out.Items)] {
+			return ErrPurgeChanged
+		}
+		item.RetiredAt = item.RetiredAt.UTC()
+		out.Items = append(out.Items, item)
 	}
-	e = rows.Err()
-	rows.Close()
-	if e != nil {
-		return e
+	if err := rows.Err(); err != nil {
+		return err
 	}
-	if len(paths) > 10*r.MaxTargets {
-		paths, out.More = paths[:10*r.MaxTargets], true
-	}
-	var cutoff time.Time
-	if e = tx.QueryRow(ctx, `SELECT clock_timestamp()-make_interval(secs=>$1)`, float64(r.RetiredSeconds)).Scan(&cutoff); e != nil {
-		return e
-	}
-	for _, p := range paths {
-		state, e := artifactStateInTx(ctx, tx, repo, p)
-		if e != nil {
-			return e
-		}
-		switch {
-		case state.Held:
-			out.Skipped["held"]++
-			continue
-		case state.ChangedAt == nil || state.ChangedAt.After(cutoff):
-			out.Skipped["recent"]++
-			continue
-		}
-		if len(out.Items) == r.MaxTargets {
-			out.More = true
-			break
-		}
-		var size int64
-		if e = tx.QueryRow(ctx, `SELECT size FROM cratectl.artifacts WHERE repository=$1 AND path=$2 AND digest=$3`, repo, p, state.Digest).Scan(&size); e != nil {
-			return e
-		}
-		out.Items = append(out.Items, PurgeItem{Path: p, Digest: state.Digest, Size: size, Revision: state.Revision, RetiredAt: state.ChangedAt.UTC()})
+	if len(out.Items) != len(paths) {
+		return ErrPurgeChanged
 	}
 	return nil
 }

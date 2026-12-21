@@ -247,8 +247,10 @@ collect them, purge the retired content first, then reclaim
    The preview lists, in path order and at most `max_targets`, retired
    content that is not held and that was retired for at least
    `retired_seconds` (at least 3600). It counts the held and recent content
-   it skipped, and sets `more` when the repository holds more retired
-   content than one purge covers.
+   it skipped before limiting the selection. An early run of held or
+   recent paths cannot hide later eligible paths. The preview sets
+   `more` when eligible content remains beyond the target limit.
+   [Go modules](go-modules.md) require a complete three-path version.
 2. Apply the same body with `"dry_run":false`, the preview's `digest` as
    `preview_digest` and an `Idempotency-Key`. If the repository's retired
    content changed, the apply is refused with `409 purge_changed`; preview
@@ -277,8 +279,12 @@ authenticate as an administrator when each run starts, and that
 administrator's explicit consent to future purges. The worker
 (`cratectld worker`) then runs a purge every `interval_seconds` (at least
 3600), selecting and marking exactly as a previewed purge would, as that
-administrator, and journals each run as `repository.purge.applied`. A run
-that leaves more eligible content than `max_targets` runs again at once.
+administrator, and journals each run as `repository.purge.applied`.
+The worker runs another batch immediately only if it purged at least
+one path and more eligible content remains. An empty batch waits for
+the next interval. Enabled Go schedules require `max_targets` of at
+least 3. The worker disables older schedules below that minimum and
+records `schedule_target_limit_too_small` in `last_error`.
 If the administrator's credential has expired, been revoked or lost the
 role, or the repository no longer admits purges, the schedule disables
 itself and records why in `last_error`, and nothing is purged. `GET` the

@@ -39,3 +39,24 @@ func TestPurgeScheduleRequestValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestPurgeScheduleFitsCompleteVersion(t *testing.T) {
+	for _, tc := range []struct {
+		format  string
+		enabled bool
+		limit   int
+		want    bool
+	}{
+		{"generic", true, 1, true},
+		{"go", false, 1, true},
+		{"go", true, 1, false},
+		{"go", true, 2, false},
+		{"go", true, 3, true},
+		{"go", true, 4, true},
+	} {
+		settings := PurgeScheduleSettings{Enabled: tc.enabled, MaxTargets: tc.limit}
+		if settings.fits(Repository{Format: tc.format}) != tc.want {
+			t.Errorf("wrong purge capacity for %+v", tc)
+		}
+	}
+}

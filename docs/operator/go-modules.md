@@ -131,6 +131,12 @@ the youngest retirement must meet the requested age. After purge the
 version cannot be restored. Inventory and CAS reclamation are separate
 steps and retain shared bytes while any other reference needs them.
 
+An enabled [purge schedule](storage-inventory.md#collect-retired-content)
+requires `max_targets` of at least 3. On its next run, the worker disables
+an older undersized schedule with `schedule_target_limit_too_small` and
+leaves every version intact. Read the schedule, review the new limit
+and resubmit it with its current revision and explicit authorization.
+
 Protocol and authentication: [official Go module reference](https://go.dev/ref/mod).
 The [architecture record](../adr/0044-go-module-publication.md) explains admission
 and the separate proxy/group requirements.
