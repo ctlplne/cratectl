@@ -118,6 +118,13 @@ grant still writes below a writable selector, but nowhere else. In the
 console, a restricted repository's settings show and replace one actor's
 selectors.
 
+For a restricted generic group, grant access to the path on the group
+and on the members it must consult. An inaccessible first member stops
+the lookup. A later member with the same path cannot supply its copy.
+Revoking the group selector leaves a separate member grant in force.
+After a group reconfiguration, retry a 503 from an in-flight download
+against the current group. The retry may select a different owner.
+
 ### Expression selectors
 
 A selector beginning `csel:` is a content selector expression, in the

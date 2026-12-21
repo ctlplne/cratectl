@@ -7,17 +7,22 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // An administrator gives actors path-selected access to a restricted
@@ -292,4 +297,156 @@ func TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven(t *testing.T) {
 	if out, err := resolve("com.other:lib:1.0"); err == nil {
 		t.Fatal("stock Maven resolved an artifact outside the expression", out)
 	}
+}
+
+// Keep a real download waiting on its upstream while an administrator
+// changes the group, the member or the digest decision. The client should
+// see the current decision before any bytes leave the daemon.
+func TestContentSelectorsAcrossGroupChangesAndDaemonRestartWithCurl(t *testing.T) {
+	const tenant, actor = "selector-restart", "selected-reader"
+	const proxy, hosted, group = "cratectl-selected-origin", "cratectl-selected-hosted", "cratectl-selected-group"
+	const path, first, second = "public/widget.txt", "origin widget\n", "hosted widget\n"
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newReclaimProcesses(t, tenant)
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(t.Context(), f.database.OwnerDSN, tenant, actor, "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	header := filepath.Join(f.private, "reader.header")
+	if err := os.WriteFile(header, []byte("Authorization: Bearer "+reader+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp6", "[::1]:38443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hold atomic.Bool
+	waiting := make(chan chan struct{}, 1)
+	origin := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/files/"+path || r.Method != "GET" {
+			t.Error("unexpected origin request", r.URL.Path)
+			w.WriteHeader(404)
+			return
+		}
+		if hold.Swap(false) {
+			resume := make(chan struct{})
+			waiting <- resume
+			select {
+			case <-resume:
+			case <-r.Context().Done():
+				return
+			case <-time.After(15 * time.Second):
+				t.Error("timed out awaiting policy change")
+				return
+			}
+		}
+		_, _ = w.Write([]byte(first))
+	})}}
+	origin.Start()
+	defer origin.Close()
+	process := f.serve("selectors-before")
+	for _, repo := range []store.Repository{
+		{Name: proxy, Format: "generic", Mode: "proxy", Access: "restricted", Settings: store.RepositorySettings{
+			Upstream: &upstream.Config{URL: origin.URL + "/files/", Networks: []string{"::1/128"}},
+			Cache:    store.CacheSettings{FreshSeconds: 600, NegativeSeconds: 1}}},
+		{Name: hosted, Format: "generic", Mode: "hosted", Access: "restricted"},
+		{Name: group, Format: "generic", Mode: "group", Access: "restricted", Settings: store.RepositorySettings{Members: []string{proxy, hosted}}},
+	} {
+		if code, out := f.request("POST", "/api/v1/repositories", "create-"+repo.Name, repo); code != 0 {
+			t.Fatal("create", repo.Name, string(out))
+		}
+	}
+	if code, _ := f.hosted("PUT", "/r/"+hosted+"/"+path, []byte(second)); code != 201 {
+		t.Fatal("hosted publication", code)
+	}
+	seq := 0
+	put := func(repo, operation string, payload any) {
+		t.Helper()
+		seq++
+		if code, out := f.request("PUT", "/api/v1/repositories/"+repo+"/"+operation, "selector-edit-"+strconv.Itoa(seq), payload); code != 0 {
+			t.Fatal(repo, operation, string(out))
+		}
+	}
+	selectPaths := func(repo string, paths ...string) {
+		t.Helper()
+		grants := []store.PathSelector{}
+		for _, p := range paths {
+			grants = append(grants, store.PathSelector{Selector: p})
+		}
+		put(repo, "selectors", map[string]any{"actor": actor, "selectors": grants})
+	}
+	decide := func(decision string) {
+		t.Helper()
+		put(proxy, "decisions", map[string]string{"path": path, "digest": crypt.Digest([]byte(first)), "decision": decision})
+	}
+	read := func(repo string, want int, body string, change func()) {
+		t.Helper()
+		args := []string{"--silent", "--noproxy", "*", "--max-time", "20", "--header", "@" + header, "--write-out", "\n%{http_code}"}
+		if change != nil {
+			hold.Store(true)
+			args = append(args, "--header", "Cache-Control: no-cache")
+		}
+		cmd := exec.CommandContext(t.Context(), curl, append(args, f.url()+"/r/"+repo+"/"+path)...)
+		cmd.Env = []string{"HOME=" + f.private, "PATH=/usr/bin:/bin"}
+		var out bytes.Buffer
+		cmd.Stdout = &out
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		if change != nil {
+			select {
+			case resume := <-waiting:
+				func() { defer close(resume); change() }()
+			case err := <-done:
+				t.Fatal("transfer ended before the change", err, out.String())
+			case <-time.After(10 * time.Second):
+				t.Fatal("origin never received the request")
+			}
+		}
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		raw := out.String()
+		split := strings.LastIndexByte(raw, '\n')
+		if split < 0 || raw[split+1:] != strconv.Itoa(want) || want == 200 && raw[:split] != body ||
+			want != 200 && (strings.Contains(raw, first) || strings.Contains(raw, second)) {
+			t.Fatalf("GET %s expected %d, got %.500s", repo, want, raw)
+		}
+	}
+	const expression = `csel:format == "generic" and path =^ "/public/"`
+	selectPaths(group, expression)
+	selectPaths(hosted, path)
+	// The selected hosted member cannot substitute for an inaccessible proxy.
+	read(group, 403, "", nil)
+	selectPaths(proxy, "public/")
+	read(group, 200, first, nil)
+	read(group, 403, "", func() { selectPaths(group) })
+	read(proxy, 200, first, nil)
+	selectPaths(group, expression)
+	read(group, 403, "", func() { decide("denied") })
+	read(group, 403, "", nil)
+	decide("allowed")
+	read(group, 200, first, nil)
+	read(group, 503, "", func() {
+		put(group, "configuration", store.ConfigurationRequest{Settings: &store.RepositorySettings{Members: []string{hosted}}, Reason: "Serve the local member"})
+	})
+	read(group, 200, second, nil)
+	selectPaths(hosted)
+	read(group, 403, "", nil)
+	stopProcess(t, process)
+	f.serve("selectors-after")
+	read(group, 403, "", nil)
+	selectPaths(hosted, path)
+	read(group, 200, second, nil)
+	selectPaths(group)
+	read(group, 403, "", nil)
+	read(hosted, 200, second, nil)
 }
