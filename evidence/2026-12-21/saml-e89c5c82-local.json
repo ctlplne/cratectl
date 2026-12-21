@@ -1,0 +1,101 @@
+{
+  "candidate": "e89c5c82e7e0f8dc691480280834ba96bb178601",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "clients": {
+    "Chromium": "156.0.8078.4",
+    "Playwright": "1.64.1",
+    "Node.js": "26.0.0",
+    "Keycloak": "26.8.3",
+    "Temurin": "21.0.13.1",
+    "SimpleSAMLphp": "2.5.6",
+    "PHP": "8.6.0"
+  },
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "e89c5c82e7e0f8dc691480280834ba96bb178601",
+    "sha256": {
+      "cratectl": "4c88880f0d95d4ac0803568e98ac82e53c6e83870716dbac6a41afc173418333",
+      "cratectld": "37bab3df0d6bcee526f7c039d7d96675d7691221c25096708a509f3b6b0665bf"
+    }
+  },
+  "checks": {
+    "command": "make lint test race",
+    "exit": 0,
+    "log_sha256": "b802790ec645dcfbce46c5619b1270231e972e20a9c09aad3cae230006573485",
+    "limits": "The Go tool reused some unit test results. Both integration phases ran with -count=1."
+  },
+  "runs": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp|TestSAMLRoleMappingsSurviveDaemonRestartWithKeycloak)$' ./internal/server",
+      "passed": [
+        "TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp",
+        "TestSAMLRoleMappingsSurviveDaemonRestartWithKeycloak"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 21.283,
+      "sha256": "9568871faef2581495dba6f9eb651422d0be1a1e8b833e8e0d4e9b5297f49047",
+      "expected_console_roles_seen": 8,
+      "unmapped_tenant_403s": 8
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp|TestSAMLRoleMappingsSurviveDaemonRestartWithKeycloak)$' ./internal/server",
+      "passed": [
+        "TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp",
+        "TestSAMLRoleMappingsSurviveDaemonRestartWithKeycloak"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 20.511,
+      "sha256": "156b0ef6783ae08c2ddf2af1ac8e547bbba5ffb76177a9f95beb6bb1760a71e7",
+      "expected_console_roles_seen": 8,
+      "unmapped_tenant_403s": 8
+    }
+  },
+  "broad_readiness": false,
+  "verified_capabilities_added": 0,
+  "setup": "Clean worktree. Stock fixtures from project caches. Keycloak ran in a private disposable copy with an in-memory database. SimpleSAMLphp used a private configuration and session directory. The identity providers used IPv6 loopback on 38443 one at a time. The daemon used IPv4 loopback on 38443 and an isolated database on the project PostgreSQL instance on 35432. native_db.py provided runtime and owner connections. The qualification binary directory held the candidate binaries. Logs hashed before cleanup.",
+  "observations": [
+    "Each provider served both tenants. One mapped authors to writer and the other mapped subscribers to reader. The second tenant required encrypted assertions. All eight sign-ins per provider per phase used fresh Chromium contexts.",
+    "Before and after killing and restarting the daemon, the console showed the correct identity and role for each mapped user. Both users received HTTP 403 for an unmapped group at the other tenant. No tenant settings were rewritten after the restart. The same service provider key and certificate were supplied at both starts."
+  ],
+  "earlier_run": {
+    "candidate": "eaa9763b727fb6812134800a1387d52477a4bda4",
+    "scope": "SimpleSAMLphp alone before the shared fixture change",
+    "runs": {
+      "plain": {
+        "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp)$' ./internal/server",
+        "passed": [
+          "TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp"
+        ],
+        "skips": 0,
+        "failures": 0,
+        "seconds": 7.297,
+        "sha256": "b3e1bd77fa75ba6be393d7db9ff995e07a894ad6dc5d6733a0ead58015dd9158"
+      },
+      "race": {
+        "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp)$' ./internal/server",
+        "passed": [
+          "TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp"
+        ],
+        "skips": 0,
+        "failures": 0,
+        "seconds": 7.586,
+        "sha256": "4f57aa4e1462bda4cba5ae87410751931d0645c747586431e13d62cd1f5d0449"
+      }
+    },
+    "binaries": {
+      "cratectl": "16984718cc8b224fcc28f5f873c209634e7effc42cc0efb16240a8951b204476",
+      "cratectld": "cd3b3e573556d5cfb2f65eb32b1f7f0ee9f867a5f3fe1d4defd657039f647915"
+    }
+  },
+  "limits": [
+    "One host, loopback development HTTP and project fixtures. The race detector instrumented the Go test process. The CLI and daemon were normal make build binaries.",
+    "This tests new sign-ins following a restart. It does not establish multi-host failover, continuity of in-flight requests, a distributed replay guard, or signed AuthnRequests. The other provider tests from the earlier campaign were not rerun.",
+    "Linux amd64 and arm64 ordinary and race replays are pending. No external service, CI dispatch or publication was used."
+  ]
+}

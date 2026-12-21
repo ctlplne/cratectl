@@ -15,8 +15,14 @@ implementing, 38 are planned and 3 are implemented pending verification.
   remains unqualified for assisted use, ordinary installation and
   enterprise release. Security and packaging both returned failure.
   This local series starts after `9a26973d`. Review it with
-  `git log 9a26973d..main`. Swift registry resolution and SAML tenant
-  isolation remain open. No new Linux campaign has run on this series.
+  `git log 9a26973d..main`. No new Linux campaign has run on this series.
+- [SAML at `e89c5c82`](evidence/2026-12-21/saml-e89c5c82-local.json)
+  passed with stock Keycloak 26.8.3 and SimpleSAMLphp 2.5.6 on macOS
+  arm64. Before and after restarting the daemon, Chromium saw both
+  expected roles and both expected tenant refusals for each provider.
+  One tenant required encrypted assertions. The test covered fresh
+  sign-ins, leaving in-flight and multi-host recovery open. Repeat the
+  two new cases in both native Linux phases.
 - [Conan at `d89993c7`](evidence/2026-12-21/conan-d89993c7-local.json)
   passed ordinary and race tests on macOS arm64 with PostgreSQL 16.15.
   A restarted proxy served a complete cached revision during HTTP 503,
