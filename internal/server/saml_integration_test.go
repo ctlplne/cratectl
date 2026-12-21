@@ -84,10 +84,6 @@ func TestSAMLSignInWithStockKeycloak(t *testing.T) {
 		t.Fatal("stock Node.js is required to drive Chromium; integration never silently skips", err)
 	}
 	root, _ := filepath.Abs("../..")
-	keycloak := filepath.Join(root, ".cache/cratectl-keycloak-26.8.3")
-	if _, err := os.Stat(filepath.Join(keycloak, "bin", "kc.sh")); err != nil {
-		t.Fatal("stock Keycloak 26.8.3 is required at", keycloak, err)
-	}
 	java := javaHome(t, root)
 	playwright := filepath.Join(root, "web/node_modules/@playwright/test/index.mjs")
 	p, done := newReplicationPairWith(t, "saml-other", false)
@@ -116,33 +112,8 @@ func TestSAMLSignInWithStockKeycloak(t *testing.T) {
 	}
 	kc := listener.Addr().String()
 	listener.Close()
-	user := func(name string, groups []string) map[string]any {
-		return map[string]any{"username": name, "enabled": true, "email": name + "@example.com", "emailVerified": true, "firstName": name, "lastName": "Trout",
-			"credentials": []map[string]any{{"type": "password", "value": password, "temporary": false}}, "groups": groups}
-	}
-	client := func(id, consumer string, encrypt bool) map[string]any {
-		attributes := map[string]string{"saml.client.signature": "false", "saml.server.signature": "true", "saml.assertion.signature": "true", "saml_force_name_id_format": "true",
-			"saml_name_id_format": "username", "saml.signature.algorithm": "RSA_SHA256", "saml_assertion_consumer_url_post": consumer, "saml.authnstatement": "true"}
-		if encrypt {
-			attributes["saml.encrypt"] = "true"
-			attributes["saml.encryption.certificate"] = spKey.Certificate()
-			attributes["saml.encryption.algorithm"] = "http://www.w3.org/2009/xmlenc11#aes256-gcm"
-			attributes["saml.encryption.keyAlgorithm"] = "http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p"
-			attributes["saml.encryption.digestMethod"] = "http://www.w3.org/2000/09/xmldsig#sha1"
-		}
-		return map[string]any{"clientId": id, "protocol": "saml", "enabled": true, "redirectUris": []string{consumer}, "frontchannelLogout": false,
-			"attributes": attributes,
-			"protocolMappers": []map[string]any{{"name": "groups", "protocol": "saml", "protocolMapper": "saml-group-membership-mapper",
-				"config": map[string]string{"attribute.name": "groups", "full.path": "false", "single": "false", "attribute.nameformat": "Basic"}}}}
-	}
-	realm, _ := json.Marshal(map[string]any{"realm": "cratectl", "enabled": true, "sslRequired": "none",
-		"groups":  []map[string]any{{"name": "authors"}},
-		"users":   []map[string]any{user("kilgore", []string{"/authors"}), user("trout", []string{})},
-		"clients": []map[string]any{client(entity, acs, false), client(sealedEntity, sealedACS, true)}})
-	importDir := filepath.Join(keycloak, "data", "import")
-	os.MkdirAll(importDir, 0700)
-	os.WriteFile(filepath.Join(importDir, "cratectl-realm.json"), realm, 0600)
-	defer os.RemoveAll(filepath.Join(keycloak, "data"))
+	realm := keycloakSAMLRealm(password, spKey.Certificate(), entity, acs, sealedEntity, sealedACS)
+	keycloak := keycloakCopyWithRealm(t, root, realm)
 	var kcLog bytes.Buffer
 	server := exec.Command(filepath.Join(keycloak, "bin", "kc.sh"), "start-dev", "--http-host=127.0.0.1", "--http-port="+kc[strings.LastIndex(kc, ":")+1:], "--db=dev-mem", "--import-realm")
 	server.Env = []string{"PATH=" + filepath.Join(java, "bin") + ":/usr/bin:/bin", "JAVA_HOME=" + java, "HOME=" + t.TempDir()}
@@ -473,13 +444,81 @@ func simpleSAMLConfig(t *testing.T, base, metadata, tenant, sealed, password str
 	return dir
 }
 
+func keycloakSAMLRealm(password, certificate, entity, acs, sealedEntity, sealedACS string) []byte {
+	user := func(name string, groups []string) map[string]any {
+		return map[string]any{"username": name, "enabled": true, "email": name + "@example.com", "emailVerified": true, "firstName": name, "lastName": "Trout",
+			"credentials": []map[string]any{{"type": "password", "value": password, "temporary": false}}, "groups": groups}
+	}
+	client := func(id, consumer string, encrypt bool) map[string]any {
+		attributes := map[string]string{"saml.client.signature": "false", "saml.server.signature": "true", "saml.assertion.signature": "true", "saml_force_name_id_format": "true",
+			"saml_name_id_format": "username", "saml.signature.algorithm": "RSA_SHA256", "saml_assertion_consumer_url_post": consumer, "saml.authnstatement": "true"}
+		if encrypt {
+			attributes["saml.encrypt"] = "true"
+			attributes["saml.encryption.certificate"] = certificate
+			attributes["saml.encryption.algorithm"] = "http://www.w3.org/2009/xmlenc11#aes256-gcm"
+			attributes["saml.encryption.keyAlgorithm"] = "http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p"
+			attributes["saml.encryption.digestMethod"] = "http://www.w3.org/2000/09/xmldsig#sha1"
+		}
+		return map[string]any{"clientId": id, "protocol": "saml", "enabled": true, "redirectUris": []string{consumer}, "frontchannelLogout": false,
+			"attributes": attributes,
+			"protocolMappers": []map[string]any{{"name": "groups", "protocol": "saml", "protocolMapper": "saml-group-membership-mapper",
+				"config": map[string]string{"attribute.name": "groups", "full.path": "false", "single": "false", "attribute.nameformat": "Basic"}}}}
+	}
+	realm, _ := json.Marshal(map[string]any{"realm": "cratectl", "enabled": true, "sslRequired": "none",
+		"groups":  []map[string]any{{"name": "authors"}, {"name": "subscribers"}},
+		"users":   []map[string]any{user("kilgore", []string{"/authors"}), user("trout", []string{}), user("reader", []string{"/subscribers"})},
+		"clients": []map[string]any{client(entity, acs, false), client(sealedEntity, sealedACS, true)}})
+	return realm
+}
+
+// Use a private copy so the provider has a disposable import directory,
+// build state and database. Never put test accounts in the cached distribution.
+func keycloakCopyWithRealm(t *testing.T, root string, realm []byte) string {
+	t.Helper()
+	home := t.TempDir()
+	dir := filepath.Join(home, "cratectl-keycloak")
+	distribution := filepath.Join(root, ".cache/cratectl-keycloak-26.8.3")
+	for _, name := range []string{"bin", "conf", "lib", "providers", "themes"} {
+		if err := os.CopyFS(filepath.Join(dir, name), os.DirFS(filepath.Join(distribution, name))); err != nil {
+			t.Fatal("copy Keycloak distribution", err)
+		}
+	}
+	imports := filepath.Join(dir, "data", "import")
+	if err := os.MkdirAll(imports, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(imports, "cratectl-realm.json"), realm, 0600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func restartKeycloak(t *testing.T, root, base, first, second, password string, key, certificate []byte) *exec.Cmd {
+	t.Helper()
+	sp, err := crypt.LoadSAMLEncryptionKey(key, certificate, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	java := javaHome(t, root)
+	a, b := base+"/auth/saml/"+first, base+"/auth/saml/"+second
+	realm := keycloakSAMLRealm(password, sp.Certificate(), a+"/metadata", a+"/acs", b+"/metadata", b+"/acs")
+	home := t.TempDir()
+	dir := keycloakCopyWithRealm(t, root, realm)
+	cmd := exec.Command(filepath.Join(dir, "bin", "kc.sh"), "start-dev", "--http-host=::1", "--http-port=38443",
+		"--hostname="+samlRestartIDP, "--db=dev-mem", "--import-realm")
+	cmd.Dir = dir
+	cmd.Env = []string{"PATH=" + filepath.Join(java, "bin") + ":/usr/bin:/bin", "JAVA_HOME=" + java, "HOME=" + home,
+		"JAVA_OPTS_APPEND=-Djava.net.preferIPv4Stack=false -Djava.net.preferIPv6Addresses=true -Djava.io.tmpdir=" + home}
+	return cmd
+}
+
 // Every sign-in starts in a fresh browser context and follows the normal
 // provider form. Only the result labels leave the browser. No credentials
 // or assertions are retained between sign-ins.
 const samlTenantBrowser = `
 import {chromium} from 'PLAYWRIGHT';
 import fs from 'node:fs';
-const [base, idp, first, second] = process.argv.slice(2);
+const [base, idp, first, second, submit] = process.argv.slice(2);
 const password = fs.readFileSync(0, 'utf8');
 const browser = await chromium.launch({headless: true});
 console.log(browser.version());
@@ -501,7 +540,7 @@ try {
     await page.locator('input[name="username"]').fill(account);
     await page.locator('input[name="password"]').fill(password);
     const result = page.waitForResponse(r => r.url() === prefix + '/acs');
-    await page.locator('button[type="submit"]').click();
+    await page.locator(submit).click();
     const status = (await result).status();
     stage = tenant + ' role check, HTTP ' + status;
     if (role) {
@@ -526,28 +565,28 @@ try {
 }
 `
 
-// Two tenants trust the same SimpleSAMLphp instance but map different
-// groups. The second requires encrypted assertions. A new daemon must use
-// the persisted mapping and the configured SP key without reconfiguration.
+const samlRestartIDP = "http://[::1]:38443"
+
 func TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp(t *testing.T) {
+	samlRestartJourney(t, false)
+}
+
+func TestSAMLRoleMappingsSurviveDaemonRestartWithKeycloak(t *testing.T) {
+	samlRestartJourney(t, true)
+}
+
+// Two tenants trust the same provider but map different groups. The second
+// requires encrypted assertions. A new daemon must use the persisted mapping
+// and the configured SP key without reconfiguration.
+func samlRestartJourney(t *testing.T, keycloak bool) {
 	const first, second = "cratectl-authors", "cratectl-subscribers"
-	const idp = "http://[::1]:38443"
-	const metadata = idp + "/module.php/saml/idp/metadata"
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	php, err := exec.LookPath("php")
-	if err != nil {
-		t.Fatal("stock PHP is required", err)
-	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Fatal("Node.js is required to drive Chromium", err)
-	}
-	public := filepath.Join(root, ".cache/cratectl-simplesamlphp-2.5.6/public")
-	if _, err := os.Stat(filepath.Join(public, "module.php")); err != nil {
-		t.Fatal("stock SimpleSAMLphp 2.5.6 is required", err)
 	}
 	f := newReclaimProcesses(t, first)
 	password, err := crypt.Token()
@@ -558,7 +597,26 @@ func TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := simpleSAMLConfig(t, f.url(), metadata, first, second, password, certificate)
+	var provider *exec.Cmd
+	metadata, actor, submit := samlRestartIDP+"/module.php/saml/idp/metadata", "uid", `button[type="submit"]`
+	wait := 15 * time.Second
+	if keycloak {
+		metadata, actor, submit = samlRestartIDP+"/realms/cratectl/protocol/saml/descriptor", "", "#kc-login"
+		wait = 4 * time.Minute
+		provider = restartKeycloak(t, root, f.url(), first, second, password, key, certificate)
+	} else {
+		php, err := exec.LookPath("php")
+		if err != nil {
+			t.Fatal("stock PHP is required", err)
+		}
+		public := filepath.Join(root, ".cache/cratectl-simplesamlphp-2.5.6/public")
+		if _, err := os.Stat(filepath.Join(public, "module.php")); err != nil {
+			t.Fatal("stock SimpleSAMLphp 2.5.6 is required", err)
+		}
+		dir := simpleSAMLConfig(t, f.url(), metadata, first, second, password, certificate)
+		provider = exec.Command(php, "-S", strings.TrimPrefix(samlRestartIDP, "http://"), "-t", public)
+		provider.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + dir, "SIMPLESAMLPHP_CONFIG_DIR=" + filepath.Join(dir, "config")}
+	}
 	for _, file := range []struct {
 		flag, name string
 		data       []byte
@@ -591,20 +649,36 @@ func TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, err := db.SetSAML(ctx, identity, store.SAMLSettings{IdPMetadataURL: metadata,
-			ActorAttribute: "uid", GroupsAttribute: "groups", RoleMappings: map[string]string{tenant.group: tenant.role},
+			ActorAttribute: actor, GroupsAttribute: "groups", RoleMappings: map[string]string{tenant.group: tenant.role},
 			Networks: []string{"::1/128"}, MaxSessionSeconds: 900, Enabled: true, RequireEncryptedAssertions: tenant.encrypted}); err != nil {
 			t.Fatal("configure SAML", err)
 		}
 	}
 
-	provider := exec.Command(php, "-S", strings.TrimPrefix(idp, "http://"), "-t", public)
-	provider.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + dir, "SIMPLESAMLPHP_CONFIG_DIR=" + filepath.Join(dir, "config")}
+	provider.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := provider.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = provider.Process.Kill(); _ = provider.Wait() }()
+	exited := make(chan struct{})
+	go func() {
+		_ = provider.Wait()
+		close(exited)
+	}()
+	defer func() {
+		select {
+		case <-exited:
+		default:
+			_ = syscall.Kill(-provider.Process.Pid, syscall.SIGKILL)
+			<-exited
+		}
+	}()
 	probe := f.client(time.Second)
-	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+	for deadline := time.Now().Add(wait); ; time.Sleep(100 * time.Millisecond) {
+		select {
+		case <-exited:
+			t.Fatal("SAML provider stopped during startup", provider.ProcessState)
+		default:
+		}
 		resp, err := probe.Get(metadata)
 		if err == nil {
 			resp.Body.Close()
@@ -613,10 +687,10 @@ func TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp(t *testing.T) {
 			}
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("SimpleSAMLphp did not become ready")
+			t.Fatal("SAML provider did not become ready")
 		}
 	}
-	script := filepath.Join(dir, "cratectl-saml-tenants.mjs")
+	script := filepath.Join(f.private, "cratectl-saml-tenants.mjs")
 	playwright := filepath.Join(root, "web/node_modules/@playwright/test/index.mjs")
 	if err := os.WriteFile(script, []byte(strings.Replace(samlTenantBrowser, "PLAYWRIGHT", playwright, 1)), 0600); err != nil {
 		t.Fatal(err)
@@ -625,7 +699,7 @@ func TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp(t *testing.T) {
 		t.Helper()
 		timeout, cancel := context.WithTimeout(ctx, 90*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(timeout, node, script, f.url(), idp, first, second)
+		cmd := exec.CommandContext(timeout, node, script, f.url(), samlRestartIDP, first, second, submit)
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "PLAYWRIGHT_BROWSERS_PATH=" + filepath.Join(root, ".cache/playwright-browsers")}
 		cmd.Stdin = strings.NewReader(password)
 		var results bytes.Buffer

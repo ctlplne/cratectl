@@ -89,6 +89,15 @@ provider that names subjects with transient NameIDs, as SimpleSAMLphp does by
 default, needs `"actor_attribute"` naming the attribute that holds the account
 name (for example `uid`).
 
+When tenants share a provider, configure the group mappings separately
+for each tenant. A group mapped in one tenant grants no role in the other.
+Check each tenant's sign-in URL using a fresh browser profile and an
+account with a known group. An account with no mapped group gets HTTP
+403. After restarting the service, check both the expected console role
+and a refusal again. The mappings persist in PostgreSQL. Supply the
+service provider key and certificate again on startup when a tenant
+requires encrypted assertions.
+
 ### Encrypted assertions
 
 To have identity providers encrypt assertions to cratectl, start the service
