@@ -111,7 +111,7 @@ integration: build build-mcp-qualification
 	@mkdir -p .cache
 	$(GO) test -p=1 -count=1 -timeout=150m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
 	python3 scripts/test_sql_timing.py
-integration-race: build-mcp-qualification-race
+integration-race: build build-mcp-qualification-race
 	@mkdir -p .cache
 	$(GO) test -p=1 -race -count=1 -timeout=150m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
 conformance: build
