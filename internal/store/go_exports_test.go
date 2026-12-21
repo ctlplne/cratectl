@@ -180,6 +180,55 @@ func TestGoExportManifestBindsExactOriginalCreationEvent(t *testing.T) {
 	}
 }
 
+func TestGoExportManifestBindsOnlyCompleteReplicaRoutes(t *testing.T) {
+	m, hosted, id, event := goExportManifestFixture(t)
+	if bytes.Contains(hosted, []byte("replication_sources")) {
+		t.Fatal("ordinary hosted export changed")
+	}
+	first, second := strings.Repeat("1", 64), strings.Repeat("2", 64)
+	m.Profile = GoReplicaExportProfile
+	m.ReplicationSources = []string{first, second}
+	raw, err := m.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParseGoExportManifest(raw)
+	if err != nil || !reflect.DeepEqual(got.ReplicationSources, m.ReplicationSources) {
+		t.Fatal("lost the order of the route", err)
+	}
+	if _, err := BindGoExportManifest(raw, m.Tenant, m.Repository, id, m.Publication().Coordinate, event); err == nil {
+		t.Fatal("hosted event admitted a replica route")
+	}
+	var over []string
+	for n := 0; n <= ReplicationOriginHops; n++ {
+		over = append(over, crypt.Digest([]byte{byte(n)}))
+	}
+	m.ReplicationSources = over[:ReplicationOriginHops]
+	if _, err := m.Bytes(); err != nil {
+		t.Fatal("maximum route", err)
+	}
+	for _, tc := range []struct {
+		profile string
+		sources []string
+	}{
+		{GoExportProfile, []string{first}},
+		{GoReplicaExportProfile, nil},
+		{GoReplicaExportProfile, []string{first, second, first}},
+		{GoReplicaExportProfile, []string{"https://example.invalid/feed/"}},
+		{GoReplicaExportProfile, []string{strings.Repeat("A", 64)}},
+		{GoReplicaExportProfile, over},
+	} {
+		m.Profile, m.ReplicationSources = tc.profile, tc.sources
+		bad, err := json.Marshal(m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ParseGoExportManifest(append(bad, '\n')); err == nil {
+			t.Fatal("invalid replication route", tc)
+		}
+	}
+}
+
 func FuzzGoExportManifest(f *testing.F) {
 	m, raw, id, event := goExportManifestFixture(f)
 	f.Add(raw)

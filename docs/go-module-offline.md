@@ -12,7 +12,9 @@ expiry passes the named95Go normal/race profile onboth actual Linux hosts at
 470ca74; broader clock/provider/operator/scale qualification remains required. See
 [ADR0050](adr/0050-durable-hosted-go-export.md) and the source-specific checkpoints.
 
-You need the original ZIP, `go.mod` and `.info` bytes, the exact original
+For a replica, use the [durable export procedure](#collect-a-durable-export-snapshot)
+with the replica's journal. For a direct hosted publication, you need the
+original ZIP, `go.mod` and `.info` bytes, the exact original
 `go.module.published` event sequence, a complete journal containing that event,
 and a checkpoint signed outside cratectl with an independently trusted public
 key. Collect package bytes through the ordinary authorized Go routes and use
@@ -134,6 +136,30 @@ event and exact canonical manifest identity before using its three digests.
 It preserves that original manifest as `export-manifest.json` next to the new
 file GOPROXY. The receipt identifies the export and manifest; source policy is
 historical context and does not approve the destination or supply SumDB trust.
+
+### Export a replicated module
+
+Create the snapshot at the replica and select its `go.export.created` event.
+Use the replica tenant's journal and an externally signed checkpoint from
+that same tenant. Give `go-module-offline` the export ID, the original manifest
+and all three files as above.
+
+The `cratectl.go.replica.export.v1` manifest and the offline receipt's
+`export_snapshot.replication_sources` list the opaque repository identifiers
+in order, ending at the immediate source. Check these against the expected
+route before approving the package. The manifest omits feed URLs and
+credentials. The checkpoint authenticates what the replica observed. To
+verify the upstream's original publication independently, obtain its own
+signed journal and compare the three digests.
+
+If preview or creation returns `409 go_export_changed`, check replication
+conflicts and complete a fresh pass. The ZIP, `go.mod` and `.info` must all
+have the same route. Retry with a new preview after reconciliation.
+Readers predating this profile reject replica manifests. Upgrade the offline
+CLI before copying them. Direct hosted snapshots retain their original
+`cratectl.go.hosted.export.v1` encoding.
+
+### Scope
 
 This profile still exports one hosted version. Complete dependency closure,
 source permission/authority/provenance bundles, destination current-policy

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -161,6 +162,57 @@ func goHostedExportArtifacts(ctx context.Context, tx pgx.Tx, r Repository, c gom
 	return out, nil
 }
 
+// A pull can stop between representations. Attribute a version only when
+// all three paths agree, including when a repository used to be a replica.
+// A conflict may have retained local bytes despite an observed upstream.
+func goExportSourcesInTx(ctx context.Context, tx pgx.Tx, repo Repository, as []GoExportArtifact) ([]string, error) {
+	if len(as) != 3 {
+		return nil, ErrGoExportChanged
+	}
+	paths := []string{as[0].Path, as[1].Path, as[2].Path}
+	// The schema caps origin at 16 hops. Project only bounded opaque IDs,
+	// never the raw upstream JSON or its feed URLs.
+	rows, err := tx.Query(ctx, `SELECT c.path IS NOT NULL, ARRAY(
+ SELECT CASE WHEN jsonb_typeof(hop->'source')='string' AND octet_length(hop->>'source')=64
+             THEN hop->>'source' ELSE '' END
+ FROM jsonb_array_elements(e.origin) WITH ORDINALITY AS hops(hop,n) ORDER BY n)
+FROM unnest($2::text[]) AS requested(path)
+LEFT JOIN cratectl.replication_entries e ON e.repository=$1 AND e.path=requested.path
+LEFT JOIN cratectl.replication_conflicts c ON c.repository=$1 AND c.path=requested.path
+LIMIT 4`, repo.Name, paths)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var sources []string
+	n := 0
+	for rows.Next() {
+		var conflict bool
+		var route []string
+		if err := rows.Scan(&conflict, &route); err != nil {
+			return nil, err
+		}
+		if conflict || n > 0 && !slices.Equal(sources, route) {
+			return nil, ErrGoExportChanged
+		}
+		sources = route
+		n++
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if n != len(paths) {
+		return nil, ErrGoExportChanged
+	}
+	if len(sources) == 0 && repo.Settings.Replication == nil {
+		return nil, nil
+	}
+	if !validGoExportRoute(GoReplicaExportProfile, sources) {
+		return nil, ErrGoExportChanged
+	}
+	return sources, nil
+}
+
 func goExportManifestInTx(ctx context.Context, tx pgx.Tx, i Identity, r GoExportRequest, prepared time.Time, anchor crypt.JournalAnchor) (GoExportManifest, error) {
 	repo, err := goExportAdmin(ctx, tx, i, r.Repository, true)
 	if err != nil {
@@ -175,6 +227,13 @@ func goExportManifestInTx(ctx context.Context, tx pgx.Tx, i Identity, r GoExport
 		return GoExportManifest{}, err
 	}
 	m := GoExportManifest{Profile: GoExportProfile, Tenant: i.Tenant, Repository: r.Repository, Module: r.Module, Version: r.Version, SourceRevision: repo.SourceRevision, RequireReview: repo.RequireReview, Access: repo.Access, PreparedAt: prepared.UTC(), ObservedJournal: anchor, Artifacts: as, PolicyScope: "historical source decisions; not destination admission"}
+	m.ReplicationSources, err = goExportSourcesInTx(ctx, tx, repo, as)
+	if err != nil {
+		return GoExportManifest{}, err
+	}
+	if len(m.ReplicationSources) > 0 {
+		m.Profile = GoReplicaExportProfile
+	}
 	if err := m.validate(); err != nil {
 		return GoExportManifest{}, err
 	}

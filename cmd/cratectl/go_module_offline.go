@@ -37,9 +37,10 @@ type goOfflineReceipt struct {
 }
 
 type goOfflineExportSnapshot struct {
-	ID             string `json:"id"`
-	ManifestSHA256 string `json:"manifest_sha256"`
-	PolicyScope    string `json:"policy_scope"`
+	ID                 string   `json:"id"`
+	ManifestSHA256     string   `json:"manifest_sha256"`
+	PolicyScope        string   `json:"policy_scope"`
+	ReplicationSources []string `json:"replication_sources,omitempty"`
 }
 type goOfflineSnapshot struct {
 	id  string
@@ -133,7 +134,10 @@ func prepareOfflineGo(ctx context.Context, publication store.GoHostedPublication
 		if err != nil || m.Publication() != publication || !checksumEvidenceDigest.MatchString(snapshots[0].id) {
 			return empty, errors.New("invalid copied export manifest binding")
 		}
-		snapshot = &goOfflineExportSnapshot{snapshots[0].id, crypt.Digest(snapshots[0].raw), m.PolicyScope}
+		snapshot = &goOfflineExportSnapshot{
+			ID: snapshots[0].id, ManifestSHA256: crypt.Digest(snapshots[0].raw),
+			PolicyScope: m.PolicyScope, ReplicationSources: m.ReplicationSources,
+		}
 	}
 	digests := [3]string{publication.ZIP, publication.Mod, publication.Info}
 	for _, d := range digests {
@@ -230,6 +234,9 @@ func prepareOfflineGo(ctx context.Context, publication store.GoHostedPublication
 		Trust: "Historical hosted publication integrity under the independently trusted journal signer. This does not prove current registry authorization, scan approval, latest/revoked history, a checksum authority, dependency closure or a consistent server export snapshot. Use only after approving these exact packages for the disconnected environment."}
 	if snapshot != nil {
 		receipt.Trust = "Historical hosted export bytes and source policy are bound to the selected creation event under the independently trusted journal signer. This does not grant current or destination admission, checksum authority trust, latest/revoked history or dependency closure."
+		if len(snapshot.ReplicationSources) > 0 {
+			receipt.Trust += " The replication sources record the route observed by the replica. Each upstream still needs independent authentication."
+		}
 		file, err := root.OpenFile("export-manifest.json", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
 			return empty, err

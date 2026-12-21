@@ -11,11 +11,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/jackc/pgx/v5"
 )
 
 // goModuleZip builds a module@version ZIP with a root go.mod and one file.
@@ -155,6 +157,7 @@ func replicationGoJourney(t *testing.T, installations bool) {
 	if out, err := resolve(); err != nil || strings.TrimSpace(out) != "Hello from a Go replica" {
 		t.Fatal("go run through the replica", err, out)
 	}
+	exportPath := replicaGoExport(t, p, repo, lib, goCLI)
 	if code := upload(p.replicaAdmin, lib, "v1.1.0", goModuleZip(t, lib, "v1.1.0", "module "+lib+"\n\ngo 1.21\n", "lib.go", "package lib\n")); code != "405" {
 		t.Fatal("replica accepted an upload", code)
 	}
@@ -216,6 +219,9 @@ func replicationGoJourney(t *testing.T, installations bool) {
 	if got := p.replicate(repo); got["withdrawn"] < 1 {
 		t.Fatal("denial pass", got)
 	}
+	if w := goHTTP(t, p.rs, p.replicaAdmin, "GET", exportPath+"/zip?generation=1", nil); w.Code != 404 || !strings.Contains(w.Body.String(), "artifact_deleted") {
+		t.Fatal("earlier export after withdrawal", w.Code)
+	}
 	if out, err := resolve(); err == nil {
 		t.Fatal("resolved a module denied at the source", out)
 	}
@@ -227,4 +233,134 @@ func replicationGoJourney(t *testing.T, installations bool) {
 	if w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/go/"+repo+"/"+lib+"/@v/list", ""); strings.Contains(w.Body.String(), "v1.0.0") {
 		t.Fatal("the replica listed a withdrawn version", w.Code, w.Body.String())
 	}
+}
+
+// A replica's export binds the observed route to all three original files.
+// The independent trust anchor is the replica's externally signed journal.
+func replicaGoExport(t *testing.T, p *replicationPair, repo, module, goCLI string) string {
+	t.Helper()
+	ctx := t.Context()
+	req := store.GoExportRequest{Repository: repo, Module: module, Version: "v1.0.0", LifetimeSeconds: 600}
+	body, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const api = "/api/v1/go/exports"
+	if w := goHTTP(t, p.rs, p.replicaReader, "POST", api, body, "Idempotency-Key", "reader-export"); w.Code != 403 {
+		t.Fatal("reader export", w.Code)
+	}
+	w := goHTTP(t, p.rs, p.replicaAdmin, "POST", api, body, "Idempotency-Key", "replica-export")
+	var session store.GoExportSession
+	if w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &session) != nil {
+		t.Fatal("replica export", w.Code, w.Body.String())
+	}
+	path := api + "/" + session.ID
+	read := func(kind string) []byte {
+		t.Helper()
+		w := goHTTP(t, p.rs, p.replicaAdmin, "GET", path+"/"+kind+"?generation=1", nil)
+		if w.Code != 200 {
+			t.Fatal("read export", kind, w.Code)
+		}
+		return w.Body.Bytes()
+	}
+	raw := read("manifest")
+	origin := p.s.replicationIdentity(p.source.Tenant, repo)
+	if !bytes.Contains(raw, []byte(origin)) || bytes.Contains(raw, []byte(p.base)) {
+		t.Fatal("missing opaque replication source or disclosed feed URL")
+	}
+	manifest, err := store.ParseGoExportManifest(raw)
+	if err != nil || manifest.Tenant != p.replica.Tenant || crypt.Digest(raw) != session.Manifest.Digest ||
+		manifest.Profile != store.GoReplicaExportProfile || len(manifest.ReplicationSources) != 1 || manifest.ReplicationSources[0] != origin {
+		t.Fatal("replica export manifest", err)
+	}
+	page, err := p.rs.DB.JournalEvents(ctx, p.replica, 0, crypt.MaxJournalPageEvents)
+	if err != nil || page.More || page.Through < session.CreatedSequence {
+		t.Fatal("expected one complete replica journal page", err)
+	}
+	statement, err := crypt.JournalCheckpointBytes(crypt.JournalAnchor{Tenant: p.replica.Tenant, Sequence: page.Through, Hash: page.ThroughHash})
+	if err != nil {
+		t.Fatal(err)
+	}
+	journal, err := json.Marshal(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := newDistributionSite(t, p)
+	if err := os.Chmod(d.private, 0700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string, b []byte) string {
+		t.Helper()
+		if err := os.WriteFile(d.path(name), b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return d.path(name)
+	}
+	checkpoint := write("checkpoint.json", statement)
+	signature := d.run(true, d.openssl, "pkeyutl", "-sign", "-rawin", "-inkey", d.path("signer.pem"), "-in", checkpoint)
+	args := []string{"go-module-offline", "--repository", repo, "--module", module, "--version", req.Version,
+		"--export-id", session.ID, "--manifest-file", write("manifest.json", raw),
+		"--journal-file", write("journal.jsonl", append(journal, '\n')), "--journal-tenant", p.replica.Tenant,
+		"--journal-event-sequence", strconv.FormatInt(session.CreatedSequence, 10),
+		"--journal-through", strconv.FormatInt(page.Through, 10), "--journal-through-hash", page.ThroughHash,
+		"--checkpoint-file", checkpoint, "--checkpoint-key-file", d.path("signer.pub"),
+		"--checkpoint-signature-file", write("checkpoint.sig", []byte(signature)), "--output-directory", d.path("offline")}
+	for _, kind := range []string{"zip", "mod", "info"} {
+		args = append(args, "--"+kind+"-file", write("original."+kind, read(kind)))
+	}
+	// A different, well-formed source identity must not verify against the
+	// selected creation event, even when none of the module bytes changed.
+	other := p.rs.replicationIdentity(p.replica.Tenant, repo)
+	write("manifest.json", bytes.Replace(raw, []byte(origin), []byte(other), 1))
+	d.run(false, d.cli, args...)
+	if _, err := os.Stat(d.path("offline")); !os.IsNotExist(err) {
+		t.Fatal("a detached origin produced offline output")
+	}
+	write("manifest.json", raw)
+	var receipt struct {
+		Proxy  string `json:"goproxy"`
+		Export struct {
+			Sources []string `json:"replication_sources"`
+		} `json:"export_snapshot"`
+	}
+	if json.Unmarshal([]byte(d.run(true, d.cli, args...)), &receipt) != nil || !strings.HasPrefix(receipt.Proxy, "file:") ||
+		len(receipt.Export.Sources) != 1 || receipt.Export.Sources[0] != origin {
+		t.Fatal("missing offline file proxy or replication source")
+	}
+	if copied, err := os.ReadFile(d.path("offline/export-manifest.json")); err != nil || !bytes.Equal(copied, raw) {
+		t.Fatal("offline export changed replica provenance", err)
+	}
+	cmd := exec.CommandContext(ctx, goCLI, "mod", "download", "-json", module+"@"+req.Version)
+	cmd.Dir = d.private
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + d.private, "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOTELEMETRY=off",
+		"GOPROXY=" + receipt.Proxy, "GOSUMDB=off", "GOVCS=*:off", "GOFLAGS=-modcacherw", "GOMODCACHE=" + d.path("download")}
+	var download struct{ Zip string }
+	out, err := cmd.CombinedOutput()
+	if err != nil || json.Unmarshal(out, &download) != nil {
+		t.Fatal("stock Go offline download", err, string(out))
+	}
+	if zip, err := os.ReadFile(download.Zip); err != nil || crypt.Digest(zip) != manifest.Artifacts[0].Digest {
+		t.Fatal("offline Go ZIP differs", err)
+	}
+
+	// Simulate an interrupted change of origin. No export may attribute
+	// files from two different routes to a single source.
+	if err := p.rs.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE cratectl.replication_entries SET origin=jsonb_set(origin,'{0,source}',to_jsonb($3::text))
+WHERE repository=$1 AND path=$2`, repo, module+"/@v/"+req.Version+".mod", other)
+		if err == nil && tag.RowsAffected() != 1 {
+			t.Fatal("expected exactly one replica entry")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if w := goHTTP(t, p.rs, p.replicaAdmin, "POST", api+"/preview", body); w.Code != 409 {
+		t.Fatal("mixed replica routes", w.Code)
+	}
+	p.replicate(repo)
+	if w := goHTTP(t, p.rs, p.replicaAdmin, "POST", api+"/preview", body); w.Code != 200 {
+		t.Fatal("reconciled replica routes", w.Code)
+	}
+	return path
 }

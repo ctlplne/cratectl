@@ -12,6 +12,25 @@ indexed expiry and old schema-15 export preservation; its new native campaign
 is in progress. This decision below describes the original schema-15 profile,
 one hosted version rather than complete dependency/authority/permissions export.
 
+## Replicated Go modules
+
+Replicas store the three representations in a hosted repository. A replica
+does not have the upstream tenant's original publication event. For exports
+with recorded replication history, the manifest uses a separate
+`cratectl.go.replica.export.v1` profile. During preparation and the commit
+recheck, one tenant-scoped query reads the three paths and projects only
+opaque source identities. Each route has at most 16 distinct identifiers.
+The entire route must agree across all three files. A missing hop, a
+conflicting path or a change between preparation and commit prevents
+attribution. Local publication without recorded hops keeps the original
+encoding. This also applies to children of common and requirement exports.
+
+The replica's journal binds the canonical manifest including the observed
+route. The upstream publication and its policy require separate evidence.
+Feed locations and replication credentials stay local. A later change of
+policy still gates retrieval of an existing session. See the
+[offline procedure](../go-module-offline.md#export-a-replicated-module).
+
 ## Commit immutable identity after storage is durable
 
 A preview reads one repeatable PostgreSQL snapshot under forced tenant RLS. It

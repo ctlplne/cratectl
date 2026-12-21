@@ -13,6 +13,7 @@ import (
 )
 
 const GoExportProfile = "cratectl.go.hosted.export.v1"
+const GoReplicaExportProfile = "cratectl.go.replica.export.v1"
 const MaxGoExportManifest = 32 << 10
 
 var ErrGoExportInput = errors.New("invalid bounded hosted Go export request")
@@ -51,11 +52,31 @@ type GoExportManifest struct {
 	CurrentRegistryAdmission bool                `json:"current_registry_admission"`
 	ChecksumAuthority        bool                `json:"checksum_authority_verified"`
 	DependencyClosure        bool                `json:"dependency_closure"`
+	// Source identities observed by the replica, oldest hop first. Feed
+	// locations and credentials never belong in an offline manifest.
+	ReplicationSources []string `json:"replication_sources,omitempty"`
+}
+
+func validGoExportRoute(profile string, sources []string) bool {
+	if profile == GoExportProfile {
+		return sources == nil
+	}
+	if profile != GoReplicaExportProfile || len(sources) == 0 || len(sources) > ReplicationOriginHops {
+		return false
+	}
+	seen := make(map[string]bool, len(sources))
+	for _, source := range sources {
+		if !uploadDigest.MatchString(source) || seen[source] {
+			return false
+		}
+		seen[source] = true
+	}
+	return true
 }
 
 func (m GoExportManifest) validate() error {
 	c, err := gomodule.Canonical(m.Module, m.Version)
-	if err != nil || m.Profile != GoExportProfile || !Name.MatchString(m.Tenant) || !Name.MatchString(m.Repository) || m.SourceRevision < 0 || (m.Access != "tenant" && m.Access != "restricted") || m.PreparedAt.IsZero() || !m.ObservedJournal.Valid() || m.ObservedJournal.Tenant != m.Tenant || len(m.Artifacts) != 3 || m.PolicyScope != "historical source decisions; not destination admission" || m.CurrentRegistryAdmission || m.ChecksumAuthority || m.DependencyClosure {
+	if err != nil || !validGoExportRoute(m.Profile, m.ReplicationSources) || !Name.MatchString(m.Tenant) || !Name.MatchString(m.Repository) || m.SourceRevision < 0 || (m.Access != "tenant" && m.Access != "restricted") || m.PreparedAt.IsZero() || !m.ObservedJournal.Valid() || m.ObservedJournal.Tenant != m.Tenant || len(m.Artifacts) != 3 || m.PolicyScope != "historical source decisions; not destination admission" || m.CurrentRegistryAdmission || m.ChecksumAuthority || m.DependencyClosure {
 		return ErrGoExportInput
 	}
 	limits := [3]int64{512 << 20, gomodule.MaxGoMod, gomodule.MaxVersionInfo}
