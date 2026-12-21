@@ -3697,6 +3697,291 @@
         "TestCoreRunsWithNoNetwork",
         "TestCoreUpgradesAndRestoresWithNoNetwork"
       ]
+    },
+    {
+      "id": "FMT.CHEF.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Berkshelf installed a public Supermarket graph, revalidated at an owned upstream and installed from the permitted stale cache. The same outage under must-revalidate stopped installation.",
+        "Berkshelf installed the dependency graph and vendored exact files. The shared Chef journeys exercised reader refusal, grant restoration, separate tenants with the same repository name, denial of a dependency and recovery.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestChefCookbookRepositoryWithStockBerkshelf",
+        "TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf",
+        "TestChefProxyOfThePublicSupermarketWithStockBerkshelf",
+        "TestChefProxyWithStockBerkshelf",
+        "TestChefRepositoryAuthorizationWithStockBerkshelf",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestChefRepositorySearchWithCurl",
+        "TestClientConfigurationChefTemplateWorksWithStockBerkshelf",
+        "TestReleasesPromoteChefCookbooksWithStockBerkshelf",
+        "TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf",
+        "TestReplicationPullsChefCookbooksWithStockBerkshelf"
+      ]
+    },
+    {
+      "id": "FMT.CHEF.REPLICATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Two installations on one host copied both cookbooks. The replica refused uploads. A source policy denial withdrew the dependency and blocked a fresh install.",
+        "Berkshelf installed the dependency graph and vendored exact files. The shared Chef journeys exercised reader refusal, grant restoration, separate tenants with the same repository name, denial of a dependency and recovery.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestChefCookbookRepositoryWithStockBerkshelf",
+        "TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf",
+        "TestChefProxyOfThePublicSupermarketWithStockBerkshelf",
+        "TestChefProxyWithStockBerkshelf",
+        "TestChefRepositoryAuthorizationWithStockBerkshelf",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestChefRepositorySearchWithCurl",
+        "TestClientConfigurationChefTemplateWorksWithStockBerkshelf",
+        "TestReleasesPromoteChefCookbooksWithStockBerkshelf",
+        "TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf",
+        "TestReplicationPullsChefCookbooksWithStockBerkshelf"
+      ]
+    },
+    {
+      "id": "FMT.CHEF.SEARCH",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock curl exercised the management and Supermarket search and cookbook routes, including mixed case, result counts, cookbook links, tenant separation and the disappearance of a denied cookbook. This covers the discovery API. Knife publication remains open under hosted Chef.",
+        "Berkshelf installed the dependency graph and vendored exact files. The shared Chef journeys exercised reader refusal, grant restoration, separate tenants with the same repository name, denial of a dependency and recovery.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestChefCookbookRepositoryWithStockBerkshelf",
+        "TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf",
+        "TestChefProxyOfThePublicSupermarketWithStockBerkshelf",
+        "TestChefProxyWithStockBerkshelf",
+        "TestChefRepositoryAuthorizationWithStockBerkshelf",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestChefRepositorySearchWithCurl",
+        "TestClientConfigurationChefTemplateWorksWithStockBerkshelf",
+        "TestReleasesPromoteChefCookbooksWithStockBerkshelf",
+        "TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf",
+        "TestReplicationPullsChefCookbooksWithStockBerkshelf"
+      ]
+    },
+    {
+      "id": "FMT.CHEF.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "A reader could not publish. Revoking the repository grant stopped installation. Restoring the grant allowed it again until the reader credential itself was revoked.",
+        "Berkshelf installed the dependency graph and vendored exact files. The shared Chef journeys exercised reader refusal, grant restoration, separate tenants with the same repository name, denial of a dependency and recovery.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestChefCookbookRepositoryWithStockBerkshelf",
+        "TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf",
+        "TestChefProxyOfThePublicSupermarketWithStockBerkshelf",
+        "TestChefProxyWithStockBerkshelf",
+        "TestChefRepositoryAuthorizationWithStockBerkshelf",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestChefRepositorySearchWithCurl",
+        "TestClientConfigurationChefTemplateWorksWithStockBerkshelf",
+        "TestReleasesPromoteChefCookbooksWithStockBerkshelf",
+        "TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf",
+        "TestReplicationPullsChefCookbooksWithStockBerkshelf"
+      ]
+    },
+    {
+      "id": "FMT.CHEF.LIFECYCLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Keep-one retired two older publications while preserving the dependency and newest publication. A fresh pinned install failed. Restore required the retained bytes and the restored install reproduced the file.",
+        "Berkshelf installed the dependency graph and vendored exact files. The shared Chef journeys exercised reader refusal, grant restoration, separate tenants with the same repository name, denial of a dependency and recovery.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestChefCookbookRepositoryWithStockBerkshelf",
+        "TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf",
+        "TestChefProxyOfThePublicSupermarketWithStockBerkshelf",
+        "TestChefProxyWithStockBerkshelf",
+        "TestChefRepositoryAuthorizationWithStockBerkshelf",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestChefRepositorySearchWithCurl",
+        "TestClientConfigurationChefTemplateWorksWithStockBerkshelf",
+        "TestReleasesPromoteChefCookbooksWithStockBerkshelf",
+        "TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf",
+        "TestReplicationPullsChefCookbooksWithStockBerkshelf"
+      ]
+    },
+    {
+      "id": "SEC.SCANNER-ISOLATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The separate agent ran six pinned analyzers under Linux Landlock. The agent rejected a mismatched binary. The normal and race unit suites included the thread-confinement regression. Full signed feeds and scheduled re-evaluation ran in the linked intake journeys.",
+        "The intake journey rejected unauthorized reports and another tenant could not see scan evidence. The signed snapshot, policy denial, rescan and scheduled re-evaluation cases exercised withholding and recovery. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+        "TestMaliciousPackageFeedDetectionWithStockScanners",
+        "TestSBOMsFromStockSyftAttachToArtifacts",
+        "TestScanAgentGeneratesSBOMsWithStockSyft"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      },
+      "linux_unit_suite": {
+        "tests": [
+          "TestScannerSandboxConfinesFilesAndNetwork",
+          "TestScannerSandboxConfinesEveryLaunch",
+          "TestScannerSandboxLauncherRefusesUnclearSpecifications"
+        ],
+        "basis": "Linux-only file without skips in cmd/cratectl. Both source jobs passed make test and make race. Unit output gives package summaries. The separate stock-analyzer step and integration reports identify individual tests."
+      }
+    },
+    {
+      "id": "SEC.SBOM-SPDX",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Syft produced SPDX 2.3 and 3.0.1. Both forms yielded the expected components, and the reader downloaded unchanged documents.",
+        "The reader could not attach a document and a different tenant could not read it. Malformed input failed. When generation failed, the artifact stayed held. The validated generation and readback paths passed. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestSBOMsFromStockSyftAttachToArtifacts",
+        "TestScanAgentGeneratesSBOMsWithStockSyft"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      }
+    },
+    {
+      "id": "SEC.SBOM-CYCLONEDX",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "CycloneDX generation, normalized component readback and retrieval of the original document passed alongside SPDX 2.3 and 3.0.1.",
+        "The reader could not attach a document and a different tenant could not read it. Malformed input failed. When generation failed, the artifact stayed held. The validated generation and readback paths passed. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestSBOMsFromStockSyftAttachToArtifacts",
+        "TestScanAgentGeneratesSBOMsWithStockSyft"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      }
+    },
+    {
+      "id": "SEC.VEX",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "An exact OpenVEX statement suppressed the applicable finding from a full signed snapshot. The suppression survived a rescan. A stale snapshot prevented continued admission.",
+        "The intake journey rejected unauthorized reports and another tenant could not see scan evidence. The signed snapshot, policy denial, rescan and scheduled re-evaluation cases exercised withholding and recovery. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+        "TestMaliciousPackageFeedDetectionWithStockScanners"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      }
+    },
+    {
+      "id": "SEC.WAIVERS",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "A scoped waiver permitted the artifact until deletion or scheduled expiry. An expired request and a reader request failed. The full-feed cases matched advisory aliases.",
+        "The intake journey rejected unauthorized reports and another tenant could not see scan evidence. The signed snapshot, policy denial, rescan and scheduled re-evaluation cases exercised withholding and recovery. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+        "TestMaliciousPackageFeedDetectionWithStockScanners"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      }
+    },
+    {
+      "id": "SEC.RESCAN",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Replacing a signed full snapshot triggered fresh assessment without a manual request. A stale result could not replace the new decision, and the earlier VEX statement still applied.",
+        "The intake journey rejected unauthorized reports and another tenant could not see scan evidence. The signed snapshot, policy denial, rescan and scheduled re-evaluation cases exercised withholding and recovery. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+        "TestMaliciousPackageFeedDetectionWithStockScanners"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      }
+    },
+    {
+      "id": "SEC.OFFLINE-INTELLIGENCE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The offline import required matching signatures, digests and increasing versions. Stale snapshots withdrew permission. The console showed snapshot state and missing evidence.",
+        "The intake journey rejected unauthorized reports and another tenant could not see scan evidence. The signed snapshot, policy denial, rescan and scheduled re-evaluation cases exercised withholding and recovery. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+        "TestMaliciousPackageFeedDetectionWithStockScanners"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      }
+    },
+    {
+      "id": "SEC.VULNERABILITIES",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The labeled corpus, signed full snapshots, scheduled re-evaluation, Go version checks and the browser policy and evidence journeys passed. These fixtures do not measure all feeds or detector accuracy.",
+        "The intake journey rejected unauthorized reports and another tenant could not see scan evidence. The signed snapshot, policy denial, rescan and scheduled re-evaluation cases exercised withholding and recovery. TestScannerSandboxRunsStockAnalyzers passed normally and under the race detector on Linux amd64 and arm64. The Landlock evidence is limited to the tested file and TCP restrictions. It makes no UDP isolation claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+        "TestMaliciousPackageFeedDetectionWithStockScanners",
+        "TestReachabilityAgainstTheFullGoVulnerabilityDatabase",
+        "TestReachabilityWithStockGovulncheck",
+        "TestVulnerabilityPolicyInTheConsoleWithStockChromium"
+      ],
+      "linux_analyzer_jobs": {
+        "arm64": 156388165034,
+        "amd64": 156388165098
+      }
     }
   ],
   "amendments": [

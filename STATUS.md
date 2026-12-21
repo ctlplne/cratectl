@@ -8,9 +8,17 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-21 progress
 
-213 capabilities are verified at their recorded candidates, 196 are
+226 capabilities are verified at their recorded candidates, 183 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [The third review at `7f7b1b9`](docs/qualification/verification-review.json)
+  verified Chef proxy, replication, search, authorization and lifecycle.
+  Knife publication remains open. Eight other decisions cover scanner
+  isolation, SPDX, CycloneDX, VEX, vulnerability policy, waivers, rescans
+  and offline advisory data. The stock-analyzer step passed twice on
+  each Linux architecture. The isolation review covers the tested file
+  and TCP restrictions. UDP isolation and broader security qualification
+  remain open.
 - [Bower and p2 reader publication checks at `ed893fd`](evidence/2026-12-21/reader-publication-ed893fd-local.json)
   passed on macOS arm64 with real PostgreSQL, normally and under the
   race detector. A reader's first upload returned 403. The owner found
