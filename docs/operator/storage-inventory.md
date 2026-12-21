@@ -196,6 +196,14 @@ stored again after the inventory are reported `changed` and kept. Results are
 `after_journal_checkpoint` or `absent_after_intent`. Removed objects
 are journalled as `storage.cas.reclaimed` events.
 
+If a worker stops after deletion but before recording the result, allow
+a replacement worker to resume the original job after lease expiry. The
+replacement can report `absent_after_intent` for the interrupted object.
+That outcome records the earlier removal intent and the absence observed
+on retry. The schedule's `last_reclaimed` counts only `removed` results.
+For example, a job with one `absent_after_intent` and two `removed`
+results reports two. Check the job outcomes and journal together.
+
 ### Scheduled reclamation
 
 The worker can run this whole procedure on an interval
