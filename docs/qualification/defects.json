@@ -2414,6 +2414,16 @@
       "repair": "Allow only the appropriate integrity job kind to record each reclamation error. Apply the existing attempt and backoff policy and retain unfinished removal intent.",
       "replay": "evidence/2026-12-21/reclaim-bucket-outage-8699d479-local.json",
       "limits": "Clean macOS arm64 ordinary and race replay. Native Linux and managed object storage remain open."
+    },
+    {
+      "id": "DEFECT.0238",
+      "summary": "A cancellation could report completion before reconciling a committed removal. Retrying a failed cancellation could also reopen later entries.",
+      "state": "repaired and replayed locally",
+      "candidate": "2ecb1329de5801887501cf8b83a39eda4346509c",
+      "first_failure": "evidence/2026-12-21/reclaim-cancellation-first-failure.json",
+      "repair": "Keep cancellation pending across renewal, release, lease recovery and backoff while a removal is outstanding. Persist the stop request across an exhausted attempt budget and clear it with the result.",
+      "replay": "evidence/2026-12-21/reclaim-cancellation-2ecb1329-local.json",
+      "limits": "Local staging and scheduled Go bucket cases in ordinary and race modes. Replay on native Linux and managed storage."
     }
   ]
 }

@@ -8,6 +8,7 @@
   },
   "next": [
     "Full owner-amendedGOAL4.1 stays active:all450 capabilities/41families/14exportcases/7environments/alllater stages. Excludedtrstctl CA/vault/issuer/signing-platform scope stays excluded; artifact verification/external adapters/own accessTLS required.",
+    "2026-12-21. DEFECT.0238 passed at 2ecb1329 for staging and a local S3-compatible gateway. This includes cancellation of the bucket retry in DEFECT.0237. Replay on both Linux architectures and test a rolling upgrade and longer managed-provider outages.",
     "2026-12-21. DEFECT.0237 passed at 8699d479 on macOS with Versity Gateway. The job now records the outage and retries the bucket delete under its queue policy. Check cancellation during retry and prolonged outages. Replay on Linux and managed storage.",
     "2026-12-21. The 1365eee0 worker-loss regression covers deletion before result commit on local disk and Versity. Replay at both Linux architectures, then check outage during deletion and managed storage.",
     "2026-12-21. d7a003e4 qualified the scoped lost-rotation-response handoff on macOS arm64. Replay on both Linux architectures, then check concurrent rotations and other sign-in session types.",
@@ -1454,6 +1455,24 @@
     "limits": [
       "Local S3-compatible storage only. Managed provider, multi-host failure, version deletion and prolonged outages beyond the retry budget remain open.",
       "This run did not exercise cancellation of an in-flight deletion. Subsequent recovery work is tracked separately. No full campaign or release qualification."
+    ]
+  },
+  "reclaim_cancellation_local_checkpoint": {
+    "candidate": "2ecb1329de5801887501cf8b83a39eda4346509c",
+    "capabilities": [
+      "FMT.GO.LIFECYCLE",
+      "REPO.GC",
+      "REPO.BULK-CANCEL",
+      "STATE.LEASES",
+      "STATE.BOUNDED-QUEUES",
+      "STORE.S3"
+    ],
+    "evidence": [
+      "evidence/2026-12-21/reclaim-cancellation-2ecb1329-local.json"
+    ],
+    "limits": [
+      "Local scoped ordinary and race replays on an S3-compatible provider. The staging cases call the store and worker directly, age local files and simulate expiry or a failure in the test database. No full release, managed service, Linux or multi-host claim.",
+      "Failed cancellation recovery was exercised with a staging file and the common queue. A long managed-service outage and rolling upgrade with pending intent remain to be qualified."
     ]
   }
 }

@@ -11,6 +11,14 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Cancellation at `2ecb1329`](evidence/2026-12-21/reclaim-cancellation-2ecb1329-local.json)
+  passed 21 server tests and seven job tests in ordinary and race
+  modes. Build, lint, unit and race targets passed. After
+  [the initial failures](evidence/2026-12-21/reclaim-cancellation-first-failure.json),
+  cancellation now finishes a committed deletion across worker loss,
+  release, retry and exhausted attempts. Later files survived.
+  Native Linux and managed storage replay remain open.
+
 - [Bucket outage at `8699d479`](evidence/2026-12-21/reclaim-bucket-outage-8699d479-local.json)
   passed 17 server and seven store tests in both modes. After
   [the initial failure](evidence/2026-12-21/reclaim-bucket-outage-first-failure.json),
