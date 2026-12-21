@@ -11,6 +11,12 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Service credential recovery at `d7a003e4`](evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json)
+  passed two focused tests in both modes. A discarded rotation response
+  was reconciled by public ID across restart. The operator revoked the
+  unclaimed replacement and switched to a tested private configuration.
+  A second restart preserved revocation and access for the new reader.
+  Build, lint, unit and race targets passed. Linux replay remains open.
 - [Batched purge at `c508c2c2`](evidence/2026-12-21/go-purge-batch-c508c2c2-local.json)
   passed ten server tests and one store test in each mode. From 1,024 Go
   versions, the first purge selected 999 paths beyond 1,840 protected

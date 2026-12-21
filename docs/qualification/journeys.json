@@ -8462,7 +8462,7 @@
       "id": "J.AUTH.SERVICE-TOKENS",
       "capability": "AUTH.SERVICE-TOKENS",
       "state": "implementing",
-      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "candidate": "d7a003e4be096031d1f6c24a100bc170bf4637d4",
       "evidence": [
         "evidence/2026-10-29/installation-c49266d94f.json",
         "evidence/2026-10-29/installation-17fe431ba4.json",
@@ -8476,7 +8476,8 @@
         "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
         "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
         "evidence/2026-12-21/credentials-7f7b1b9-review.json",
-        "evidence/2026-12-21/go-lifecycle-25c78191-local.json"
+        "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
+        "evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8484,10 +8485,10 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified subset: dedicated empty native database initialization, durable private preparation and atomic first tenant/credentials/audit/receipt, actual initializer kill/resume, config-only runtime, verified local TLS and stock npm first publish/review/approval/install/restart/denial. Strict certificate regression retained. Operator supplies database/login and clients. Full console, production packaging/offline bundle, cratectl TLS/trust configuration, own service-token lifecycle and identity-provider integration, native platforms and broad product qualification remain required. Review of 7f7b1b9 on 2026-12-21. Service credential issuance, private output, permission checks, grant revocation and replacement are exercised by the stock client. The original installation records cover a separate bootstrap and recovery path. The prior installation evidence does not by itself establish end-to-end service-token recovery across interrupted rotation, config-file replacement and daemon restart, or qualification of the remaining installation and external reference cases. Local 25c78191 repeated the current CLI and stock hf service-credential journey, including authorization on another server sharing PostgreSQL.",
+      "limits": "Verified subset: dedicated empty native database initialization, durable private preparation and atomic first tenant/credentials/audit/receipt, actual initializer kill/resume, config-only runtime, verified local TLS and stock npm first publish/review/approval/install/restart/denial. Strict certificate regression retained. Operator supplies database/login and clients. Full console, production packaging/offline bundle, cratectl TLS/trust configuration, own service-token lifecycle and identity-provider integration, native platforms and broad product qualification remain required. Review of 7f7b1b9 on 2026-12-21. Service credential issuance, private output, permission checks, grant revocation and replacement are exercised by the stock client. The original installation records cover a separate bootstrap and recovery path. The prior installation evidence does not by itself establish end-to-end service-token recovery across interrupted rotation, config-file replacement and daemon restart, or qualification of the remaining installation and external reference cases. Local 25c78191 repeated the current CLI and stock hf service-credential journey, including authorization on another server sharing PostgreSQL. At d7a003e4 the real CLI and HTTPS daemon recovered a lost rotation response, verified a staged private configuration and changed readers across two restarts on local PostgreSQL, in ordinary and race integration.",
       "scope_boundary": "Issue/manage credentials authorizing cratectl operations only; protect local credential files and consume external secret references. No external credential issuer, vault or rotation platform.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "next_action": "Exercise service-token replacement, private configuration handoff and recovery from an interrupted response across daemon restart. Reconcile first-use, external reference and installation coverage separately."
+      "next_action": "Replay the lost-response journey on native Linux. Exercise concurrent rotations and complete first-use and deployment coverage."
     },
     {
       "id": "J.AUTH.ROTATION",
@@ -8519,7 +8520,7 @@
       "id": "J.AUTH.REVOCATION",
       "capability": "AUTH.REVOCATION",
       "state": "implementing",
-      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "candidate": "d7a003e4be096031d1f6c24a100bc170bf4637d4",
       "evidence": [
         "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
         "evidence/2026-12-04/lifecycle-fc01979ec0.json",
@@ -8529,7 +8530,8 @@
         "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
         "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
         "evidence/2026-12-21/credentials-7f7b1b9-review.json",
-        "evidence/2026-12-21/go-lifecycle-25c78191-local.json"
+        "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
+        "evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8539,8 +8541,8 @@
       ],
       "scope_boundary": "Revoke cratectl tokens/sessions/grants and enforce current external identity trust for repository access; no CA/SSH/fleet credential revocation service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool. Review of 7f7b1b9 on 2026-12-21. The service credential journey in both phases and on both architectures covered immediate and grace revocation, refusal of an earlier transfer grant, tenant separation, administrator protection and independent server state. SCIM covered deactivation and group changes. The main workflow ran the credential console on amd64. The controlled upgrade gap is covered by 9601b37 and the schema 22 upgrade jobs. The earlier token evidence predates current browser sign-in methods. It does not demonstrate the lifecycle of already issued federated or passkey sessions across trust changes and daemon restart. Local 25c78191 repeated credential administration with stock hf and the current Go grant revocation and tenant isolation case. The service-token tests do not cover every sign-in session.",
-      "next_action": "Exercise revocation of credentials issued through federated and passkey sign-in across trust changes and daemon restart, then repeat the existing client and grant cases in an accepted campaign."
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool. Review of 7f7b1b9 on 2026-12-21. The service credential journey in both phases and on both architectures covered immediate and grace revocation, refusal of an earlier transfer grant, tenant separation, administrator protection and independent server state. SCIM covered deactivation and group changes. The main workflow ran the credential console on amd64. The controlled upgrade gap is covered by 9601b37 and the schema 22 upgrade jobs. The earlier token evidence predates current browser sign-in methods. It does not demonstrate the lifecycle of already issued federated or passkey sessions across trust changes and daemon restart. Local 25c78191 repeated credential administration with stock hf and the current Go grant revocation and tenant isolation case. The service-token tests do not cover every sign-in session. At d7a003e4 the old service credential was refused by both CLI and package reads after restart, and a replay after revocation returned only the original metadata.",
+      "next_action": "Exercise federated and passkey sessions across trust changes and restart. Replay the new service credential journey in an accepted campaign."
     },
     {
       "id": "J.AUTH.CONTENT-PERMISSIONS",
