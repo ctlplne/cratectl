@@ -49,6 +49,10 @@ type observation struct {
 		Digest        string   `json:"digest"`
 		Decision      string   `json:"decision"`
 		RequireReview bool     `json:"require_review"`
+		Revision      *int64   `json:"revision"`
+		Held          *bool    `json:"held"`
+		Deleted       *bool    `json:"deleted"`
+		Purged        *bool    `json:"purged"`
 	} `json:"record"`
 }
 
@@ -88,7 +92,7 @@ func qualify(ctx context.Context, p profile) (record result, err error) {
 			return observed, "", fmt.Errorf("%s tool returned an error without a decision", name)
 		}
 		raw, err := json.Marshal(answer.StructuredContent)
-		if err != nil || len(raw) > 512<<10 || json.Unmarshal(raw, &observed) != nil ||
+		if err != nil || len(raw) > 512<<10 || strings.Contains(string(raw), "private-lifecycle-marker") || json.Unmarshal(raw, &observed) != nil ||
 			observed.Source.Registry != p.authority || observed.Source.Tenant != p.tenant {
 			return observed, "", fmt.Errorf("%s tool returned an invalid evidence scope", name)
 		}
@@ -96,6 +100,8 @@ func qualify(ctx context.Context, p profile) (record result, err error) {
 	}
 	repository := map[string]any{"repository": p.repository}
 	reference := map[string]any{"repository": p.repository, "path": p.artifact}
+	const lifecycle = "cratectl_get_artifact_lifecycle"
+	coordinate := map[string]any{"repository": p.repository, "path": p.artifact, "digest": p.digest}
 	expect := func(label, toolName string, args any, code string, match func(observation) bool) error {
 		item, failure, err := call(toolName, args)
 		if err != nil {
@@ -112,6 +118,14 @@ func qualify(ctx context.Context, p profile) (record result, err error) {
 				v.Record.Digest == p.digest && v.Record.Decision == decision
 		}
 	}
+	checkLifecycle := func(label string, revision int64, held, deleted bool) error {
+		return expect(label, lifecycle, coordinate, "", func(v observation) bool {
+			r := v.Record
+			return r.Repository == p.repository && r.Path == p.artifact && r.Digest == p.digest &&
+				r.Revision != nil && *r.Revision == revision && r.Held != nil && *r.Held == held &&
+				r.Deleted != nil && *r.Deleted == deleted && r.Purged != nil && !*r.Purged
+		})
+	}
 	switch p.phase {
 	case "admin-pending":
 		inventory, err := session.ListTools(ctx, nil)
@@ -126,8 +140,8 @@ func qualify(ctx context.Context, p profile) (record result, err error) {
 			names = append(names, tool.Name)
 		}
 		slices.Sort(names)
-		if err := check("exact inventory of five read-only tools",
-			reflect.DeepEqual(names, []string{"cratectl_get_artifact", "cratectl_get_repository", "cratectl_list_artifacts", "cratectl_list_repositories", "cratectl_session"})); err != nil {
+		if err := check("exact inventory of six read-only tools",
+			reflect.DeepEqual(names, []string{"cratectl_get_artifact", lifecycle, "cratectl_get_repository", "cratectl_list_artifacts", "cratectl_list_repositories", "cratectl_session"})); err != nil {
 			return record, err
 		}
 		if err := expect("admin session includes npm and git-lfs in the expanded registry format inventory",
@@ -149,7 +163,20 @@ func qualify(ctx context.Context, p profile) (record result, err error) {
 		if err != nil {
 			return record, err
 		}
+		if err := checkLifecycle("initial unheld lifecycle revision matches the published digest", 0, false, false); err != nil {
+			return record, err
+		}
+		mismatch := map[string]any{"repository": p.repository, "path": p.artifact, "digest": strings.Repeat("0", 64)}
+		if err := expect("different digest cannot receive lifecycle evidence", lifecycle, mismatch, "registry_response", nil); err != nil {
+			return record, err
+		}
 		return record, expect("administrator sees the exact unassessed artifact digest", "cratectl_get_artifact", reference, "", matchesReference("unassessed"))
+	case "admin-held":
+		err = checkLifecycle("hold survives restart without disclosing its reason", 1, true, false)
+	case "admin-deleted":
+		err = checkLifecycle("released and deleted digest remains retained at revision three", 3, false, true)
+	case "admin-restored":
+		err = checkLifecycle("restored digest is active after restart at revision four", 4, false, false)
 	case "reader-ungranted":
 		err = expect("current repository grant denies the reader", "cratectl_get_repository", repository, "registry_denied", nil)
 	case "reader-pending":
@@ -165,10 +192,19 @@ func qualify(ctx context.Context, p profile) (record result, err error) {
 		err = expect("pending references stay outside the reader inventory", "cratectl_list_artifacts", repository, "",
 			func(v observation) bool { return len(v.Page.Items) == 0 })
 	case "reader-approved":
+		if err := expect("read grant alone cannot inspect lifecycle after approval", lifecycle, coordinate, "registry_denied", nil); err != nil {
+			return record, err
+		}
 		err = expect("approved artifact identity survives restart under the same reader grant", "cratectl_get_artifact", reference, "", matchesReference("allowed"))
 	case "other-tenant":
+		if err := expect("different tenant cannot inspect lifecycle", lifecycle, coordinate, "registry_scope", nil); err != nil {
+			return record, err
+		}
 		err = expect("different live tenant credential is refused by the adapter", "cratectl_session", nil, "registry_scope", nil)
 	case "revoked":
+		if err := expect("revoked credential cannot inspect lifecycle", lifecycle, coordinate, "registry_unauthenticated", nil); err != nil {
+			return record, err
+		}
 		err = expect("currently revoked credential cannot return registry metadata", "cratectl_session", nil, "registry_unauthenticated", nil)
 	default:
 		err = errors.New("unknown owned MCP verification phase")

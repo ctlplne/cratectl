@@ -35,6 +35,23 @@ type artifactInput struct {
 	Path string `json:"path" jsonschema:"Canonical retained artifact path from the inventory."`
 }
 
+type lifecycleInput struct {
+	artifactInput
+	Digest string `json:"digest" jsonschema:"Exact lower-case SHA-256 from the reference, without a prefix."`
+}
+
+// Omit actor, reasons and case details. Required zero values must be present
+// in the management response before reporting an active, unheld reference.
+type lifecycleState struct {
+	Repository string `json:"repository"`
+	Path       string `json:"path"`
+	Digest     string `json:"digest"`
+	Revision   *int64 `json:"revision"`
+	Held       *bool  `json:"held"`
+	Deleted    *bool  `json:"deleted"`
+	Purged     bool   `json:"purged"`
+}
+
 func (b *bridge) server() *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "cratectl", Version: "0.1.0"},
 		&mcp.ServerOptions{
@@ -51,6 +68,7 @@ func (b *bridge) server() *mcp.Server {
 	mcp.AddTool(server, describe("cratectl_get_repository", "Inspect repository", "Read the current authorized repository identity and review setting."), b.repository)
 	mcp.AddTool(server, describe("cratectl_list_artifacts", "List artifact references", "Read one page of current authorized artifact references and decisions."), b.artifacts)
 	mcp.AddTool(server, describe("cratectl_get_artifact", "Inspect artifact reference", "Read the exact artifact digest, size and current recorded decision."), b.artifact)
+	mcp.AddTool(server, describe("cratectl_get_artifact_lifecycle", "Inspect artifact lifecycle", "Read the hold, deletion and purge state for an exact digest. Requires repository write access."), b.lifecycle)
 	return server
 }
 
@@ -143,5 +161,30 @@ func (b *bridge) artifact(ctx context.Context, _ *mcp.CallToolRequest, request a
 		return nil, out, errors.New("registry_response: invalid artifact identity")
 	}
 	out.Source, out.Endpoint = b.scope, route+"?"+query.Encode()
+	return nil, out, nil
+}
+
+func (b *bridge) lifecycle(ctx context.Context, _ *mcp.CallToolRequest, request lifecycleInput) (*mcp.CallToolResult, evidence[lifecycleState], error) {
+	var out evidence[lifecycleState]
+	route, err := endpoint(request.Repository, "/artifacts/lifecycle")
+	if err != nil {
+		return nil, out, err
+	}
+	if !validArtifactPath(request.Path) {
+		return nil, out, errors.New("invalid_artifact_path: use one exact retained artifact path")
+	}
+	if len(request.Digest) != 64 || !digestPattern.MatchString(request.Digest) {
+		return nil, out, errors.New("invalid_digest: use the SHA-256 from the artifact reference")
+	}
+	query := url.Values{"path": {request.Path}}
+	var state lifecycleState
+	if _, err = b.read(ctx, route, query, &state); err != nil {
+		return nil, out, err
+	}
+	if state.Repository != request.Repository || state.Path != request.Path || state.Digest != request.Digest ||
+		state.Held == nil || state.Deleted == nil || state.Revision == nil || *state.Revision < 0 || state.Purged && !*state.Deleted {
+		return nil, out, errors.New("registry_response: inconsistent artifact lifecycle evidence")
+	}
+	out.Source, out.Endpoint, out.Record = b.scope, route+"?"+query.Encode(), state
 	return nil, out, nil
 }

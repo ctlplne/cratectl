@@ -31,6 +31,15 @@ original opaque cursor from the same read scope. The outputs identify the
 registered authority, tenant and management endpoint. Artifact evidence
 includes the exact digest and current recorded decision.
 
+For a lifecycle check, pass the repository, exact path and 64-character
+lowercase SHA-256 from the reference to `cratectl_get_artifact_lifecycle`.
+The registry requires write access to that repository even though the
+tool only reads. A mismatched digest returns an error. The response
+identifies the reference, revision and whether the artifact is held,
+deleted or purged. It omits the actor, reasons and case details. A deleted
+reference can still have retained bytes. A purged reference cannot be
+restored. Use the normal artifact read to check download policy.
+
 Repository configuration credentials, raw artifact bytes and arbitrary
 management paths are outside this tool set. Make publication, approval,
 grant, and lifecycle changes through cratectl's documented management tools.

@@ -410,6 +410,13 @@ def evaluate(args):
             mcp_phase('other-tenant', work / 'other.json')
         api('approve', REPOSITORY + '/decisions', 'PUT',
             {'path': artifacts[0]['path'], 'digest': artifacts[0]['digest'], 'decision': 'allowed'})
+        if args.mcp_binary:
+            def change_lifecycle(action, revision):
+                api('mcp-fixture-' + action, REPOSITORY + '/artifacts/lifecycle', 'PUT',
+                    {'path': artifacts[0]['path'], 'digest': artifacts[0]['digest'], 'action': action,
+                     'expected_revision': revision, 'reason': 'private-lifecycle-marker'})
+
+            change_lifecycle('hold', 0)
         if args.promtool:
             denied = cli('metrics-real-grant-denial', '--path', REPOSITORY, config=work / 'reader.json', status=1)
             check('actual restricted repository produced HTTP 403 before restart', 'HTTP 403' in denied[1])
@@ -517,6 +524,22 @@ def evaluate(args):
                   not any(value in combined for value in (TENANT, NAME, artifact_name, metrics_token, admin_token, artifacts[0]['digest'])))
             report['metrics'] = {'tool': prometheus, 'tool_sha256': sha(promtool), 'scrapes': seen_metrics}
         if args.mcp_binary:
+            mcp_phase('admin-held', app / 'client.json')
+            change_lifecycle('release_hold', 1)
+            change_lifecycle('delete', 2)
+            mcp_phase('admin-deleted', app / 'client.json')
+            retired = work / 'retired-download'
+            retired.mkdir()
+            refusal = call('stock-mcp-retired', 'npm', 'pack', target, '--ignore-scripts', '--json',
+                           cwd=retired, environment=dict(consumer, NPM_CONFIG_CACHE=str(work / 'retired-cache')), status=1)[1]
+            check('fresh stock npm cannot download the deleted reference',
+                  ('E404' in refusal or 'ETARGET' in refusal) and not list(retired.iterdir()))
+            change_lifecycle('restore', 3)
+            restart_server()
+            mcp_phase('admin-restored', app / 'client.json')
+            recovered = json.loads(call('stock-mcp-restored', 'npm', 'pack', target, '--ignore-scripts', '--json',
+                                        cwd=retired, environment=dict(consumer, NPM_CONFIG_CACHE=str(work / 'restored-cache')))[1])
+            check('fresh stock npm downloads the identical restored archive', sha(retired / recovered[0]['filename']) == sha(tarball))
             mcp_phase('reader-approved', work / 'reader.json')
             call('revoke-mcp-reader', daemon, 'revoke', '--token-file', work / 'reader.token', environment=owner_env)
             mcp_phase('revoked', work / 'reader.json')

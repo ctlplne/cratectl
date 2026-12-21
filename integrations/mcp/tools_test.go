@@ -27,7 +27,8 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 	const repo = "cratectl-npm"
 	const private = "owned-private-field"
 	digest := strings.Repeat("f", 64)
-	var denied, wrongTenant, revoked atomic.Bool
+	var denied, wrongTenant, revoked, writer atomic.Bool
+	var lifecycleResponse atomic.Value
 	var protectedReads atomic.Int64
 	var inventory atomic.Value
 	formats := []string{"npm", "helm-http", "git-lfs"}
@@ -52,8 +53,12 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 			if wrongTenant.Load() {
 				effectiveTenant = "cratectl-other"
 			}
+			role := "reader"
+			if writer.Load() {
+				role = "writer"
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"tenant": effectiveTenant, "role": "reader", "formats": inventory.Load(), "actor": private,
+				"tenant": effectiveTenant, "role": role, "formats": inventory.Load(), "actor": private,
 			})
 			return
 		}
@@ -79,6 +84,16 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 				t.Error("unexpected retained path")
 			}
 			_, _ = fmt.Fprintf(w, `{"repository":%q,"path":"letters/a.tgz","digest":%q,"size":42,"media_type":"application/gzip","decision":"allowed","metadata":%q}`, repo, digest, private)
+		case managementRoot + "/" + repo + "/artifacts/lifecycle":
+			if !writer.Load() || denied.Load() {
+				w.WriteHeader(403)
+				_, _ = io.WriteString(w, private)
+				return
+			}
+			if r.URL.RawQuery != "path=letters%2Fa.tgz" {
+				t.Error("unexpected lifecycle query")
+			}
+			_, _ = io.WriteString(w, lifecycleResponse.Load().(string))
 		default:
 			t.Errorf("unexpected registry route %s", r.URL.Path)
 			w.WriteHeader(404)
@@ -130,7 +145,7 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if !reflect.DeepEqual(names, []string{"cratectl_get_artifact", "cratectl_get_repository", "cratectl_list_artifacts", "cratectl_list_repositories", "cratectl_session"}) {
+	if !reflect.DeepEqual(names, []string{"cratectl_get_artifact", "cratectl_get_artifact_lifecycle", "cratectl_get_repository", "cratectl_list_artifacts", "cratectl_list_repositories", "cratectl_session"}) {
 		t.Fatalf("unexpected tool inventory %v", names)
 	}
 	call := func(name string, arguments any, expectedError string) string {
@@ -166,18 +181,43 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 	if result := call("cratectl_get_artifact", coordinate, ""); !strings.Contains(result, digest) || !strings.Contains(result, "allowed") {
 		t.Fatal("missing current reference evidence")
 	}
+	const lifecycle = "cratectl_get_artifact_lifecycle"
+	target := map[string]any{"repository": repo, "path": "letters/a.tgz", "digest": digest}
+	call(lifecycle, target, "registry_denied")
+	writer.Store(true)
+	state := fmt.Sprintf(`{"repository":%q,"path":"letters/a.tgz","digest":%q,"held":true,"deleted":false,"revision":7,"actor":%q,"hold_reason":%q,"reason":%q}`, repo, digest, private, private, private)
+	lifecycleResponse.Store(state)
+	result := call(lifecycle, target, "")
+	for _, field := range []string{digest, `"revision":7`, `"held":true`, `"deleted":false`, `"purged":false`, "/artifacts/lifecycle?path=letters%2Fa.tgz"} {
+		if !strings.Contains(result, field) {
+			t.Fatalf("missing lifecycle evidence %s", field)
+		}
+	}
+	for _, change := range [][2]string{
+		{repo, "another"}, {"letters/a.tgz", "other.tgz"}, {digest, strings.Repeat("c", 64)},
+		{`"held":true,`, ""}, {`"deleted":false,`, ""}, {`"revision":7,`, ""},
+		{`"revision":7`, `"revision":-1`}, {`"held":true`, `"purged":true,"held":false`},
+	} {
+		lifecycleResponse.Store(strings.Replace(state, change[0], change[1], 1))
+		call(lifecycle, target, "registry_response")
+	}
 	denied.Store(true)
+	call(lifecycle, target, "registry_denied")
 	call("cratectl_get_artifact", coordinate, "registry_denied")
 	reads := protectedReads.Load()
+	call(lifecycle, map[string]any{"repository": repo, "path": "../a.tgz", "digest": digest}, "invalid_artifact_path")
+	call(lifecycle, map[string]any{"repository": repo, "path": "a.tgz", "digest": "wrong"}, "invalid_digest")
 	for _, invalid := range [][]string{nil, append(slices.Clone(formats), "overflow"), {"npm", "npm"}, {""}, {"x\ny"}, {strings.Repeat("x", 33)}} {
 		inventory.Store(invalid)
 		call("cratectl_get_artifact", coordinate, "registry_response")
 	}
 	inventory.Store(formats[:36])
 	wrongTenant.Store(true)
+	call(lifecycle, target, "registry_scope")
 	call("cratectl_get_artifact", coordinate, "registry_scope")
 	wrongTenant.Store(false)
 	revoked.Store(true)
+	call(lifecycle, target, "registry_unauthenticated")
 	call("cratectl_get_artifact", coordinate, "registry_unauthenticated")
 	call("cratectl_list_artifacts", map[string]any{"repository": repo, "limit": 51}, "invalid_page")
 	if protectedReads.Load() != reads {
