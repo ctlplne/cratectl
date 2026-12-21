@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/store"
 )
@@ -109,6 +110,24 @@ for (kind in c("mac.binary.sonoma-arm64", "win.binary")) {
 cat("cratectl-downloaded\n")
 `
 
+// Run only the test-owned R driver, with a fresh package cache and the
+// loopback fixture's trust root. The driver never installs the archives.
+func runCRANDownload(t *testing.T, rHome, home, dir, driver, caFile, repository, reader string, extra ...string) (string, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+	defer cancel()
+	var out bytes.Buffer
+	cmd := exec.CommandContext(ctx, filepath.Join(rHome, "bin/exec/R"), "--vanilla", "--slave", "--file="+driver)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = home, &out, &out
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + home, "LC_ALL=C", "R_HOME=" + rHome, "R_SHARE_DIR=" + filepath.Join(rHome, "share"),
+		"R_INCLUDE_DIR=" + filepath.Join(rHome, "include"), "R_DOC_DIR=" + filepath.Join(rHome, "doc"), "LD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"),
+		"DYLD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"), "CURL_CA_BUNDLE=" + caFile, "SSL_CERT_FILE=" + caFile, "R_DEFAULT_PACKAGES=utils,tools",
+		"R_LIBS_USER=" + filepath.Join(home, "library"), "CRATECTL_CRAN_REPOSITORY=" + repository, "CRATECTL_CRAN_READER=" + reader, "CRATECTL_CRAN_DOWNLOADS=" + dir}
+	cmd.Env = append(cmd.Env, extra...)
+	err := cmd.Run()
+	return out.String(), err
+}
+
 // A source archive and its dependency uploaded with stock curl to a source
 // tenant are replicated over HTTPS, the replica inspecting each archive and
 // recomputing its metadata, and stock R lists and downloads the graph from
@@ -129,7 +148,6 @@ func replicationCRANJourney(t *testing.T, installations bool) {
 		t.Fatal("stock curl is required; integration never silently skips", err)
 	}
 	rHome := stockRHome(t)
-	rBinary := filepath.Join(rHome, "bin/exec/R")
 	p, done := newReplicationPairOn(t, "cran-replica", true, installations)
 	defer done()
 	const repo = "rpkgs"
@@ -207,14 +225,7 @@ func replicationCRANJourney(t *testing.T, installations bool) {
 				t.Fatal(err)
 			}
 		}
-		var out bytes.Buffer
-		cmd := exec.Command(rBinary, "--vanilla", "--slave", "--file="+driver)
-		cmd.Dir, cmd.Stdout, cmd.Stderr = home, &out, &out
-		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + home, "LC_ALL=C", "R_HOME=" + rHome, "R_SHARE_DIR=" + filepath.Join(rHome, "share"),
-			"R_INCLUDE_DIR=" + filepath.Join(rHome, "include"), "R_DOC_DIR=" + filepath.Join(rHome, "doc"), "LD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"),
-			"DYLD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"), "CURL_CA_BUNDLE=" + p.caFile, "SSL_CERT_FILE=" + p.caFile, "R_DEFAULT_PACKAGES=utils,tools",
-			"R_LIBS_USER=" + filepath.Join(home, "library"), "CRATECTL_CRAN_REPOSITORY=" + p.rbase + "/cran/" + repo, "CRATECTL_CRAN_READER=" + reader, "CRATECTL_CRAN_DOWNLOADS=" + dir}
-		err := cmd.Run()
+		out, err := runCRANDownload(t, rHome, home, dir, driver, p.caFile, p.rbase+"/cran/"+repo, reader)
 		if err == nil {
 			for file, data := range archives {
 				got, readErr := os.ReadFile(filepath.Join(dir, file))
@@ -233,7 +244,7 @@ func replicationCRANJourney(t *testing.T, installations bool) {
 				}
 			}
 		}
-		return out.String(), err
+		return out, err
 	}
 	if out, err := download(); err != nil || !strings.Contains(out, "cratectl-downloaded") {
 		t.Fatal("stock R download from the replica", err, out)

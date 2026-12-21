@@ -736,8 +736,7 @@ WHERE repository=$1 AND path=ANY($2::text[]) AND state='ready'`, repo, paths)
 // The optional stock-client branch is run by a dedicated native qualification
 // command with an explicitly pinned micromamba binary. A default integration
 // pass makes no stock-client claim.
-func stockCondaProxySearch(t *testing.T, client, token, channel string, coordinate conda.Coordinate, expectedSHA string,
-	app conda.Coordinate, expected map[string]string, requests <-chan string) string {
+func checkMicromamba(t *testing.T, client string) {
 	t.Helper()
 	pins := map[string]string{
 		"darwin/arm64": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
@@ -748,8 +747,10 @@ func stockCondaProxySearch(t *testing.T, client, token, channel string, coordina
 	if err != nil || crypt.Digest(binary) != pins[runtime.GOOS+"/"+runtime.GOARCH] {
 		t.Fatal("stock micromamba binary does not match the native release pin", err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Second)
-	defer cancel()
+}
+
+func loginMicromamba(t *testing.T, ctx context.Context, client, token, channel string) (string, []string) {
+	t.Helper()
 	root := t.TempDir()
 	env := []string{"PATH=/usr/bin:/bin", "HOME=" + root, "MAMBA_ROOT_PREFIX=" + root + "/root",
 		"XDG_CONFIG_HOME=" + root + "/config", "XDG_CACHE_HOME=" + root + "/cache", "LC_ALL=C"}
@@ -762,8 +763,42 @@ func stockCondaProxySearch(t *testing.T, client, token, channel string, coordina
 		"--username", "token", "--password-stdin")
 	login.Env, login.Dir, login.Stdin = env, root, strings.NewReader(token+"\n")
 	if err := login.Run(); err != nil {
-		t.Fatalf("stock micromamba proxy authentication failed: %v", err)
+		t.Fatalf("stock micromamba authentication failed: %v", err)
 	}
+	return root, env
+}
+
+func checkCondaDownloads(t *testing.T, root string, expected map[string]string) {
+	t.Helper()
+	seen := map[string]bool{}
+	if err := filepath.WalkDir(root+"/root/pkgs", func(path string, item os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if item.IsDir() || expected[filepath.Base(path)] == "" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if crypt.Digest(data) != expected[filepath.Base(path)] {
+			return errors.New("stock micromamba cached different archive bytes")
+		}
+		seen[filepath.Base(path)] = true
+		return nil
+	}); err != nil || len(seen) != len(expected) {
+		t.Fatalf("stock micromamba did not cache the exact dependency graph: %v, %d", err, len(seen))
+	}
+}
+
+func stockCondaProxySearch(t *testing.T, client, token, channel string, coordinate conda.Coordinate, expectedSHA string,
+	app conda.Coordinate, expected map[string]string, requests <-chan string) string {
+	t.Helper()
+	checkMicromamba(t, client)
+	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Second)
+	defer cancel()
+	root, env := loginMicromamba(t, ctx, client, token, channel)
 	search := exec.CommandContext(ctx, client, "--no-rc", "search", "--override-channels", "--channel",
 		strings.TrimSuffix(channel, "/"), "--platform", coordinate.Subdir, "--repodata-ttl", "0", "--json", coordinate.Name)
 	search.Env, search.Dir = env, root
@@ -807,26 +842,7 @@ func stockCondaProxySearch(t *testing.T, client, token, channel string, coordina
 		}
 		t.Fatalf("stock micromamba proxy download failed: %v, %s", err, message)
 	}
-	seen := map[string]bool{}
-	if err := filepath.WalkDir(root+"/root/pkgs", func(path string, item os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if item.IsDir() || expected[filepath.Base(path)] == "" {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if crypt.Digest(data) != expected[filepath.Base(path)] {
-			return errors.New("stock micromamba cached different archive bytes")
-		}
-		seen[filepath.Base(path)] = true
-		return nil
-	}); err != nil || len(seen) != len(expected) {
-		t.Fatalf("stock micromamba did not cache the exact proxy dependency graph: %v, %d", err, len(seen))
-	}
+	checkCondaDownloads(t, root, expected)
 	return root
 }
 

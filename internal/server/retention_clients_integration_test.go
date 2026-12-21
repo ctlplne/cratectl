@@ -434,10 +434,10 @@ func TestRetentionWithStockCurlKeepsNewestFilesPerDirectory(t *testing.T) {
 // condaModernFixture builds a modern .conda package: stored ZIP members
 // holding its metadata, a Zstandard info tar with index.json and
 // paths.json, and a Zstandard payload tar with one file.
-func condaModernFixture(t *testing.T, subdir, name, version, build string, number int64, payload string) (string, []byte) {
+func condaModernFixture(t *testing.T, subdir, name, version, build string, number int64, payload string, dependencies ...string) (string, []byte) {
 	t.Helper()
 	stem := name + "-" + version + "-" + build
-	index := map[string]any{"name": name, "version": version, "build": build, "build_number": number, "subdir": subdir, "depends": []string{}, "license": "MIT"}
+	index := map[string]any{"name": name, "version": version, "build": build, "build_number": number, "subdir": subdir, "depends": append([]string{}, dependencies...), "license": "MIT"}
 	if subdir == "noarch" {
 		index["noarch"] = "generic"
 	}

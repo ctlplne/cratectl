@@ -51,6 +51,21 @@ uses R's numeric version components. Use the linked filename to read the
 original archive. The exact URL keeps the same bytes while that reference
 remains eligible, including if review changes which version is newest.
 
+## Retire and recover a version
+
+A hosted retention policy counts a source archive and all its binary
+builds as one package version. With `keep_last: 1`, the version first
+published most recently is protected. Adding a binary to an older release
+does not make that release newer. Inspect the preview for every source
+and binary path before approving the run.
+
+To recover a retired version, [restore each retained path](native-lifecycle.md)
+with its original digest and current revision. Check the source archive
+and the binary URLs with a fresh R session. An enabled schedule can retire
+those paths again. Review it before restoring. Once you
+[purge a path](storage-inventory.md#collect-retired-content), restoration
+is unavailable even while the object still exists on disk.
+
 ## Read an ordered group
 
 Create a `cran` group with an ordered list of hosted or proxy CRAN members.

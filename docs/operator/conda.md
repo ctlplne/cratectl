@@ -59,6 +59,20 @@ micromamba search --override-channels --channel "$CHANNEL" \
   --ssl-verify /private/path/ca.crt --repodata-ttl 0 PACKAGE
 ```
 
+## Retire and recover a version
+
+For a hosted channel, `keep_last` counts package versions across builds and
+subdirectories. The first upload of each version determines its order.
+Preview the affected paths, including builds for other platforms, before
+approving retirement. Run the search above to check which builds remain.
+
+Review enabled schedules before [restoring retired paths](native-lifecycle.md).
+Restore each required build by digest and revision. Use a fresh client
+cache and an exact version in `micromamba create --download-only` to check
+the dependency graph. A [purge](storage-inventory.md#collect-retired-content)
+permanently closes the restore window for each selected path. A later
+reclamation can then remove unreferenced bytes.
+
 ## Proxy a configured Conda source
 
 Create a `format: conda`, `mode: proxy` repository with one exact
