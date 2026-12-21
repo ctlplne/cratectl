@@ -30,12 +30,17 @@ import (
 // endpoint and a stop function.
 func objectStoreGateway(t *testing.T, access, secret string, extra ...string) (string, func()) {
 	t.Helper()
+	return objectStoreGatewayAt(t, "127.0.0.1:0", access, secret, extra...)
+}
+
+func objectStoreGatewayAt(t *testing.T, bind, access, secret string, extra ...string) (string, func()) {
+	t.Helper()
 	root, _ := filepath.Abs("../..")
 	binary := filepath.Join(root, ".cache/cratectl-versitygw-1.12.0/versitygw")
 	if _, err := os.Stat(binary); err != nil {
 		t.Fatal("stock versitygw 1.12.0 is required at", binary, err)
 	}
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	listener, err := net.Listen("tcp", bind)
 	if err != nil {
 		t.Fatal(err)
 	}

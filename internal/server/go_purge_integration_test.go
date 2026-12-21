@@ -11,13 +11,59 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
 	"github.com/jackc/pgx/v5"
 )
 
 func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
+	testGoPurge(t, false)
+}
+
+func TestGoPurgeCollectsOnlyUnpinnedBucketCopies(t *testing.T) {
+	testGoPurge(t, true)
+}
+
+// The server uses the in-process HTTP harness, leaving the owned port
+// for stock Versity Gateway. Inspect bytes independently with stock curl.
+func goPurgeBucket(t *testing.T, s *Server, tenant string) func(string, string) {
+	t.Helper()
+	access, err := crypt.RandomHex(10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := crypt.RandomHex(20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const bucket = "cratectl-go-purge"
+	endpoint, stop := objectStoreGatewayAt(t, "127.0.0.1:38443", access, secret)
+	t.Cleanup(stop)
+	if code, _ := s3curl(t, access, secret, "--request", "PUT", endpoint+"/"+bucket); code != "200" {
+		t.Fatal("create bucket", code)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: bucket, Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Blobs.SetRemote(remote, nil)
+	return func(digest, want string) {
+		t.Helper()
+		code, body := s3curl(t, access, secret, endpoint+"/"+bucket+"/"+remote.Key(tenant, digest))
+		if code != want || code == "200" && crypt.Digest([]byte(body)) != digest {
+			t.Fatal("bucket content", digest, code, "want", want)
+		}
+	}
+}
+
+func testGoPurge(t *testing.T, bucket bool) {
 	s, d, token, i := schemaServer(t)
+	var verify func(string, string)
+	if bucket {
+		verify = goPurgeBucket(t, s, i.Tenant)
+	}
 	ctx := context.Background()
 	api := lifecycleHTTP(t, s, token)
 	owner, err := pgx.Connect(ctx, d.OwnerDSN)
@@ -186,6 +232,13 @@ func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &cas) != nil || len(cas.Entries) != 0 {
 		t.Fatal("export pins lost", w.Code, w.Body.String())
 	}
+	if bucket {
+		for _, item := range plan.Items {
+			verify(item.Digest, "200")
+		}
+		verify(session.Manifest.Digest, "200")
+		verify(set.Manifest.Digest, "200")
+	}
 	cancel := store.GoExportChange{Action: "cancel", ExpectedGeneration: 1, ManifestSHA256: session.Manifest.Digest}
 	if w = api("PATCH", sessionPath, cancel, "release-go-pins"); w.Code != 200 {
 		t.Fatal("cancel", w.Code, w.Body.String())
@@ -194,6 +247,11 @@ func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
 	w = api("POST", "/api/v1/maintenance/cas-reclamations", reclaim, "")
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &cas) != nil || len(cas.Entries) != 0 {
 		t.Fatal("acknowledged set lost pins", w.Code, w.Body.String())
+	}
+	if bucket {
+		for _, item := range plan.Items {
+			verify(item.Digest, "200")
+		}
 	}
 	cancel.ExpectedGeneration, cancel.ManifestSHA256 = 2, set.Manifest.Digest
 	if w = api("POST", sets+"/"+set.ID+"/control", cancel, "release-go-set-pins"); w.Code != 200 {
@@ -215,6 +273,19 @@ func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
 	for _, kind := range []string{"info", "zip"} {
 		if _, err := os.Stat(paths[kind]); !os.IsNotExist(err) {
 			t.Fatal("unreferenced bytes left", kind, err)
+		}
+	}
+	if bucket {
+		for _, kind := range []string{"info", "zip"} {
+			verify(digests[c.Prefix()+"."+kind], "404")
+		}
+		verify(session.Manifest.Digest, "200")
+		verify(set.Manifest.Digest, "200")
+		verify(digests[c.Prefix()+".mod"], "200")
+		// Lose only the shared module's local cache file. The live version
+		// must still be able to retrieve and verify it from the bucket.
+		if err := os.Remove(paths["mod"]); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if w := goHTTP(t, s, token, "GET", "/go/"+repo+"/"+next.Prefix()+".mod", nil); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), shared) {
