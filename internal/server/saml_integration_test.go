@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net"
@@ -20,6 +21,7 @@ import (
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
 )
 
 // The browser half: stock Chromium signs in through the identity provider's
@@ -324,11 +326,6 @@ func TestSAMLSignInWithStockSimpleSAMLphp(t *testing.T) {
 	if p.s.SAMLEncryption, err = crypt.LoadSAMLEncryptionKey(spKeyPEM, spCertificatePEM, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	// The identity provider's own signing key, which SimpleSAMLphp holds.
-	idpKey, idpCertificate, err := crypt.NewSAMLEncryptionFixture("SimpleSAMLphp IdP")
-	if err != nil {
-		t.Fatal(err)
-	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -336,42 +333,7 @@ func TestSAMLSignInWithStockSimpleSAMLphp(t *testing.T) {
 	idp := "http://" + listener.Addr().String()
 	listener.Close()
 	metadata := idp + "/module.php/saml/idp/metadata"
-	dir := t.TempDir()
-	for _, sub := range []string{"config", "metadata", "cert", "cache", "tmp", "sessions"} {
-		if err := os.MkdirAll(filepath.Join(dir, sub), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	quote := func(v string) string {
-		return "'" + strings.ReplaceAll(strings.ReplaceAll(v, `\`, `\\`), "'", `\'`) + "'"
-	}
-	spEntry := func(tenant string, encrypt bool) string {
-		entry := `$metadata[` + quote(base+"/auth/saml/"+tenant+"/metadata") + `] = ['AssertionConsumerService' => [['Binding' => ` + quote(samlPost) +
-			`, 'Location' => ` + quote(base+"/auth/saml/"+tenant+"/acs") +
-			`]], 'NameIDFormat' => 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified', 'simplesaml.nameidattribute' => 'uid'`
-		if encrypt {
-			entry += `, 'assertion.encryption' => true, 'certificate' => 'sp.crt'`
-		}
-		return entry + "];\n"
-	}
-	for path, body := range map[string]string{
-		"cert/idp.key": string(idpKey), "cert/idp.crt": string(idpCertificate), "cert/sp.crt": string(spCertificatePEM),
-		"config/config.php": "<?php\n$config = ['baseurlpath' => '/', 'certdir' => " + quote(filepath.Join(dir, "cert")+"/") + ", 'metadatadir' => " +
-			quote(filepath.Join(dir, "metadata")) + ", 'cachedir' => " + quote(filepath.Join(dir, "cache")) + ", 'tempdir' => " + quote(filepath.Join(dir, "tmp")) +
-			", 'session.phpsession.savepath' => " + quote(filepath.Join(dir, "sessions")) + ", 'loggingdir' => null, 'logging.handler' => 'stderr'," +
-			" 'technicalcontact_email' => 'na@example.invalid', 'secretsalt' => " + quote(password) + ", 'auth.adminpassword' => " + quote(password+"-admin") +
-			", 'enable.saml20-idp' => true, 'module.enable' => ['core' => true, 'admin' => false, 'saml' => true, 'exampleauth' => true]," +
-			" 'store.type' => 'phpsession', 'timezone' => 'UTC'];\n",
-		"config/authsources.php": "<?php\n$config = ['example-userpass' => ['exampleauth:UserPass', 'users' => [" +
-			quote("kilgore:"+password) + " => ['uid' => ['kilgore'], 'groups' => ['authors']], " + quote("trout:"+password) + " => ['uid' => ['trout']]]]];\n",
-		"metadata/saml20-idp-hosted.php": "<?php\n$metadata[" + quote(metadata) + "] = ['host' => '__DEFAULT__', 'privatekey' => 'idp.key', 'certificate' => 'idp.crt'," +
-			" 'auth' => 'example-userpass', 'attributes.NameFormat' => 'urn:oasis:names:tc:SAML:2.0:attrname-format:basic'];\n",
-		"metadata/saml20-sp-remote.php": "<?php\n" + spEntry(tenant, false) + spEntry(sealed, true),
-	} {
-		if err := os.WriteFile(filepath.Join(dir, path), []byte(body), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	dir := simpleSAMLConfig(t, base, metadata, tenant, sealed, password, spCertificatePEM)
 	var idpLog bytes.Buffer
 	server := exec.Command(php, "-S", strings.TrimPrefix(idp, "http://"), "-t", filepath.Join(simplesamlphp, "public"))
 	server.Env = []string{"PATH=" + filepath.Dir(php) + ":/usr/bin:/bin", "HOME=" + dir, "SIMPLESAMLPHP_CONFIG_DIR=" + filepath.Join(dir, "config")}
@@ -462,4 +424,225 @@ func TestSAMLSignInWithStockSimpleSAMLphp(t *testing.T) {
 		}
 		t.Log("SimpleSAMLphp journey:", c.tenant, "encrypted:", c.encrypted, strings.ReplaceAll(signedIn, "\n", " "))
 	}
+}
+
+func simpleSAMLConfig(t *testing.T, base, metadata, tenant, sealed, password string, spCertificatePEM []byte) string {
+	t.Helper()
+	// The identity provider's own signing key, which SimpleSAMLphp holds.
+	idpKey, idpCertificate, err := crypt.NewSAMLEncryptionFixture("SimpleSAMLphp IdP")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for _, sub := range []string{"config", "metadata", "cert", "cache", "tmp", "sessions"} {
+		if err := os.MkdirAll(filepath.Join(dir, sub), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	quote := func(v string) string {
+		return "'" + strings.ReplaceAll(strings.ReplaceAll(v, `\`, `\\`), "'", `\'`) + "'"
+	}
+	spEntry := func(tenant string, encrypt bool) string {
+		entry := `$metadata[` + quote(base+"/auth/saml/"+tenant+"/metadata") + `] = ['AssertionConsumerService' => [['Binding' => ` + quote(samlPost) +
+			`, 'Location' => ` + quote(base+"/auth/saml/"+tenant+"/acs") +
+			`]], 'NameIDFormat' => 'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified', 'simplesaml.nameidattribute' => 'uid'`
+		if encrypt {
+			entry += `, 'assertion.encryption' => true, 'certificate' => 'sp.crt'`
+		}
+		return entry + "];\n"
+	}
+	for path, body := range map[string]string{
+		"cert/idp.key": string(idpKey), "cert/idp.crt": string(idpCertificate), "cert/sp.crt": string(spCertificatePEM),
+		"config/config.php": "<?php\n$config = ['baseurlpath' => '/', 'certdir' => " + quote(filepath.Join(dir, "cert")+"/") + ", 'metadatadir' => " +
+			quote(filepath.Join(dir, "metadata")) + ", 'cachedir' => " + quote(filepath.Join(dir, "cache")) + ", 'tempdir' => " + quote(filepath.Join(dir, "tmp")) +
+			", 'session.phpsession.savepath' => " + quote(filepath.Join(dir, "sessions")) + ", 'loggingdir' => null, 'logging.handler' => 'stderr'," +
+			" 'technicalcontact_email' => 'na@example.invalid', 'secretsalt' => " + quote(password) + ", 'auth.adminpassword' => " + quote(password+"-admin") +
+			", 'enable.saml20-idp' => true, 'module.enable' => ['core' => true, 'admin' => false, 'saml' => true, 'exampleauth' => true]," +
+			" 'store.type' => 'phpsession', 'timezone' => 'UTC'];\n",
+		"config/authsources.php": "<?php\n$config = ['example-userpass' => ['exampleauth:UserPass', 'users' => [" +
+			quote("kilgore:"+password) + " => ['uid' => ['kilgore'], 'groups' => ['authors']], " +
+			quote("reader:"+password) + " => ['uid' => ['reader'], 'groups' => ['subscribers']], " + quote("trout:"+password) + " => ['uid' => ['trout']]]]];\n",
+		"metadata/saml20-idp-hosted.php": "<?php\n$metadata[" + quote(metadata) + "] = ['host' => '__DEFAULT__', 'privatekey' => 'idp.key', 'certificate' => 'idp.crt'," +
+			" 'auth' => 'example-userpass', 'attributes.NameFormat' => 'urn:oasis:names:tc:SAML:2.0:attrname-format:basic'];\n",
+		"metadata/saml20-sp-remote.php": "<?php\n" + spEntry(tenant, false) + spEntry(sealed, true),
+	} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+// Every sign-in starts in a fresh browser context and follows the normal
+// provider form. Only the result labels leave the browser. No credentials
+// or assertions are retained between sign-ins.
+const samlTenantBrowser = `
+import {chromium} from 'PLAYWRIGHT';
+import fs from 'node:fs';
+const [base, idp, first, second] = process.argv.slice(2);
+const password = fs.readFileSync(0, 'utf8');
+const browser = await chromium.launch({headless: true});
+console.log(browser.version());
+let stage = 'browser';
+try {
+  for (const [tenant, account, role] of [
+    [first, 'kilgore', 'Writer'], [second, 'kilgore', ''],
+    [second, 'reader', 'Reader'], [first, 'reader', '']
+  ]) {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const prefix = base + '/auth/saml/' + tenant;
+    stage = tenant + ' provider page';
+    const start = await page.goto(prefix + '/login');
+    if (new URL(page.url()).origin !== idp || !start.ok()) {
+      throw new Error('identity provider not ready for ' + tenant + ' (' + start.status() + ')');
+    }
+    stage = tenant + ' provider form';
+    await page.locator('input[name="username"]').fill(account);
+    await page.locator('input[name="password"]').fill(password);
+    const result = page.waitForResponse(r => r.url() === prefix + '/acs');
+    await page.locator('button[type="submit"]').click();
+    const status = (await result).status();
+    stage = tenant + ' role check, HTTP ' + status;
+    if (role) {
+      if (status !== 303) throw new Error('expected console redirect for ' + tenant + ' (' + status + ')');
+      const top = page.locator('.topbar');
+      await top.waitFor({timeout: 30000});
+      const text = await top.innerText();
+      if (!text.includes(account) || !text.includes(role)) throw new Error('wrong console identity or role');
+    } else {
+      if (status !== 403 || !(await page.locator('body').innerText()).includes('no group mapped')) {
+        throw new Error('expected unmapped role refusal for ' + tenant + ' (' + status + ')');
+      }
+    }
+    console.log(tenant, account, role || 'unmapped');
+    await context.close();
+  }
+} catch {
+  console.log('Failed at ' + stage);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+}
+`
+
+// Two tenants trust the same SimpleSAMLphp instance but map different
+// groups. The second requires encrypted assertions. A new daemon must use
+// the persisted mapping and the configured SP key without reconfiguration.
+func TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp(t *testing.T) {
+	const first, second = "cratectl-authors", "cratectl-subscribers"
+	const idp = "http://[::1]:38443"
+	const metadata = idp + "/module.php/saml/idp/metadata"
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Fatal("stock PHP is required", err)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("Node.js is required to drive Chromium", err)
+	}
+	public := filepath.Join(root, ".cache/cratectl-simplesamlphp-2.5.6/public")
+	if _, err := os.Stat(filepath.Join(public, "module.php")); err != nil {
+		t.Fatal("stock SimpleSAMLphp 2.5.6 is required", err)
+	}
+	f := newReclaimProcesses(t, first)
+	password, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, certificate, err := crypt.NewSAMLEncryptionFixture("cratectl restart SP")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := simpleSAMLConfig(t, f.url(), metadata, first, second, password, certificate)
+	for _, file := range []struct {
+		flag, name string
+		data       []byte
+	}{{"--saml-encryption-key", "sp.key", key}, {"--saml-encryption-certificate", "sp.crt", certificate}} {
+		path := filepath.Join(f.private, file.name)
+		if err := os.WriteFile(path, file.data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		f.serveArgs = append(f.serveArgs, file.flag, path)
+	}
+	ctx := t.Context()
+	other, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, f.database.OwnerDSN, second, "operator", "admin", other, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	db, err := store.Open(ctx, f.database.RuntimeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Pool.Close()
+	for _, tenant := range []struct {
+		admin, group, role string
+		encrypted          bool
+	}{{f.admin, "authors", "writer", false}, {other, "subscribers", "reader", true}} {
+		identity, err := db.Authenticate(ctx, tenant.admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.SetSAML(ctx, identity, store.SAMLSettings{IdPMetadataURL: metadata,
+			ActorAttribute: "uid", GroupsAttribute: "groups", RoleMappings: map[string]string{tenant.group: tenant.role},
+			Networks: []string{"::1/128"}, MaxSessionSeconds: 900, Enabled: true, RequireEncryptedAssertions: tenant.encrypted}); err != nil {
+			t.Fatal("configure SAML", err)
+		}
+	}
+
+	provider := exec.Command(php, "-S", strings.TrimPrefix(idp, "http://"), "-t", public)
+	provider.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + dir, "SIMPLESAMLPHP_CONFIG_DIR=" + filepath.Join(dir, "config")}
+	if err := provider.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = provider.Process.Kill(); _ = provider.Wait() }()
+	probe := f.client(time.Second)
+	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		resp, err := probe.Get(metadata)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode == 200 {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("SimpleSAMLphp did not become ready")
+		}
+	}
+	script := filepath.Join(dir, "cratectl-saml-tenants.mjs")
+	playwright := filepath.Join(root, "web/node_modules/@playwright/test/index.mjs")
+	if err := os.WriteFile(script, []byte(strings.Replace(samlTenantBrowser, "PLAYWRIGHT", playwright, 1)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	signIn := func(phase string) {
+		t.Helper()
+		timeout, cancel := context.WithTimeout(ctx, 90*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(timeout, node, script, f.url(), idp, first, second)
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "PLAYWRIGHT_BROWSERS_PATH=" + filepath.Join(root, ".cache/playwright-browsers")}
+		cmd.Stdin = strings.NewReader(password)
+		var results bytes.Buffer
+		cmd.Stdout = &results
+		if err := cmd.Run(); err != nil {
+			t.Fatal(phase, "SAML browser sign-in", err, results.String())
+		}
+		want := first + " kilgore Writer\n" + second + " kilgore unmapped\n" + second + " reader Reader\n" + first + " reader unmapped\n"
+		version, summary, ok := strings.Cut(results.String(), "\n")
+		if !ok || version == "" || summary != want {
+			t.Fatal(phase, "unexpected SAML roles")
+		}
+		t.Log(phase, "Chromium", version, "two console roles and two unmapped tenant refusals")
+	}
+	daemon := f.serve("cratectl-saml-before")
+	signIn("before")
+	stopProcess(t, daemon)
+	f.serve("cratectl-saml-after")
+	signIn("after")
 }
