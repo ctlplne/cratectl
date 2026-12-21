@@ -25,9 +25,11 @@ type jetBrainsIndex struct {
 }
 
 type jetBrainsUpdate struct {
-	ID      string `xml:"id,attr"`
-	URL     string `xml:"url,attr"`
-	Version string `xml:"version,attr"`
+	ID      string   `xml:"id,attr"`
+	URL     string   `xml:"url,attr"`
+	Version string   `xml:"version,attr"`
+	Name    string   `xml:"name,omitempty"`
+	Depends []string `xml:"depends"`
 	Range   struct {
 		Since string `xml:"since-build,attr"`
 		Until string `xml:"until-build,attr,omitempty"`
@@ -73,6 +75,14 @@ func (s *Server) jetBrains(w http.ResponseWriter, r *http.Request, i store.Ident
 		resolved.groups = []string{repo.Name}
 		resolved.groupRevisions = map[string]int64{repo.Name: repo.SourceRevision}
 	}
+	// The IDE uses the server's filename when installing a standalone
+	// JAR. The URL basename alone is a version and can collide across IDs.
+	// Keep a bounded, coordinate-specific filename free of query text.
+	name := c.ID + "-" + c.Version + c.Extension
+	if len(name) > 240 {
+		name = a.Digest + c.Extension
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	s.serveResolvedArtifact(w, r, i, resolved)
 }
 
@@ -111,7 +121,7 @@ func (s *Server) jetBrainsIndex(w http.ResponseWriter, r *http.Request, i store.
 			respondErr(w, store.ErrMetadataLimit)
 			return
 		}
-		p := jetBrainsUpdate{ID: entry.ID, Version: entry.Version, URL: base + entry.Path() + "?sha256=" + entry.Digest}
+		p := jetBrainsUpdate{Name: entry.Name, Depends: entry.Depends, ID: entry.ID, Version: entry.Version, URL: base + entry.Path() + "?sha256=" + entry.Digest}
 		p.Range.Since, p.Range.Until = entry.Since, entry.Until
 		index.Plugins = append(index.Plugins, p)
 	}

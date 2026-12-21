@@ -141,6 +141,9 @@ func TestJetBrainsPublicationAndDiscovery(t *testing.T) {
 		check(401, "", "GET", uri, nil, "X-Forwarded-User", "operator", "X-Real-IP", "127.0.0.1")
 		check(404, other, "GET", uri, nil)
 		w := check(200, reader, "GET", uri, nil, "X-Forwarded-Host", "rewrite.invalid")
+		if uri == pinned && w.Header().Get("Content-Disposition") != `attachment; filename="dev.app-2.jar"` {
+			t.Fatal("missing native installer filename")
+		}
 		if w.Header().Get("Cache-Control") != "private, no-cache" || w.Header().Get("ETag") == "" {
 			t.Fatal("private cache policy", uri)
 		}

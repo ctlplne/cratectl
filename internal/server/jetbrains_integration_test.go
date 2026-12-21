@@ -129,9 +129,11 @@ func TestJetBrainsPluginRepositoryLifecycle(t *testing.T) {
 			var feed struct {
 				XMLName xml.Name `xml:"plugins"`
 				Plugins []struct {
-					ID      string `xml:"id,attr"`
-					URL     string `xml:"url,attr"`
-					Version string `xml:"version,attr"`
+					ID      string   `xml:"id,attr"`
+					URL     string   `xml:"url,attr"`
+					Version string   `xml:"version,attr"`
+					Name    string   `xml:"name"`
+					Depends []string `xml:"depends"`
 					Range   struct {
 						Since string `xml:"since-build,attr"`
 						Until string `xml:"until-build,attr"`
@@ -144,6 +146,9 @@ func TestJetBrainsPluginRepositoryLifecycle(t *testing.T) {
 			for n, p := range feed.Plugins {
 				path := "plugins/" + p.ID + "/" + p.Version + []string{".jar", ".zip"}[n]
 				want := files[path]
+				if p.Name != "Owned "+p.ID || len(p.Depends) != n || n == 1 && p.Depends[0] != dep {
+					t.Fatal("missing name or dependency", p.ID, p.Depends)
+				}
 				if p.ID != []string{dep, app}[n] || p.Version != q.version || p.Range.Since != q.since || p.Range.Until != q.until || p.URL != f.url()+base+path+"?sha256="+crypt.Digest(want) || !bytes.Equal(read(p.URL), want) {
 					t.Fatal(stage, "wrong distribution or build range", p.ID, p.Version)
 				}

@@ -57,13 +57,25 @@ func ParsePath(p string) (Coordinate, bool) {
 
 type Plugin struct {
 	Coordinate
-	Since string `json:"since_build"`
-	Until string `json:"until_build,omitempty"`
+	Name    string   `json:"name,omitempty"`
+	Depends []string `json:"depends,omitempty"`
+	Since   string   `json:"since_build"`
+	Until   string   `json:"until_build,omitempty"`
 }
 
 func (p Plugin) Valid() bool {
 	if !p.Coordinate.Valid() || !number.MatchString(p.Since) {
 		return false
+	}
+	if len(p.Name) > 512 || len(p.Depends) > 64 || strings.TrimSpace(p.Name) != p.Name {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, id := range p.Depends {
+		if !ValidID(id) || seen[id] || id == p.ID {
+			return false
+		}
+		seen[id] = true
 	}
 	if p.Until == "" {
 		return true
@@ -182,6 +194,7 @@ func parseDescriptor(raw []byte, c Coordinate) (Plugin, error) {
 	p := Plugin{Coordinate: c}
 	seen := map[string]bool{}
 	field := ""
+	optional := false
 	var text strings.Builder
 	for count := 0; count < 16384; count++ {
 		t, err := d.Token()
@@ -216,19 +229,33 @@ func parseDescriptor(raw []byte, c Coordinate) (Plugin, error) {
 				continue
 			}
 			switch v.Name.Local {
-			case "id", "version", "idea-version":
+			case "id", "version", "idea-version", "depends", "name":
 				field = v.Name.Local
-				if seen[field] || v.Name.Space != "" {
+				optional = false
+				if seen[field] && field != "depends" || v.Name.Space != "" {
 					return Plugin{}, ErrPlugin
 				}
 				seen[field] = true
 				text.Reset()
 				attrs := map[string]bool{}
 				for _, a := range v.Attr {
-					if field != "idea-version" || a.Name.Space != "" || attrs[a.Name.Local] || a.Value == "" {
+					if (field != "idea-version" && field != "depends") || a.Name.Space != "" || attrs[a.Name.Local] || a.Value == "" {
 						return Plugin{}, ErrPlugin
 					}
 					attrs[a.Name.Local] = true
+					if field == "depends" {
+						switch a.Name.Local {
+						case "optional":
+							if a.Value != "true" && a.Value != "false" {
+								return Plugin{}, ErrPlugin
+							}
+							optional = a.Value == "true"
+						case "config-file": // The optional descriptor is never loaded.
+						default:
+							return Plugin{}, ErrPlugin
+						}
+						continue
+					}
 					switch a.Name.Local {
 					case "since-build":
 						p.Since = a.Value
@@ -254,6 +281,23 @@ func parseDescriptor(raw []byte, c Coordinate) (Plugin, error) {
 				value := strings.TrimSpace(text.String())
 				if field == "id" && value != c.ID || field == "version" && value != c.Version || field == "idea-version" && value != "" {
 					return Plugin{}, ErrPlugin
+				}
+				switch field {
+				case "name":
+					if value == "" {
+						return Plugin{}, ErrPlugin
+					}
+					p.Name = value
+				case "depends":
+					if !ValidID(value) {
+						return Plugin{}, ErrPlugin
+					}
+					if !optional && !strings.HasPrefix(value, "com.intellij.modules.") {
+						if len(p.Depends) == 64 {
+							return Plugin{}, ErrPlugin
+						}
+						p.Depends = append(p.Depends, value)
+					}
 				}
 				field = ""
 			}

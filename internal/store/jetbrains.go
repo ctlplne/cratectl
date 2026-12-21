@@ -12,7 +12,7 @@ import (
 )
 
 const JetBrainsFormat = "jetbrains"
-const jetBrainsMetadataLimit = 2048
+const jetBrainsMetadataLimit = 24 << 10
 
 type JetBrainsVersion struct {
 	jetbrains.Plugin

@@ -107,3 +107,27 @@ func TestInspectStandaloneAndBundledArchives(t *testing.T) {
 		}
 	}
 }
+
+func TestDependenciesAndNameInCustomFeed(t *testing.T) {
+	c, _ := ParsePath("plugins/dev.editor/1.zip")
+	parse := func(fields string) (Plugin, error) {
+		return parseDescriptor([]byte(`<idea-plugin><id>dev.editor</id><version>1</version><idea-version since-build="242"/>`+fields+"</idea-plugin>"), c)
+	}
+	p, err := parse(`<name>Tools &amp; editors</name><depends>com.intellij.modules.platform</depends><depends>dev.base</depends><depends optional="true" config-file="ext.xml">dev.ext</depends><depends optional="false">dev.text</depends>`)
+	if err != nil || p.Name != "Tools & editors" || strings.Join(p.Depends, ",") != "dev.base,dev.text" {
+		t.Fatal(p, err)
+	}
+	var many strings.Builder
+	for n := 0; n < 65; n++ {
+		fmt.Fprintf(&many, "<depends>lib%d</depends>", n)
+	}
+	for _, bad := range []string{
+		"<name>A</name><name>B</name>", "<name></name>", "<depends>dev.editor</depends>", many.String(),
+		"<depends>dev.base</depends><depends>dev.base</depends>", `<depends optional="bogus">dev.base</depends>`,
+		`<depends optional="true" optional="false">dev.base</depends>`, "<depends>../a</depends>",
+	} {
+		if _, err := parse(bad); err == nil {
+			t.Errorf("accepted ambiguous fields %.75s", bad)
+		}
+	}
+}

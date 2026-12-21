@@ -2,9 +2,11 @@
 
 Use a hosted `jetbrains` repository for publication. A group can serve
 multiple hosted members at one HTTPS URL. This profile supports numeric
-plugin versions and explicit IDE build ranges. It has been exercised
-with JDK archives and HTTP clients. Installation and update in an
-unmodified JetBrains IDE still need qualification.
+plugin versions and explicit IDE build ranges. IntelliJ IDEA Community
+2025.2.6.6 on Apple Silicon installed an inert plugin and its explicitly
+named dependency from a private hosted feed, group and pull replica.
+Interactive browsing, automatic
+dependency installation and upgrades still need qualification.
 
 ## Set up access
 
@@ -45,8 +47,9 @@ one plugin directory with `lib/*.jar`. Exactly one such JAR must contain
 the main descriptor. See JetBrains' [plugin layout](https://plugins.jetbrains.com/docs/intellij/plugin-content.html)
 and [descriptor reference](https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html).
 Cratectl inspects the archives without running any plugin. Publish
-required plugins separately. The resolver in the IDE reads dependencies
-from the original descriptor.
+required plugins separately. The index includes the descriptor name
+and up to 64 direct required plugin IDs. Built-in platform modules and
+optional dependencies stay in the original descriptor.
 
 The ID, version and `idea-version` must be direct children of
 `idea-plugin`. Supply a numeric `since-build`. An optional
@@ -84,6 +87,24 @@ no longer matches, retrieve and review the current index. Search by ID
 and version through the management endpoint
 `/api/v1/search?package=dev.example.editor&version=1.10&format=jetbrains`.
 
+## Install the plugin and dependency together
+
+For [installation from the command line](https://www.jetbrains.com/help/idea/install-plugins-from-the-command-line.html),
+give IntelliJ the required plugin IDs and the feed URL. Use a client
+profile that can authenticate to the gateway. The test used a client
+certificate and a private trust store.
+
+```sh
+idea installPlugins dev.cratectl.base dev.cratectl.editor \
+  https://gallery.example/jetbrains/team-plugins/updatePlugins.xml
+```
+
+In the 2025.2.6.6 Community command-line client, requesting just
+`dev.cratectl.editor` returned success and downloaded only that plugin,
+even with the dependency listed in XML. Include both IDs. Preserve
+`Content-Disposition` on the gateway so the IDE has a filename for the
+standalone JAR. Check the installed files before relying on an exit status.
+
 ## Groups and lifecycle
 
 Supply hosted names in priority order in `settings.members`. Readers need
@@ -119,5 +140,5 @@ XML includes, indirect identity fields, prerelease strings and other
 distribution layouts are unsupported. Discovery examines at most
 10,000 stored versions across the selected members, including hidden
 versions. Smaller configured native metadata limits apply. A limit error
-returns 503 without a partial listing. Proxying and native IDE
-compatibility remain open.
+returns 503 without a partial listing. Upstream proxy support
+and broader native IDE compatibility remain open.
