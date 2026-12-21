@@ -25,7 +25,7 @@ result['build_source_matches_candidate']=all(s.get('vcs.modified')=='false'and s
 result['workflow']=args.workflow
 if args.workflow != 'all':
     result['limits'].append(f'This run selected only {args.workflow}. The complete console suite contains {CONSOLE_TEST_COUNT} tests.')
-if args.workflow=='all':result['limits'].append('The journal export and two checksum inspection/recovery browser workflows use explicitly owned management response stand-ins while public Go proxy creation remains gated. They verify rendering, explicit review, replay, privacy, pagination and precision behavior only. Actual database authorization, migration, durable fork/review state and exact evidence downloads have separate Go integration tests.')
+if args.workflow=='all':result['limits'].append('The Go export rendering, journal export and two checksum inspection/recovery workflows use owned management response stand-ins. The separate retired Go export journey uses the real registry. They verify rendering, explicit review, replay, privacy, pagination and precision behavior only. Actual database authorization, migration, durable fork/review state and exact evidence downloads have separate Go integration tests.')
 def check(label,value):
     if not value:raise AssertionError(label)
     checks.append(label)
@@ -74,7 +74,7 @@ try:
     initial=dict(env,CRATECTL_OWNER_DSN=database_dsn(env['CRATECTL_OWNER_DSN']),CRATECTL_DSN=database_dsn(env['CRATECTL_DSN']))
     owner_config=private('database.json',{'owner':initial['CRATECTL_OWNER_DSN'],'runtime':initial['CRATECTL_DSN']})
     receipt=json.loads(command([BIN/'cratectld','init','--directory',PRIVATE/'installation','--tenant','console-a'],initial))
-    for identity,tenant,role in [('reader','console-a','reader'),('writer','console-a','writer'),('repair-admin','console-a','admin'),('schedule-admin','console-a','admin'),('schedule-recovery','console-a','admin'),('retention-admin','console-a','admin'),('retention-recovery','console-a','admin'),('retention-auto-admin','console-a','admin'),('retention-auto-recovery','console-a','admin'),('hold-admin','console-a','admin'),('hold-recovery','console-a','admin'),('case-admin','console-a','admin'),('case-recovery','console-a','admin'),('matter-admin','console-a','admin'),('matter-approver','console-a','admin'),('matter-recovery','console-a','admin'),('native-admin','console-a','admin'),('native-reader','console-a','reader'),('native-writer','console-a','writer'),('nuget-admin','console-a','admin'),('nuget-reader','console-a','reader'),('helm-admin','console-a','admin'),('helm-reader','console-a','reader'),('staging-admin','console-a','admin'),('cas-admin','console-a','admin'),('credential-admin','console-a','admin'),('credential-target','console-a','reader'),('credential-grace','console-a','reader'),('other','console-b','admin')]:
+    for identity,tenant,role in [('reader','console-a','reader'),('writer','console-a','writer'),('repair-admin','console-a','admin'),('schedule-admin','console-a','admin'),('schedule-recovery','console-a','admin'),('retention-admin','console-a','admin'),('retention-recovery','console-a','admin'),('retention-auto-admin','console-a','admin'),('retention-auto-recovery','console-a','admin'),('hold-admin','console-a','admin'),('hold-recovery','console-a','admin'),('case-admin','console-a','admin'),('case-recovery','console-a','admin'),('matter-admin','console-a','admin'),('matter-approver','console-a','admin'),('matter-recovery','console-a','admin'),('native-admin','console-a','admin'),('native-reader','console-a','reader'),('native-writer','console-a','writer'),('nuget-admin','console-a','admin'),('nuget-reader','console-a','reader'),('helm-admin','console-a','admin'),('helm-reader','console-a','reader'),('staging-admin','console-a','admin'),('cas-admin','console-a','admin'),('go-export-admin','console-a','admin'),('credential-admin','console-a','admin'),('credential-target','console-a','reader'),('credential-grace','console-a','reader'),('other','console-b','admin')]:
         command([BIN/'cratectld','provision','--tenant',tenant,'--actor',identity,'--role',role,'--token-file',PRIVATE/(identity+'.token')],initial)
     install=PRIVATE/'installation'
     fixture={'run':RUN,'base_url':base,'root':str(ROOT),'binary_directory':str(BIN),'private':str(PRIVATE),'owner_config':str(owner_config),'admin_token':str(install/'admin.token'),'worker_token':str(install/'worker.token'),'reader_token':str(PRIVATE/'reader.token'),'writer_token':str(PRIVATE/'writer.token'),'other_token':str(PRIVATE/'other.token'),'repair_admin_token':str(PRIVATE/'repair-admin.token'),'schedule_admin_token':str(PRIVATE/'schedule-admin.token'),'schedule_recovery_token':str(PRIVATE/'schedule-recovery.token')}
@@ -84,6 +84,12 @@ try:
     fixture.update(case_admin_token=str(PRIVATE/'case-admin.token'),case_recovery_token=str(PRIVATE/'case-recovery.token'))
     fixture.update(matter_admin_token=str(PRIVATE/'matter-admin.token'),matter_approver_token=str(PRIVATE/'matter-approver.token'),matter_recovery_token=str(PRIVATE/'matter-recovery.token'))
     fixture.update(native_admin_token=str(PRIVATE/'native-admin.token'),native_reader_token=str(PRIVATE/'native-reader.token'),native_writer_token=str(PRIVATE/'native-writer.token'))
+    module='go.cratectl.invalid/Owned/retired'
+    go_zip=io.BytesIO()
+    with zipfile.ZipFile(go_zip,'w',compression=zipfile.ZIP_DEFLATED,allowZip64=False) as archive:
+        archive.writestr(module+'@v1.0.0/go.mod','module '+module+'\n\ngo 1.21\n')
+        archive.writestr(module+'@v1.0.0/assets/owned.txt','Retained fixture bytes\n')
+    fixture.update(go_export_admin_token=str(PRIVATE/'go-export-admin.token'),go_retired_zip=str(private('retired-module.zip',go_zip.getvalue())))
     nuspec=b'<package><metadata><id>Cratectl.Console.Proof</id><version>1.0.0</version><authors>cratectl fixture</authors><description>Owned inert NuGet browser package</description></metadata></package>'
     nupkg=io.BytesIO()
     with zipfile.ZipFile(nupkg,'w',compression=zipfile.ZIP_DEFLATED,allowZip64=False)as archive:
@@ -139,6 +145,7 @@ try:
     proofs=[(args.workflow.replace('-','_')+'_browser',args.workflow+'-browser-proof.json')] if args.workflow!='all' else [
         ('credentials_browser','credentials-browser-proof.json'),
         ('go_export_browser','go-export-browser-proof.json'),
+        ('go_retired_export_browser','go-retired-export-browser-proof.json'),
         ('journal_export_browser','journal-export-browser-proof.json'),
         ('go_checksum_browser','go-checksum-browser-proof.json'),
         ('go_checksum_legacy_browser','go-checksum-legacy-browser-proof.json'),

@@ -854,6 +854,11 @@ class CampaignReports(unittest.TestCase):
             validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
         conformance['checks'] = CONFORMANCE_CHECKS
         validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
+        # Passing every browser test must not conceal a missing workflow proof.
+        console['checks'] -= 1
+        with self.assertRaisesRegex(EvidenceError, 'native_report_counts'):
+            validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
+        console['checks'] = CONSOLE_CHECKS
         console['browser']['expected'] = 22
         validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(22))
 

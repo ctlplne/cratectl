@@ -70,8 +70,9 @@ CONTRACTS = {'maven_cache_contract': safe_maven_cache_contract, 'gradle_contract
 # A console change updates this reviewed count; retained historical reports,
 # checked without a candidate source, keep their original 151. The browser
 # proofs of the console work of 2026-12-15 to 2026-12-18 add 15 checks and
-# drop 2 (183 before).
-CONSOLE_CHECKS = 196
+# drop 2 (183 before). Retired Go exports add one presentation check and
+# four checks against the live registry.
+CONSOLE_CHECKS = 201
 BROWSER_TEST = re.compile(rb'^test\(', re.M)
 
 

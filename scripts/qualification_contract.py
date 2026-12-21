@@ -14,7 +14,7 @@ CURRENT_SCHEMA = 22
 CURRENT_TENANT_TABLES = 99
 
 # A focused run must select exactly one test and its own browser proof.
-CONSOLE_TEST_COUNT = 23
+CONSOLE_TEST_COUNT = 24
 CONSOLE_FOCUSED_SPECS = {
     'repair': 'zzzz-repair.spec.mjs',
     'retention': 'zzzzzz-retention.spec.mjs',
@@ -24,6 +24,7 @@ CONSOLE_FOCUSED_SPECS = {
     'staging-reclaim': 'zzzzzzzzzzzzz-staging-reclaim.spec.mjs',
     'cas-reclaim': 'zzzzzzzzzzzzzz-cas-reclaim.spec.mjs',
     'credentials': 'zzzzzzzzzzzzzzzz-credentials.spec.mjs',
+    'go-retired-export': 'zzzzzzzzzzzzzzzzz-go-retired-export.spec.mjs',
 }
 
 
