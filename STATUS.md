@@ -11,13 +11,19 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 184 are
 implementing, 31 are planned and 3 are implemented pending verification.
 
+- [JetBrains recovery at `107bcf54`](evidence/2026-12-21/jetbrains-recovery-107bcf54-local.json)
+  passed 12 cases in both modes. IntelliJ recovered from a truncated
+  hosted ZIP in the original profile. Six HTTP readers shared one
+  replacement download after daemon loss. Readers can receive a
+  one-second retry instruction. Revocation stopped cached access.
+
 - [Private JetBrains proxy at `72ef6666`](evidence/2026-12-21/jetbrains-proxy-72ef6666-local.json)
   passed 19 cases per mode. IntelliJ Community installed the two requested
   plugins through the proxy. Tests covered replacement during transfer,
   source outages, interrupted upstream downloads and policy changes.
   [Chromium](evidence/2026-12-21/console-2d327248d5.json) passed seven axe
-  checks. Only pinned custom feeds are supported. Native client retry,
-  interactive updates, proxy concurrency and mixed groups remain open.
+  checks. Only pinned custom feeds are supported. Interactive updates
+  and mixed groups remain open.
 
 - [Private JetBrains galleries at `9f547f4c`](evidence/2026-12-21/jetbrains-9f547f4c-local.json)
   passed 15 cases in each mode, including three IntelliJ Community

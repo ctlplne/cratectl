@@ -1,0 +1,100 @@
+{
+  "candidate": "107bcf5452c83e4f29a760ba9a72179b7b8d1d4f",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "107bcf5452c83e4f29a760ba9a72179b7b8d1d4f",
+    "sha256": {
+      "cratectl": "c0010facc28a01a7eeae1a084a2804a3a0ae80c5004b07ebd1e66fe072b104dc",
+      "cratectld": "4335834cc51259c6cba370b7be58b78a834f928a43f9926bacb01bcd76efb2db"
+    }
+  },
+  "tools": {
+    "IntelliJ IDEA Community": "IC-252.28539.187 (2025.2.6.6), macOS aarch64",
+    "distribution": "https://download.jetbrains.com/idea/ideaIC-2025.2.6.6-aarch64.dmg",
+    "installer_sha256": "e5e04be7cfc55768250ae98e0522210f457c879e30ba0b73255d63be6f486582",
+    "JDK jar": "21.0.13",
+    "curl": "8.7.1"
+  },
+  "environment": "CRATECTL_IDEA_HOME points to the signed Community application Contents directory. Put the JDK bin directory on PATH. Set CRATECTL_QUALIFICATION_BIN_DIR to the candidate build and use scripts/native_db.py to supply the owned database environment.",
+  "integration": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jetbrains_ide -run '^(TestJetBrainsIDERetriesInterruptedDownload|TestJetBrainsProxyRestartsAndSharesOneRetry|TestJetBrainsIDEInstallsFromPrivateGroup|TestJetBrainsIDEInstallsFromPrivateHosted|TestJetBrainsIDEInstallsFromPrivateReplica|TestJetBrainsIDEInstallsFromPrivateProxy|TestJetBrainsProxyCacheFailureAndRecovery|TestJetBrainsProxyReviewAndCatalogReplacement|TestJetBrainsPrivateGalleryProxy|TestJetBrainsAuthenticatedGateway|TestJetBrainsPluginRepositoryLifecycle|TestStagingReclamationThroughCLIAndSeparateDaemonProcesses)$' ./internal/server",
+      "passed": [
+        "TestJetBrainsAuthenticatedGateway",
+        "TestJetBrainsIDEInstallsFromPrivateGroup",
+        "TestJetBrainsIDEInstallsFromPrivateHosted",
+        "TestJetBrainsIDEInstallsFromPrivateReplica",
+        "TestJetBrainsIDEInstallsFromPrivateProxy",
+        "TestJetBrainsIDERetriesInterruptedDownload",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPrivateGalleryProxy",
+        "TestJetBrainsProxyCacheFailureAndRecovery",
+        "TestJetBrainsProxyReviewAndCatalogReplacement",
+        "TestJetBrainsProxyRestartsAndSharesOneRetry",
+        "TestStagingReclamationThroughCLIAndSeparateDaemonProcesses"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 82.227,
+      "sha256": "84e1d0934443ce7a7462f8f415b4eefedff791c8afdf9b5d3b18efb80bb6fa70",
+      "reader_count": 6,
+      "initial_retry_after_count": 5,
+      "interrupted_ide_requests": 1
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jetbrains_ide -race -run '^(TestJetBrainsIDERetriesInterruptedDownload|TestJetBrainsProxyRestartsAndSharesOneRetry|TestJetBrainsIDEInstallsFromPrivateGroup|TestJetBrainsIDEInstallsFromPrivateHosted|TestJetBrainsIDEInstallsFromPrivateReplica|TestJetBrainsIDEInstallsFromPrivateProxy|TestJetBrainsProxyCacheFailureAndRecovery|TestJetBrainsProxyReviewAndCatalogReplacement|TestJetBrainsPrivateGalleryProxy|TestJetBrainsAuthenticatedGateway|TestJetBrainsPluginRepositoryLifecycle|TestStagingReclamationThroughCLIAndSeparateDaemonProcesses)$' ./internal/server",
+      "passed": [
+        "TestJetBrainsAuthenticatedGateway",
+        "TestJetBrainsIDEInstallsFromPrivateGroup",
+        "TestJetBrainsIDEInstallsFromPrivateHosted",
+        "TestJetBrainsIDEInstallsFromPrivateReplica",
+        "TestJetBrainsIDEInstallsFromPrivateProxy",
+        "TestJetBrainsIDERetriesInterruptedDownload",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPrivateGalleryProxy",
+        "TestJetBrainsProxyCacheFailureAndRecovery",
+        "TestJetBrainsProxyReviewAndCatalogReplacement",
+        "TestJetBrainsProxyRestartsAndSharesOneRetry",
+        "TestStagingReclamationThroughCLIAndSeparateDaemonProcesses"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 97.374,
+      "sha256": "ef243d280e01129ba9563b8d0f8a8e2f46a617c61c14ba812630b27df3d42419",
+      "reader_count": 6,
+      "initial_retry_after_count": 0,
+      "interrupted_ide_requests": 1
+    }
+  },
+  "first_observation": {
+    "base": "8c298533d7ffbd39bfd8c90c7cf8e096852c8519",
+    "test_changes_committed": false,
+    "outcome": "The first concurrent recovery attempt expected HTTP 200 immediately after process death. It received HTTP 503. No error category was captured in that first attempt.",
+    "sha256": "eaa4d3c5233bad07275281c5c4e8bab17157c008ab53820202d56695e4ac6691",
+    "followup": "The bounded reader in the second development run checked retrieval_in_progress and Retry-After 1, waited one second and retried at most once. Five of six readers received this instruction. All six read the exact ZIP. The one-lease wait is documented in ADR 0198. No production behavior changed.",
+    "followup_sha256": "86fcd06f7e3e3e7bc8aa05ab7ae845a13e5ea93f63ba6281434a32162b9ae342"
+  },
+  "topology": [
+    "macOS arm64. Real PostgreSQL on 127.0.0.1:35432 and private temporary storage. Daemon process tests use the recorded build. The installer runs separately through an in-process mTLS gateway to the committed registry handler.",
+    "The process recovery case used a controlled HTTPS source on [::1]:38443 and an independent TLS daemon on 127.0.0.1:38443. A host-scoped origin credential and restricted downstream reader were provisioned only in disposable fixtures."
+  ],
+  "observed": [
+    "The gateway cut the body of a hosted editor ZIP halfway through a single-ID installation. IntelliJ returned a failure and no plugin directory, JAR or ZIP remained in the plugins directory. The retry used the original profile and named both plugin IDs. It installed the byte-identical dependency and the two expected editor libraries.",
+    "After observing exactly half an archive staged on disk the test terminated the daemon. The interrupted reader received no partial bytes. Six concurrent requests after restart completed with one additional origin archive request. Each could honor one explicit one-second retry when the abandoned lease exhausted its wait.",
+    "The origin received one XML request and two ZIP requests total. After a second daemon restart with the origin stopped, stock curl obtained the exact verified ZIP within the fresh window. Revoking the reader stopped a subsequent cached request.",
+    "Separate regressions exercised staging reclamation, hosted lifecycle, TLS gateway access, review decisions, catalog changes, cache errors and recovery. Four original explicit two-ID IDE installation cases passed again."
+  ],
+  "limits": [
+    "One host and one IntelliJ Community build. The IDE interruption case uses a hosted feed. The six simultaneous readers use Go HTTP, followed by a curl cache read. No assertion that IntelliJ handles the lease retry automatically.",
+    "The crash test uses a controlled origin, a two-second lease and a fresh five-minute cache. It checks recovery and shared fetches, not staging cleanup after that specific crash. Cleanup and inventory are separate generic regression cases.",
+    "No interactive upgrade, automatic dependency resolution, mixed gallery, additional IDE, public marketplace or full native qualification campaign. No broad gates claimed for this test-only change."
+  ]
+}
