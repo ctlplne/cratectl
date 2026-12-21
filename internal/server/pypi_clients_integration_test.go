@@ -272,11 +272,15 @@ func TestPyPIRepositoriesWithStockUVAndPoetry(t *testing.T) {
 	if err != nil || !strings.Contains(string(poetryLock), "words-1.1.0-py3-none-any.whl") || !strings.Contains(string(poetryLock), "hash = \"sha256:") {
 		t.Fatal("poetry lockfile", err, string(poetryLock))
 	}
-	for _, dir := range []string{uvDir, poetryDir} {
-		if err := os.RemoveAll(filepath.Join(dir, ".venv")); err != nil {
-			t.Fatal(err)
+	clearInstalls := func() {
+		t.Helper()
+		for _, dir := range []string{uvDir, poetryDir} {
+			if err := os.RemoveAll(filepath.Join(dir, ".venv")); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
+	clearInstalls()
 	must(uvApp(uvDir, reader, "sync", "--locked"))
 	must(poetryApp(poetryDir, reader, "install"))
 	for _, dir := range []string{uvDir, poetryDir} {
@@ -297,6 +301,25 @@ func TestPyPIRepositoriesWithStockUVAndPoetry(t *testing.T) {
 			t.Fatal("poetry through", endpoint.name, got)
 		}
 	}
+	frozenGroupCheck(t, p, "pypi", repo, func(group, token string) func() error {
+		dir := app("uv-locked", group, "greeter>=1.0", "uv")
+		must(uvApp(dir, token, "lock"))
+		return func() error {
+			if err := os.RemoveAll(filepath.Join(dir, ".venv")); err != nil {
+				t.Fatal(err)
+			}
+			_, err := uvApp(dir, token, "sync", "--frozen")
+			if err == nil && run(dir) != "Hello 1.1 from greeter 1.1.0" {
+				t.Fatal("wrong locked dependency graph")
+			}
+			return err
+		}
+	})
+	staleWindowCheck(t, p, "py-proxy", func(name string) {
+		if got := installed("uv-outage-"+strconv.Itoa(runs), name, p.replicaReader, "greeter>=1.0"); got != "Hello 1.1 from greeter 1.1.0" {
+			t.Fatal("uv through a revalidating proxy", got)
+		}
+	})
 	// Authorization and tenancy: a wrong token installs nothing, and the
 	// other tenant's repository of the same name serves its own words and
 	// none of this tenant's projects.
@@ -314,23 +337,43 @@ func TestPyPIRepositoriesWithStockUVAndPoetry(t *testing.T) {
 	}
 	// Policy: denying words 1.1.0 leaves fresh resolutions on 1.0.0 and fails
 	// a frozen install whose lockfile names it.
-	denied := 0
+	var denied []string
 	for path, digest := range stored {
 		if strings.HasPrefix(path, "words") && strings.Contains(path, "1.1.0") {
 			p.deny(repo, path, digest)
-			denied++
+			denied = append(denied, path)
 		}
 	}
-	if denied != 2 {
+	if len(denied) != 2 {
 		t.Fatal("words 1.1.0 files", stored)
 	}
 	if got := installed("uv-denied", repo, reader, "greeter>=1.0"); got != "Hello 1.0 from greeter 1.1.0" {
 		t.Fatal("a denied version was resolved", got)
 	}
-	if err := os.RemoveAll(filepath.Join(uvDir, ".venv")); err != nil {
-		t.Fatal(err)
-	}
+	clearInstalls()
 	if out, err := uvApp(uvDir, reader, "sync", "--frozen"); err == nil {
 		t.Fatal("uv installed a denied version from its lockfile", out)
+	}
+	if out, err := poetryApp(poetryDir, reader, "install"); err == nil {
+		t.Fatal("poetry installed a denied version from its lockfile", out)
+	}
+	for _, path := range denied {
+		pairDecide(t, p, repo, path, "allowed")
+	}
+	clearInstalls()
+	must(uvApp(uvDir, reader, "sync", "--frozen"))
+	must(poetryApp(poetryDir, reader, "install"))
+	for _, dir := range []string{uvDir, poetryDir} {
+		if got := run(dir); got != "Hello 1.1 from greeter 1.1.0" {
+			t.Fatal("locked install after allowing the dependency", got)
+		}
+	}
+	for path, original := range map[string][]byte{
+		filepath.Join(uvDir, "uv.lock"):         lock,
+		filepath.Join(poetryDir, "poetry.lock"): poetryLock,
+	} {
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, original) {
+			t.Fatal("policy denial and recovery changed the lockfile", path, err)
+		}
 	}
 }

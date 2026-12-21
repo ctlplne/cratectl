@@ -10,8 +10,47 @@ import (
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
 	"github.com/jackc/pgx/v5"
 )
+
+// A lockfile records selections and integrity, never a durable grant.
+// Prepare it once, then retry it with the same identity and empty caches.
+func frozenGroupCheck(t *testing.T, p *replicationPair, format, member string, prepare func(group, token string) func() error) {
+	t.Helper()
+	name := format + "-locked"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: name, Format: format, Mode: "group", Access: "restricted",
+		Settings: store.RepositorySettings{Members: []string{member}}})
+	actor := name + "-reader"
+	token := provisionReader(t, p, actor)
+	grant := func(read bool, key string) {
+		t.Helper()
+		w := lifecycleHTTP(t, p.s, p.sourceOwner)("PUT", "/api/v1/repositories/"+name+"/grants",
+			map[string]any{"actor": actor, "read": read}, name+"-"+key)
+		if w.Code != 200 {
+			t.Fatal("change group grant", w.Code)
+		}
+	}
+	grant(true, "grant")
+	install := prepare(name, token)
+	if err := install(); err != nil {
+		t.Fatal("frozen install with a grant", err)
+	}
+	grant(false, "withdraw")
+	if err := install(); err == nil {
+		t.Fatal("frozen install ignored a revoked group grant")
+	}
+	grant(true, "restore")
+	if err := install(); err != nil {
+		t.Fatal("frozen install after grant restoration", err)
+	}
+	if err := store.Revoke(t.Context(), p.ownerDSN, token); err != nil {
+		t.Fatal(err)
+	}
+	if err := install(); err == nil {
+		t.Fatal("frozen install ignored a revoked credential")
+	}
+}
 
 // pairDecide records the source administrator's decision on the bytes a
 // path holds in one of the pair's source-tenant repositories. The digest is

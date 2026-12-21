@@ -91,6 +91,15 @@ one member. Readers need access to each selected member; a missing grant fails
 the group request. Group endpoints accept native reads; publish and tag mutations
 go to the appropriate hosted member.
 
+If a frozen install fails, keep the lockfile and check the active
+credential, the group's read grant and the dependency's digest decision.
+Retry with a fresh package store and `pnpm install --frozen-lockfile` or
+`yarn install --immutable` after access is restored. A client that
+already has the bytes may install without contacting the registry.
+During an upstream outage a cached copy is usable only within its
+permitted stale window. An upstream `must-revalidate` directive prevents
+that fallback.
+
 A review-required proxy initially hides unfetched versions. Request the
 conventional `/npm/REPOSITORY/NAME/-/NAME-VERSION.tgz` path to perform quarantined
 intake, inspect repository inventory and review its exact digest. For scoped

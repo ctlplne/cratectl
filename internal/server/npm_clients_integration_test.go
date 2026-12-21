@@ -253,11 +253,15 @@ func TestNPMRepositoriesWithStockPnpmAndYarn(t *testing.T) {
 		t.Fatal("yarn lockfile", err, string(yarnLock))
 	}
 	// Frozen reinstalls with empty caches fetch the locked bytes again.
-	for _, dir := range []string{pnpmApp, yarnApp} {
-		if err := os.RemoveAll(filepath.Join(dir, "node_modules")); err != nil {
-			t.Fatal(err)
+	clearInstalls := func() {
+		t.Helper()
+		for _, dir := range []string{pnpmApp, yarnApp} {
+			if err := os.RemoveAll(filepath.Join(dir, "node_modules")); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
+	clearInstalls()
 	must(runPNPM(pnpmApp, reader, registry, "install", "--frozen-lockfile"))
 	must(runYarn(yarnApp, reader, registry, "install", "--immutable"))
 	for _, dir := range []string{pnpmApp, yarnApp} {
@@ -315,6 +319,29 @@ func TestNPMRepositoriesWithStockPnpmAndYarn(t *testing.T) {
 			t.Fatal("install through a group or proxy", name, got)
 		}
 	}
+	frozenGroupCheck(t, p, "npm", repo, func(group, token string) func() error {
+		dir := app("pnpm-locked", greeterApp)
+		must(runPNPM(dir, token, registryOf(group), "install", "--lockfile-only"))
+		return func() error {
+			if err := os.RemoveAll(filepath.Join(dir, "node_modules")); err != nil {
+				t.Fatal(err)
+			}
+			_, err := runPNPM(dir, token, registryOf(group), "install", "--frozen-lockfile")
+			if err == nil && run(dir) != "Hello 1.1 from greeter 1.1.0" {
+				t.Fatal("wrong locked dependency graph")
+			}
+			return err
+		}
+	})
+	// Fresh client directories and package stores keep the proxy responsible
+	// for serving both the index and dependency tarballs during an outage.
+	staleWindowCheck(t, p, "js-proxy", func(name string) {
+		dir := app("pnpm-outage-"+strconv.Itoa(runs), greeterApp)
+		must(runPNPM(dir, p.replicaReader, registryOf(name), "install"))
+		if got := run(dir); got != "Hello 1.1 from greeter 1.1.0" {
+			t.Fatal("pnpm through a revalidating proxy", got)
+		}
+	})
 	// Policy: denying words 1.1.0 leaves fresh resolutions on 1.0.0 and fails
 	// frozen installs whose lockfiles name it.
 	path := ""
@@ -337,15 +364,28 @@ func TestNPMRepositoriesWithStockPnpmAndYarn(t *testing.T) {
 			t.Fatal("a denied version was resolved", name, got)
 		}
 	}
-	for _, dir := range []string{pnpmApp, yarnApp} {
-		if err := os.RemoveAll(filepath.Join(dir, "node_modules")); err != nil {
-			t.Fatal(err)
-		}
-	}
+	clearInstalls()
 	if out, err := runPNPM(pnpmApp, reader, registry, "install", "--frozen-lockfile"); err == nil {
 		t.Fatal("pnpm installed a denied version from its lockfile", out)
 	}
 	if out, err := runYarn(yarnApp, reader, registry, "install", "--immutable"); err == nil {
 		t.Fatal("yarn installed a denied version from its lockfile", out)
+	}
+	pairDecide(t, p, repo, path, "allowed")
+	clearInstalls()
+	must(runPNPM(pnpmApp, reader, registry, "install", "--frozen-lockfile"))
+	must(runYarn(yarnApp, reader, registry, "install", "--immutable"))
+	for _, dir := range []string{pnpmApp, yarnApp} {
+		if got := run(dir); got != "Hello 1.1 from greeter 1.1.0" {
+			t.Fatal("frozen install after allowing the dependency", got)
+		}
+	}
+	for path, original := range map[string][]byte{
+		filepath.Join(pnpmApp, "pnpm-lock.yaml"): lock,
+		filepath.Join(yarnApp, "yarn.lock"):      yarnLock,
+	} {
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, original) {
+			t.Fatal("policy denial and recovery changed the lockfile", path, err)
+		}
 	}
 }

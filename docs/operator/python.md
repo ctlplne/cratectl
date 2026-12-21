@@ -62,6 +62,15 @@ fall through. Reserve an exact normalized project with a namespace owner such as
 `"private-project/": "internal-python"`. Readers need grants to all selected
 members. Publish and change yanks on a hosted member.
 
+To diagnose a failed locked install, check the current group grant,
+credential and policy on each locked distribution. After access is
+restored, use `uv sync --frozen` or `poetry install` in a fresh virtual
+environment with an empty client cache. Keep the original lockfile.
+If the upstream is unavailable, both the index and the requested file
+must be available to the proxy. A stale copy is usable only within the
+configured window and when the upstream permits it. A
+`must-revalidate` response prevents offline reuse of that stale copy.
+
 Metadata sidecars (`FILE.metadata`) contain the exact core metadata from the
 validated parent archive. The parent's current authorization, digest policy and
 stored-byte integrity govern both responses. A review-required proxy hides

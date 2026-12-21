@@ -12,6 +12,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -144,6 +145,29 @@ func staleWindowCheck(t *testing.T, p *replicationPair, proxy string, client fun
 	}
 	settings := base.Settings
 	settings.Upstream = &config
+	// A Python index and its files live under different URL prefixes.
+	// Route both through the outage relay so a successful install cannot
+	// fetch a wheel directly from the live origin behind it.
+	if base.Format == "pypi" {
+		settings.DownloadSources = slices.Clone(settings.DownloadSources)
+		for n := range settings.DownloadSources {
+			files := &settings.DownloadSources[n]
+			u, err := url.Parse(files.URL)
+			if err != nil || u.Scheme != source.Scheme || u.Host != source.Host || u.User != nil || u.RawQuery != "" {
+				t.Fatal("the outage fixture requires a same-origin file source")
+			}
+			if files.CredentialRef != "" {
+				credential, ok := s.UpstreamCredentials[admin.Tenant+"/"+files.CredentialRef]
+				if !ok || !strings.HasPrefix(files.URL, credential.AllowedURL) {
+					t.Fatal("missing file-source credential binding")
+				}
+				files.CredentialRef += "-files-unfresh-" + strconv.Itoa(n)
+				credential.AllowedURL = relay.URL + u.Path
+				s.UpstreamCredentials[admin.Tenant+"/"+files.CredentialRef] = credential
+			}
+			files.URL = relay.URL + u.Path
+		}
+	}
 	// Absence stays cached for ten minutes, as under any production
 	// setting: an outage cannot confirm that a name is still absent, and
 	// clients that search several registries need the 404 to move on.
