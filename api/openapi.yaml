@@ -1992,7 +1992,7 @@ paths:
         '503': {description: "Schema, metadata or database unavailable; no inferred completeness."}
     post:
       summary: Create a durable single-version hosted Go export
-      description: Current tenant administrator and source authorization required. Only hosted Go versions are supported in this profile. Verify original CAS bytes and native ZIP/mod/info consistency, stage and sync canonical manifest bytes, then recheck the complete source epoch, byte identities and policy revisions under the tenant mutation fence. Session/items, creation journal event, idempotency receipt and job intent commit together. An idempotent replay returns the original authorized receipt; read current status separately before resuming. Source policy is historical context, never destination permission, checksum authority trust, security cleanliness or dependency closure. The operator configures retained-session capacity with export-session-limit. A creation stage may retain unreferenced CAS bytes after failed or uncertain admission; they are never deleted by this request.
+      description: Current tenant administrator and source authorization required. The optional retired flag creates a historical snapshot with a separate event and manifest profile. Sessions for withdrawn versions return retired=true. Collection ends on purge or a lifecycle change. Verify original CAS bytes and native ZIP/mod/info consistency, stage and sync canonical manifest bytes, then recheck the complete source epoch, byte identities and policy revisions under the tenant mutation fence. Session/items, creation journal event, idempotency receipt and job intent commit together. An idempotent replay returns the original authorized receipt; read current status separately before resuming. Source policy is historical context, never destination permission, checksum authority trust, security cleanliness or dependency closure. The operator configures retained-session capacity with export-session-limit. A creation stage may retain unreferenced CAS bytes after failed or uncertain admission; they are never deleted by this request.
       parameters:
         - {in: header, name: Idempotency-Key, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
       requestBody:
@@ -2009,11 +2009,14 @@ paths:
                 version: {type: string, maxLength: 128}
                 expected_source_revision: {type: integer, format: int64, minimum: 0}
                 lifetime_seconds: {type: integer, minimum: 60, maximum: 3600}
+                retired: {type: boolean, default: false, description: "Select a withdrawn, locally published version before purge. At least one path must be retired. All three paths must satisfy current access and review policy. Requires explicit offline use."}
       responses:
         '201': {description: "Original durable session receipt with immutable manifest digest/size, creation event, generation, serving deadline, 24-hour maximum window and delivery_verified=false."}
         '400': {description: "Malformed, missing, null, duplicate, aliased, unsupported or unbounded input."}
         '401': {description: "Current credential required."}
         '403': {description: "Current administrator, repository or byte policy denied."}
+        '404': {description: "Version absent or withdrawn from an ordinary export."}
+        '410': {description: "The historical version includes a purged representation."}
         '409': {description: "Source or exact staged snapshot changed, or idempotency key conflicts."}
         '503': {description: "Queue/session capacity, stored integrity, schema or database unavailable; no partial durable export admitted."}
   /api/v1/go/exports/preview:
@@ -2034,11 +2037,14 @@ paths:
                 version: {type: string, maxLength: 128}
                 expected_source_revision: {type: integer, format: int64, minimum: 0}
                 lifetime_seconds: {type: integer, minimum: 60, maximum: 3600}
+                retired: {type: boolean, default: false, description: "Select a withdrawn, locally published version before purge. At least one path must be retired. All three paths must satisfy current access and review policy. Requires explicit offline use."}
       responses:
         '200': {description: "Unsigned bounded current metadata snapshot and expected canonical object identity; physical bytes not yet verified or pinned."}
         '400': {description: "Invalid bounded typed input."}
         '401': {description: "Current credential required."}
         '403': {description: "Current source or policy denied."}
+        '404': {description: "Version absent or withdrawn from an ordinary export."}
+        '410': {description: "The historical version includes a purged representation."}
         '409': {description: "Source epoch or native package metadata changed."}
         '503': {description: "Required schema or metadata unavailable."}
   /api/v1/go/exports/{export}:

@@ -37,7 +37,7 @@ func (s *Store) PlanGoExportSetAfterReads(ctx context.Context, i Identity, r GoE
 	metadata := 0
 	for _, input := range reads {
 		coordinate := input.Coordinate()
-		if input.tenant != i.Tenant || input.actor != i.Actor || input.request.Validate() != nil || seen[coordinate] ||
+		if input.tenant != i.Tenant || input.actor != i.Actor || input.request.Retired || input.request.Validate() != nil || seen[coordinate] ||
 			len(input.raw) < 1 || len(input.raw) > MaxGoExportManifest || len(input.raw) > maxGoExportPlanningMetadata-metadata {
 			return GoExportSetPlan{}, ErrGoExportSetInput
 		}

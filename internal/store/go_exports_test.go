@@ -252,3 +252,52 @@ func FuzzGoExportManifest(f *testing.F) {
 		}
 	})
 }
+
+func TestGoRetiredExportProfileRequiresWithdrawalWithoutPurge(t *testing.T) {
+	for _, tc := range []string{"retired", "still-live", "missing-digest", "future-retirement", "missing-time", "purged-sibling", "purge-time", "replica", "live-profile", "missing-review"} {
+		t.Run(tc, func(t *testing.T) {
+			m, _, _, _ := goExportManifestFixture(t)
+			m.Profile = GoRetiredExportProfile
+			m.ObservedJournal.Sequence, m.ObservedJournal.Hash = 3, strings.Repeat("e", 64)
+			state := &m.Artifacts[1].Lifecycle
+			state.Deleted, state.Digest, state.Revision, state.ChangeSequence, state.ChangedAt = true, m.Artifacts[1].Digest, 1, 3, &m.PreparedAt
+			switch tc {
+			case "still-live":
+				state.Deleted = false
+			case "missing-digest":
+				state.Digest = ""
+			case "future-retirement":
+				state.ChangeSequence++
+			case "missing-time":
+				state.ChangedAt = nil
+			case "purged-sibling":
+				m.Artifacts[0].Lifecycle.Purged = true
+			case "purge-time":
+				state.PurgedAt = &m.PreparedAt
+			case "replica":
+				m.ReplicationSources = []string{strings.Repeat("b", 64)}
+			case "live-profile":
+				m.Profile = GoExportProfile
+			case "missing-review":
+				m.Artifacts[2].Decision = "unassessed"
+			}
+			raw, err := m.Bytes()
+			if tc != "retired" {
+				if err == nil || len(raw) != 0 {
+					t.Fatal("invalid historical manifest accepted")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ParseGoExportManifest(raw); err != nil {
+				t.Fatal(err)
+			}
+			set := GoExportSetManifest{Profile: GoExportSetProfile, Tenant: m.Tenant, ObservedJournal: m.ObservedJournal, PreparedAt: m.PreparedAt, Entries: []GoExportManifest{m}, DeclaredArtifactBytes: 6, PolicyScope: goExportSetPolicyScope}
+			if _, err := set.Bytes(); err == nil {
+				t.Fatal("retired version accepted in a live set")
+			}
+		})
+	}
+}

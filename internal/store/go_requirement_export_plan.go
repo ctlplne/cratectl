@@ -100,7 +100,7 @@ func (s *Store) PlanGoRequirementExport(ctx context.Context, i Identity, r GoReq
 		p := read.Plan
 		c := p.Coordinate()
 		if p.tenant != i.Tenant || p.actor != i.Actor || p.request.Repository != r.Repository || p.request.ExpectedSourceRevision != r.ExpectedSourceRevision ||
-			p.request.Validate() != nil || len(p.manifest.Artifacts) != 3 || len(read.Mod) < 1 || len(read.Mod) > gomodule.MaxGoMod {
+			p.request.Retired || p.request.Validate() != nil || len(p.manifest.Artifacts) != 3 || len(read.Mod) < 1 || len(read.Mod) > gomodule.MaxGoMod {
 			return GoRequirementExportPlan{}, ErrGoRequirementExport
 		}
 		if _, exists := bySource[c]; exists {

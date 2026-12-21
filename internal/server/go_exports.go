@@ -62,6 +62,11 @@ func decodeBoundedGoExport(raw []byte, limit int, out any, required ...string) b
 	return json.Unmarshal(raw, out) == nil
 }
 
+func decodeGoExportRequest(raw []byte, out *store.GoExportRequest) bool {
+	fields := []string{"repository", "module", "version", "expected_source_revision", "lifetime_seconds"}
+	return decodeGoExport(raw, out, fields...) || decodeGoExport(raw, out, append(fields, "retired")...)
+}
+
 func exportMethod(w http.ResponseWriter, method string) {
 	w.Header().Set("Allow", method)
 	fail(w, 405, "method_not_allowed", "Use the documented export method; downloads and snapshot state changes are separate operations.")
@@ -104,7 +109,7 @@ func (s *Server) goExportManagement(w http.ResponseWriter, r *http.Request, i st
 		}
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
 		var req store.GoExportRequest
-		if err != nil || !decodeGoExport(raw, &req, "repository", "module", "version", "expected_source_revision", "lifetime_seconds") || req.Validate() != nil {
+		if err != nil || !decodeGoExportRequest(raw, &req) || req.Validate() != nil {
 			respondErr(w, store.ErrGoExportInput)
 			return true
 		}

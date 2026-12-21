@@ -239,7 +239,7 @@ func checkGoExportSetCurrent(ctx context.Context, tx pgx.Tx, i Identity, v GoExp
 		if r.SourceRevision != root.entry.ExpectedSourceRevision {
 			return nil, ErrGoExportSetChanged
 		}
-		as, err := goHostedExportArtifacts(ctx, tx, r, gomodule.Coordinate{Module: root.entry.Module, Version: root.entry.Version})
+		as, err := goHostedExportArtifacts(ctx, tx, r, gomodule.Coordinate{Module: root.entry.Module, Version: root.entry.Version}, false)
 		if err != nil {
 			return nil, err
 		}

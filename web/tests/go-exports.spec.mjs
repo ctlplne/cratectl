@@ -24,8 +24,8 @@ test('hosted export console preserves source trust, exact generations and curren
    const row=mode==='invalid-record'?null:mode==='invalid-module-object'?{...session,module:{unexpected:true}}:mode==='invalid-module'?{...session,module:null}:mode==='unsafe'?{...session,generation:9007199254740992}:mode==='expiry'?{...session,state:'expired_unreconciled',expires_at:'2026-11-06T23:00:00Z'}:session;
    return send({items:[row],more:false,next_after:0});
   }
-  if(url.pathname==='/api/v1/go/exports/preview'&&r.method()==='POST'){call.body=r.postDataJSON();return send({manifest:{profile:'cratectl.go.hosted.export.v1',current_registry_admission:false,checksum_authority_verified:false,dependency_closure:false},physical_objects_verified:false,object:{digest:'c'.repeat(64),size:1024}})}
-  if(url.pathname==='/api/v1/go/exports'&&r.method()==='POST'){call.body=r.postDataJSON();call.keySeen=!!r.headers()['idempotency-key'];session={...session,id:'c'.repeat(64),created_sequence:8,change_sequence:8};return send(session,201)}
+  if(url.pathname==='/api/v1/go/exports/preview'&&r.method()==='POST'){call.body=r.postDataJSON();return send({manifest:{profile:call.body.retired?'cratectl.go.hosted.retired.export.v1':'cratectl.go.hosted.export.v1',current_registry_admission:false,checksum_authority_verified:false,dependency_closure:false},physical_objects_verified:false,object:{digest:'c'.repeat(64),size:1024}})}
+  if(url.pathname==='/api/v1/go/exports'&&r.method()==='POST'){call.body=r.postDataJSON();call.keySeen=!!r.headers()['idempotency-key'];session={...session,retired:call.body.retired,id:'c'.repeat(64),state:'open',payload_pins_retained:true,created_sequence:8,change_sequence:8};return send(session,201)}
   if(url.pathname==='/api/v1/go/exports/'+session.id&&r.method()==='PATCH'){call.body=r.postDataJSON();call.keySeen=!!r.headers()['idempotency-key'];session={...session,state:'expired',generation:session.generation+1,change_sequence:9,payload_pins_retained:false};mode='normal';return send(session)}
   return send({error:{code:'not_found',action:'Only owned export UI stand-ins are available.'}},404);
  });
@@ -41,7 +41,30 @@ test('hosted export console preserves source trust, exact generations and curren
   mode='normal';await page.getByRole('button',{name:'Refresh exports',exact:true}).click();await expect(page.getByRole('button',{name:'Collection commands',exact:true})).toBeEnabled();mode='loading';phase='loading';await page.getByRole('button',{name:'Refresh exports',exact:true}).click();await expect(page.getByText('Loading export sessions…',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Collection commands',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'Destination import command',exact:true})).toBeDisabled();await expect(page.getByRole('button',{name:'New hosted export',exact:true})).toBeDisabled();mode='normal';release();await expect(page.getByRole('button',{name:'Collection commands',exact:true})).toBeEnabled();checks.push('export UI stand-in disables stale generation actions while current state is loading');
   phase='denied';mode='denied';await page.getByRole('button',{name:'Refresh exports',exact:true}).click();await expect(page.getByRole('alert')).toContainText('Access denied');await expect(page.getByRole('button',{name:'Collection commands',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Destination import command',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'New hosted export',exact:true})).toBeDisabled();checks.push('export UI stand-in denial hides previous session commands and disables creation');
   phase='expiry';mode='expiry';await page.getByRole('button',{name:'Refresh exports',exact:true}).click();await expect(page.getByRole('button',{name:'Reconcile expiry',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Collection commands',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Destination import command',exact:true})).toBeEnabled();await axe('export unreconciled expiry');await page.getByRole('button',{name:'Reconcile expiry',exact:true}).click();await modal().getByRole('button',{name:'Reconcile expiry',exact:true}).click();await expect(modal()).toHaveCount(0);await expect(page.getByText('Package pins: released · Manifest retained',{exact:true})).toBeVisible();const expire=calls.find(c=>c.method==='PATCH');expect(expire.keySeen).toBe(true);expect(expire.body).toEqual({action:'expire',expected_generation:1,lifetime_seconds:0,manifest_sha256:'b'.repeat(64)});checks.push('export UI stand-in explicitly reconciles expiry with exact generation/manifest and retains the historical manifest');
+  phase='retired';
+  await page.getByRole('button',{name:'New hosted export',exact:true}).click();
+  await modal().getByLabel('Hosted Go repository',{exact:true}).selectOption('hosted');
+  await modal().getByLabel('Module path',{exact:true}).fill(session.module);
+  await modal().getByLabel('Canonical version',{exact:true}).fill(session.version);
+  const retired=modal().getByRole('checkbox',{name:'Export a retired version'});
+  await expect(retired).not.toBeChecked();
+  await modal().getByRole('button',{name:'Preview export'}).click();
+  await expect(modal().getByRole('button',{name:'Create export'})).toBeVisible();
+  await retired.check();
+  await expect(modal().getByRole('button',{name:'Create export'})).toHaveCount(0);
+  await modal().getByRole('button',{name:'Preview export'}).click();
+  await expect(modal()).toContainText('cratectl.go.hosted.retired.export.v1');
+  await axe('retired Go source preview');
+  await modal().getByRole('button',{name:'Create export'}).click();
+  await expect(page.getByText('Retired version · Offline use only')).toBeVisible();
+  expect(calls.filter(c=>c.path==='/api/v1/go/exports'&&c.method==='POST').at(-1).body.retired).toBe(true);
+  await expect(page.getByRole('button',{name:'Destination import command'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Collection commands',exact:true}).click();
+  await expect(command).toContainText('go-export-collect --retired');
+  await expect(command).toContainText('go-module-offline --retired');
+  await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+  checks.push('Retired export requires a fresh preview and shows only explicit historical collection and offline commands');
   phase='reader';await page.getByRole('button',{name:'Disconnect',exact:true}).click();const count=calls.filter(c=>c.path.startsWith('/api/v1/go/exports')).length;role='reader';await connect();await expect(page.getByText('An administrator is required to export retained policy and journal context.',{exact:true})).toBeVisible();expect(calls.filter(c=>c.path.startsWith('/api/v1/go/exports')).length).toBe(count);await expect(page.getByRole('button',{name:'New hosted export',exact:true})).toHaveCount(0);await axe('export reader denied');checks.push('export UI stand-in avoids policy or export requests for readers');
   expect(await page.content()).not.toContain(credential);expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);expect(errors).toEqual([]);checks.push('export UI stand-ins retain no credential in page or persistent browser storage and emit no page errors');phase='complete';
- }finally{if(release)release();await fs.writeFile(path.join(fixture.private,'go-export-browser-proof.json'),JSON.stringify({phase,checks,accessibility,browser:browser.version(),scope:'Actual x86 Chromium and embedded console with explicit owned management response stand-ins. UI requests, role rendering, exact generation, loading/denial/expiry and collection/import instructions only. Actual PostgreSQL/CAS/auth/policy/manifest/signature/SDK and historical upgrade proof are separate. No full console/WCAG/export/GC/readiness verdict.'},null,2))}
+ }finally{if(release)release();await fs.writeFile(path.join(fixture.private,'go-export-browser-proof.json'),JSON.stringify({phase,checks,accessibility,browser:browser.version(),scope:'Actual Chromium and embedded console with explicit owned management response stand-ins. UI requests, role rendering, exact generation, loading/denial/expiry and collection/import instructions only. Actual PostgreSQL/CAS/auth/policy/manifest/signature/SDK and historical upgrade proof are separate. No full console/WCAG/export/GC/readiness verdict.'},null,2))}
 });

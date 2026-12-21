@@ -87,6 +87,9 @@ func runGoExportImport(args []string, out io.Writer) error {
 	if err != nil || attribution == nil {
 		return errors.New("source export is not bound to the complete journal and independently selected signer")
 	}
+	if manifest.Profile == store.GoRetiredExportProfile {
+		return errors.New("retired snapshots are for historical offline use only")
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
 	prepared, err := prepareOfflineGo(ctx, manifest.Publication(), attribution, [3]string{*zipFile, *modFile, *infoFile}, *output, goOfflineSnapshot{*exportID, raw})

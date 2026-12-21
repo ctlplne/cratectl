@@ -13,7 +13,7 @@ import (
 
 func TestGoExportManagementRejectsAmbiguousRequestsBeforeDatabase(t *testing.T) {
 	base := `{"repository":"owned","module":"go.cratectl.invalid/Owned/app","version":"v1.0.0","expected_source_revision":0,"lifetime_seconds":60}`
-	for _, body := range []string{"", `{}`, base + `{}`, strings.Replace(base, `"repository":`, `"repository":"owned","repository":`, 1), strings.Replace(base, `"repository":`, `"Repository":`, 1), strings.Replace(base, `"repository":"owned"`, `"repository":null`, 1), strings.Replace(base, `"lifetime_seconds":60`, `"lifetime_seconds":0`, 1), strings.Replace(base, `"version":"v1.0.0"`, `"version":"v1.0"`, 1), strings.Repeat("x", 4097)} {
+	for _, body := range []string{"", `{}`, base + `{}`, base[:len(base)-1] + `,"retired":null}`, base[:len(base)-1] + `,"retired":false,"retired":true}`, base[:len(base)-1] + `,"Retired":true}`, base[:len(base)-1] + `,"retired":"true"}`, strings.Replace(base, `"repository":`, `"repository":"owned","repository":`, 1), strings.Replace(base, `"repository":`, `"Repository":`, 1), strings.Replace(base, `"repository":"owned"`, `"repository":null`, 1), strings.Replace(base, `"lifetime_seconds":60`, `"lifetime_seconds":0`, 1), strings.Replace(base, `"version":"v1.0.0"`, `"version":"v1.0"`, 1), strings.Repeat("x", 4097)} {
 		r := httptest.NewRequest("POST", "/api/v1/go/exports", strings.NewReader(body))
 		w := httptest.NewRecorder()
 		if !new(Server).goExportManagement(w, r, store.Identity{Role: "admin"}, "go/exports") || w.Code != 400 {
@@ -71,13 +71,13 @@ func FuzzGoExportRequest(f *testing.F) {
 			return
 		}
 		var r store.GoExportRequest
-		if decodeGoExport(raw, &r, "repository", "module", "version", "expected_source_revision", "lifetime_seconds") {
+		if decodeGoExportRequest(raw, &r) {
 			canonical, err := json.Marshal(r)
 			if err != nil {
 				t.Fatal(err)
 			}
 			var second store.GoExportRequest
-			if !decodeGoExport(canonical, &second, "repository", "module", "version", "expected_source_revision", "lifetime_seconds") || !reflect.DeepEqual(r, second) {
+			if !decodeGoExportRequest(canonical, &second) || !reflect.DeepEqual(r, second) {
 				t.Fatal("accepted unstable request")
 			}
 		}

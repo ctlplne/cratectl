@@ -13,6 +13,9 @@ import (
 )
 
 const GoExportProfile = "cratectl.go.hosted.export.v1"
+const GoRetiredExportProfile = "cratectl.go.hosted.retired.export.v1"
+const goExportCreated = "go.export.created"
+const goRetiredExportCreated = "go.export.retired.created"
 const GoReplicaExportProfile = "cratectl.go.replica.export.v1"
 const MaxGoExportManifest = 32 << 10
 
@@ -58,7 +61,7 @@ type GoExportManifest struct {
 }
 
 func validGoExportRoute(profile string, sources []string) bool {
-	if profile == GoExportProfile {
+	if profile == GoExportProfile || profile == GoRetiredExportProfile {
 		return sources == nil
 	}
 	if profile != GoReplicaExportProfile || len(sources) == 0 || len(sources) > ReplicationOriginHops {
@@ -74,19 +77,37 @@ func validGoExportRoute(profile string, sources []string) bool {
 	return true
 }
 
+func (m GoExportManifest) creationKind() string {
+	if m.Profile == GoRetiredExportProfile {
+		return goRetiredExportCreated
+	}
+	return goExportCreated
+}
+
 func (m GoExportManifest) validate() error {
 	c, err := gomodule.Canonical(m.Module, m.Version)
 	if err != nil || !validGoExportRoute(m.Profile, m.ReplicationSources) || !Name.MatchString(m.Tenant) || !Name.MatchString(m.Repository) || m.SourceRevision < 0 || (m.Access != "tenant" && m.Access != "restricted") || m.PreparedAt.IsZero() || !m.ObservedJournal.Valid() || m.ObservedJournal.Tenant != m.Tenant || len(m.Artifacts) != 3 || m.PolicyScope != "historical source decisions; not destination admission" || m.CurrentRegistryAdmission || m.ChecksumAuthority || m.DependencyClosure {
 		return ErrGoExportInput
 	}
+	withdrawn := false
 	limits := [3]int64{512 << 20, gomodule.MaxGoMod, gomodule.MaxVersionInfo}
 	as := make([]Artifact, 0, 3)
 	for n, kind := range []string{"zip", "mod", "info"} {
 		a := m.Artifacts[n]
-		if a.Path != c.Prefix()+"."+kind || !uploadDigest.MatchString(a.Digest) || a.Size < 0 || a.Size > limits[n] || a.MediaType != goMedia[kind] || len(a.Metadata) > MaxGoModuleMetadata || a.CreatedAt.IsZero() || a.SourceRevision < 0 || a.DecisionVersion < 0 || a.Decision != "allowed" && a.Decision != "unassessed" || m.RequireReview && a.Decision != "allowed" || a.Lifecycle.Repository != m.Repository || a.Lifecycle.Path != a.Path || a.Lifecycle.Deleted || a.Lifecycle.Revision < 0 || a.Lifecycle.Digest != "" && a.Lifecycle.Digest != a.Digest || len(a.Lifecycle.Actor) > 256 || !validLifecycleReason(a.Lifecycle.Reason) || !validLifecycleReason(a.Lifecycle.HoldReason) {
+		if a.Path != c.Prefix()+"."+kind || !uploadDigest.MatchString(a.Digest) || a.Size < 0 || a.Size > limits[n] || a.MediaType != goMedia[kind] || len(a.Metadata) > MaxGoModuleMetadata || a.CreatedAt.IsZero() || a.SourceRevision < 0 || a.DecisionVersion < 0 || a.Decision != "allowed" && a.Decision != "unassessed" || m.RequireReview && a.Decision != "allowed" || a.Lifecycle.Repository != m.Repository || a.Lifecycle.Path != a.Path || a.Lifecycle.Purged || a.Lifecycle.PurgedAt != nil || a.Lifecycle.Revision < 0 || a.Lifecycle.Digest != "" && a.Lifecycle.Digest != a.Digest || len(a.Lifecycle.Actor) > 256 || !validLifecycleReason(a.Lifecycle.Reason) || !validLifecycleReason(a.Lifecycle.HoldReason) {
 			return ErrGoExportInput
 		}
+		if a.Lifecycle.Deleted {
+			l := a.Lifecycle
+			if l.Digest != a.Digest || l.Revision < 1 || l.ChangedAt == nil || l.ChangedAt.IsZero() || l.ChangeSequence < 1 || l.ChangeSequence > m.ObservedJournal.Sequence {
+				return ErrGoExportInput
+			}
+			withdrawn = true
+		}
 		as = append(as, Artifact{Path: a.Path, Digest: a.Digest, Size: a.Size, MediaType: a.MediaType, Metadata: a.Metadata})
+	}
+	if withdrawn != (m.Profile == GoRetiredExportProfile) {
+		return ErrGoExportInput
 	}
 	if _, err := validateGoModuleBundle(as); err != nil {
 		return ErrGoExportInput
@@ -137,7 +158,7 @@ func BindGoExportManifest(raw []byte, tenant, repository, id string, c gomodule.
 	}
 	var originalTenant, kind string
 	var seq int64
-	if json.Unmarshal(envelope["tenant"], &originalTenant) != nil || originalTenant != tenant || json.Unmarshal(envelope["sequence"], &seq) != nil || seq != event.Sequence || json.Unmarshal(envelope["kind"], &kind) != nil || kind != "go.export.created" {
+	if json.Unmarshal(envelope["tenant"], &originalTenant) != nil || originalTenant != tenant || json.Unmarshal(envelope["sequence"], &seq) != nil || seq != event.Sequence || json.Unmarshal(envelope["kind"], &kind) != nil || kind != m.creationKind() {
 		return GoExportManifest{}, ErrGoExportInput
 	}
 	data, ok := checksumJournalObject(envelope["data"], "id", "repository", "module", "version", "source_revision", "manifest", "created_sequence")

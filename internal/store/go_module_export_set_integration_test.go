@@ -197,7 +197,7 @@ func TestGoModuleExportSetUsesOneActualRepeatableReadSnapshot(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if _, err = goHostedExportArtifacts(ctx, tx, repo, gomodule.Coordinate{Module: request.Entries[0].Module, Version: request.Entries[0].Version}); err != nil {
+		if _, err = goHostedExportArtifacts(ctx, tx, repo, gomodule.Coordinate{Module: request.Entries[0].Module, Version: request.Entries[0].Version}, false); err != nil {
 			return err
 		}
 		_, err = f.s.Mutate(ctx, f.i, "set-preview-concurrent-deny", second.Digest, "artifact.decision", func(write pgx.Tx) (any, int, error) {

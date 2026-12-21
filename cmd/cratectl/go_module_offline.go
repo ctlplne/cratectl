@@ -40,6 +40,7 @@ type goOfflineExportSnapshot struct {
 	ID                 string   `json:"id"`
 	ManifestSHA256     string   `json:"manifest_sha256"`
 	PolicyScope        string   `json:"policy_scope"`
+	Retired            bool     `json:"retired,omitempty"`
 	ReplicationSources []string `json:"replication_sources,omitempty"`
 }
 type goOfflineSnapshot struct {
@@ -56,6 +57,7 @@ func runGoModuleOffline(args []string, out io.Writer) error {
 	zipFile := f.String("zip-file", "", "private original module ZIP")
 	modFile := f.String("mod-file", "", "private original go.mod representation")
 	infoFile := f.String("info-file", "", "private original .info representation")
+	retired := f.Bool("retired", false, "require an explicitly retired hosted export")
 	manifestFile := f.String("manifest-file", "", "optional private canonical durable export manifest; select its original export-created journal event")
 	exportID := f.String("export-id", "", "exact durable export ID; required with manifest-file")
 	destination := f.String("output-directory", "", "new private directory; must not exist")
@@ -64,7 +66,7 @@ func runGoModuleOffline(args []string, out io.Writer) error {
 		return err
 	}
 	c, err := gomodule.Canonical(*module, *version)
-	if err != nil || f.NArg() != 0 || !store.Name.MatchString(*repo) || *j.file == "" || *zipFile == "" || *modFile == "" || *infoFile == "" || *destination == "" || *timeout <= 0 || *timeout > time.Hour || (*manifestFile == "") != (*exportID == "") || *exportID != "" && !checksumEvidenceDigest.MatchString(*exportID) {
+	if err != nil || *retired && *manifestFile == "" || f.NArg() != 0 || !store.Name.MatchString(*repo) || *j.file == "" || *zipFile == "" || *modFile == "" || *infoFile == "" || *destination == "" || *timeout <= 0 || *timeout > time.Hour || (*manifestFile == "") != (*exportID == "") || *exportID != "" && !checksumEvidenceDigest.MatchString(*exportID) {
 		return errors.New("supply exact hosted repository/module/version, three private representation files, a new output-directory and a complete externally signed publication journal")
 	}
 	attribution, event, err := j.selectEvent(f)
@@ -82,6 +84,9 @@ func runGoModuleOffline(args []string, out io.Writer) error {
 		manifest, bindErr := store.BindGoExportManifest(raw, *j.tenant, *repo, *exportID, c, event)
 		if bindErr != nil {
 			return errors.New("manifest is not bound to this exact original export-created event and independently selected identity")
+		}
+		if *retired != (manifest.Profile == store.GoRetiredExportProfile) {
+			return errors.New("use --retired only with a signed retired export")
 		}
 		publication = manifest.Publication()
 		snapshots = []goOfflineSnapshot{{*exportID, raw}}
@@ -136,7 +141,7 @@ func prepareOfflineGo(ctx context.Context, publication store.GoHostedPublication
 		}
 		snapshot = &goOfflineExportSnapshot{
 			ID: snapshots[0].id, ManifestSHA256: crypt.Digest(snapshots[0].raw),
-			PolicyScope: m.PolicyScope, ReplicationSources: m.ReplicationSources,
+			PolicyScope: m.PolicyScope, Retired: m.Profile == store.GoRetiredExportProfile, ReplicationSources: m.ReplicationSources,
 		}
 	}
 	digests := [3]string{publication.ZIP, publication.Mod, publication.Info}

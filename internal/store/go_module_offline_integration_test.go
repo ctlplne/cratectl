@@ -127,8 +127,9 @@ func TestGoModuleHostedOfflinePublicationPreparesExactStockClientBytes(t *testin
 }
 
 type nativeGoExportSnapshot struct {
-	id  string
-	raw []byte
+	retired bool
+	id      string
+	raw     []byte
 }
 
 func verifyNativeGoOffline(t *testing.T, private string, files [3]string, journal []byte, head crypt.JournalAnchor, sequence int64, repo, module, version string, snapshots ...nativeGoExportSnapshot) {
@@ -204,11 +205,21 @@ func verifyNativeGoOffline(t *testing.T, private string, files [3]string, journa
 	}
 	if len(snapshots) == 1 {
 		args = append(args, "--manifest-file", write("export-manifest.json", snapshots[0].raw), "--export-id", snapshots[0].id)
+		if snapshots[0].retired {
+			if raw := run(false, nil, args...); len(raw) != 0 {
+				t.Fatal("retired export accepted without opt-in")
+			}
+			if _, err := os.Stat(output); !os.IsNotExist(err) {
+				t.Fatal("unexpected proxy without retired opt-in", err)
+			}
+			args = append(args, "--retired")
+		}
 	}
 	var receipt struct {
 		ExportSnapshot struct {
-			ID     string `json:"id"`
-			Digest string `json:"manifest_sha256"`
+			Retired bool   `json:"retired"`
+			ID      string `json:"id"`
+			Digest  string `json:"manifest_sha256"`
 		} `json:"export_snapshot"`
 		Profile   string
 		Proxy     string `json:"goproxy"`
@@ -226,7 +237,7 @@ func verifyNativeGoOffline(t *testing.T, private string, files [3]string, journa
 		t.Fatal("native CLI did not bind complete historical publication")
 	}
 	if len(snapshots) == 1 {
-		if receipt.ExportSnapshot.ID != snapshots[0].id || receipt.ExportSnapshot.Digest != crypt.Digest(snapshots[0].raw) {
+		if receipt.ExportSnapshot.Retired != snapshots[0].retired || receipt.ExportSnapshot.ID != snapshots[0].id || receipt.ExportSnapshot.Digest != crypt.Digest(snapshots[0].raw) {
 			t.Fatal("native CLI detached manifest snapshot")
 		}
 		saved, err := os.ReadFile(filepath.Join(output, "export-manifest.json"))
@@ -288,7 +299,7 @@ func verifyNativeGoOffline(t *testing.T, private string, files [3]string, journa
 			t.Fatal("wrong export identity exposed proxy")
 		}
 	}
-	if os.Getenv("CRATECTL_GO_EXPORT_PORTABLE_OUT") != "" {
+	if os.Getenv("CRATECTL_GO_EXPORT_PORTABLE_OUT") != "" && !(len(snapshots) == 1 && snapshots[0].retired) {
 		if len(snapshots) != 1 {
 			t.Fatal("portable fixture requires the owned export snapshot test only")
 		}

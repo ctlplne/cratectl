@@ -195,7 +195,7 @@ func BindGoRequirementSourceManifest(parent GoRequirementExportManifest, ordinal
 		return GoExportManifest{}, ErrGoRequirementExport
 	}
 	m, err := ParseGoExportManifest(raw)
-	if err != nil || m.Tenant != parent.Selection.Tenant || m.Repository != s.Repository || m.Module != s.Module || m.Version != s.Version || m.SourceRevision != s.SourceRevision ||
+	if err != nil || m.Profile == GoRetiredExportProfile || m.Tenant != parent.Selection.Tenant || m.Repository != s.Repository || m.Module != s.Module || m.Version != s.Version || m.SourceRevision != s.SourceRevision ||
 		!m.PreparedAt.Equal(parent.Selection.PreparedAt) || m.ObservedJournal != parent.Selection.ObservedJournal || len(m.Artifacts) != 3 ||
 		m.Artifacts[1].Digest != s.Mod.Digest || m.Artifacts[1].Size != s.Mod.Size {
 		return GoExportManifest{}, ErrGoRequirementExport

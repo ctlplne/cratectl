@@ -435,8 +435,27 @@ func TestGoModuleExportForcedRLSImmutableRuntimeAndDurableExpiry(t *testing.T) {
 }
 
 func TestGoModuleExportSignedManifestNativeOfflineSDK(t *testing.T) {
+	verifySignedGoExport(t, false)
+}
+
+func TestGoModuleRetiredExportSignedManifestNativeOfflineSDK(t *testing.T) {
+	verifySignedGoExport(t, true)
+}
+
+func verifySignedGoExport(t *testing.T, retired bool) {
+	t.Helper()
 	f, req := hostedExportFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
+	if retired {
+		req.Retired = true
+		for _, a := range f.result.GoModule.Objects {
+			input := ArtifactStateRequest{Path: a.Path, Digest: a.Digest, Action: "delete", Reason: "withdraw hosted export fixture"}
+			key := "retire-" + a.Path
+			if _, err := f.s.ChangeArtifactState(ctx, f.i, req.Repository, key, crypt.Digest([]byte(key)), input, 100, nil); err != nil {
+				t.Fatal("retire", err)
+			}
+		}
+	}
 	p, v := createGoExport(t, f, req, "export-native")
 	if err := f.s.Tx(ctx, f.i, true, func(tx pgx.Tx) error {
 		return appendEventIntent(ctx, tx, f.i, "owned.export.tail", map[string]bool{"later": true}, false)
@@ -483,5 +502,5 @@ func TestGoModuleExportSignedManifestNativeOfflineSDK(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	verifyNativeGoOffline(t, private, files, journal.Bytes(), head, v.CreatedSequence, req.Repository, req.Module, req.Version, nativeGoExportSnapshot{v.ID, p.Bytes()})
+	verifyNativeGoOffline(t, private, files, journal.Bytes(), head, v.CreatedSequence, req.Repository, req.Module, req.Version, nativeGoExportSnapshot{id: v.ID, raw: p.Bytes(), retired: retired})
 }

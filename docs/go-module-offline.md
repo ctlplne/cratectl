@@ -137,7 +137,48 @@ It preserves that original manifest as `export-manifest.json` next to the new
 file GOPROXY. The receipt identifies the export and manifest; source policy is
 historical context and does not approve the destination or supply SumDB trust.
 
-### Export a replicated module
+### Export a retired version before purge
+
+In **Exports → New hosted export**, select **Export a retired version**
+and preview the version again. Alternatively, add `"retired": true` to the
+single-version preview and creation requests above. Use a fresh idempotency
+key for creation. For example, a repository at source revision zero can use
+
+```json
+{
+  "repository": "hosted",
+  "module": "go.cratectl.invalid/Owned/archive",
+  "version": "v1.0.0",
+  "expected_source_revision": 0,
+  "lifetime_seconds": 900,
+  "retired": true
+}
+```
+
+This option covers a locally published version with at least one retired
+path. All three representations must still exist, remain unpurged and
+satisfy current policy. A withdrawal at a replica may reflect an upstream
+denial and cannot be exported through this option.
+
+1. Check `retired: true` in the session. Use the session's
+   `created_sequence` to select its `go.export.retired.created` event in
+   the complete, externally authenticated journal.
+2. Add `--retired` to `go-export-collect`, including when using `--resume`.
+   Keep the collection private. Complete this step before purge. A change to
+   any file's lifecycle record requires a new snapshot. An existing live
+   session cannot collect a withdrawn version.
+3. Add `--retired` to `go-module-offline` and provide the original manifest,
+   export ID, three files, full journal and checkpoint arguments. Verify
+   `export_snapshot.retired` in the receipt. Use the returned file proxy
+   for an exact historical download. This leaves the hosted version withdrawn.
+
+The historical profile cannot be used for destination import, common
+export sets or dependency selection. Once collection is complete, cancel
+the session or let expiry commit to release the package pins. Acknowledgment
+keeps the pins. The manifest stays available for audit under the existing
+retention rules. See [ADR 0231](adr/0231-go-retired-versions.md).
+
+## Export a replicated module
 
 Create the snapshot at the replica and select its `go.export.created` event.
 Use the replica tenant's journal and an externally signed checkpoint from

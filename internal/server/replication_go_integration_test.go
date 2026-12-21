@@ -222,6 +222,10 @@ func replicationGoJourney(t *testing.T, installations bool) {
 	if w := goHTTP(t, p.rs, p.replicaAdmin, "GET", exportPath+"/zip?generation=1", nil); w.Code != 404 || !strings.Contains(w.Body.String(), "artifact_deleted") {
 		t.Fatal("earlier export after withdrawal", w.Code)
 	}
+	retired := store.GoExportRequest{Repository: repo, Module: lib, Version: "v1.0.0", Retired: true, LifetimeSeconds: 300}
+	if w := lifecycleHTTP(t, p.rs, p.replicaAdmin)("POST", "/api/v1/go/exports/preview", retired, ""); w.Code != 403 && w.Code != 409 {
+		t.Fatal("retired snapshot of a source withdrawal", w.Code, w.Body.String())
+	}
 	if out, err := resolve(); err == nil {
 		t.Fatal("resolved a module denied at the source", out)
 	}
@@ -332,7 +336,7 @@ func replicaGoExport(t *testing.T, p *replicationPair, repo, module, goCLI strin
 	}
 	cmd := exec.CommandContext(ctx, goCLI, "mod", "download", "-json", module+"@"+req.Version)
 	cmd.Dir = d.private
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + d.private, "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOTELEMETRY=off",
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "GOPATH=" + d.path("gopath"), "GOCACHE=" + d.path("build"), "GOAUTH=off", "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOTELEMETRY=off",
 		"GOPROXY=" + receipt.Proxy, "GOSUMDB=off", "GOVCS=*:off", "GOFLAGS=-modcacherw", "GOMODCACHE=" + d.path("download")}
 	var download struct{ Zip string }
 	out, err := cmd.CombinedOutput()

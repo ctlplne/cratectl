@@ -119,7 +119,8 @@ and every representation. A retired version cannot be published again, and
 an identical upload is not replayed for it; restoring requires the exact
 retained bytes.
 
-Purge a version only after retiring **all three** paths. Use the
+For an offline copy, [export the retired version](../go-module-offline.md#export-a-retired-version-before-purge)
+before purging it. Purge a version only after retiring **all three** paths. Use the
 [repository purge procedure](../adr/0156-purge-retired-content.md) and
 set `max_targets` to at least 3. Both manual and scheduled purges count
 paths. The planner selects complete versions in escaped prefix order,

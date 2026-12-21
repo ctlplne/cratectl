@@ -80,7 +80,7 @@ func (m GoExportSetManifest) validate() error {
 	for _, entry := range m.Entries {
 		c := gomodule.Coordinate{Module: entry.Module, Version: entry.Version}
 		raw, err := entry.Bytes()
-		if err != nil || len(raw) > MaxGoExportManifest || entry.Tenant != m.Tenant || !entry.PreparedAt.Equal(m.PreparedAt) || entry.ObservedJournal != m.ObservedJournal || seen[c] {
+		if err != nil || entry.Profile == GoRetiredExportProfile || len(raw) > MaxGoExportManifest || entry.Tenant != m.Tenant || !entry.PreparedAt.Equal(m.PreparedAt) || entry.ObservedJournal != m.ObservedJournal || seen[c] {
 			return ErrGoExportSetInput
 		}
 		seen[c] = true

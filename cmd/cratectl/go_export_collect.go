@@ -115,7 +115,7 @@ func (c *collectionHTTP) checkCurrent(ctx context.Context, m store.GoExportManif
 		return errors.New("invalid export session")
 	}
 	canonical, _ := json.Marshal(s)
-	if !bytes.Equal(raw, append(canonical, '\n')) || s.ID != c.id || s.Generation != c.generation || s.Manifest != manifest || s.CreatedSequence != event || s.Repository != m.Repository || s.Module != m.Module || s.Version != m.Version || s.SourceRevision != m.SourceRevision || (s.State != "open" && s.State != "acknowledged") || !s.ExpiresAt.After(s.ServerTime) || s.ServerTime.IsZero() {
+	if !bytes.Equal(raw, append(canonical, '\n')) || s.ID != c.id || s.Generation != c.generation || s.Manifest != manifest || s.CreatedSequence != event || s.Repository != m.Repository || s.Module != m.Module || s.Version != m.Version || s.SourceRevision != m.SourceRevision || s.Retired != (m.Profile == store.GoRetiredExportProfile) || (s.State != "open" && s.State != "acknowledged") || !s.ExpiresAt.After(s.ServerTime) || s.ServerTime.IsZero() {
 		return errors.New("export session or generation changed; inspect its current state before resuming")
 	}
 	return nil
@@ -349,6 +349,7 @@ func runGoExportCollect(args []string, out io.Writer) error {
 	f := flag.NewFlagSet("go-export-collect", flag.ContinueOnError)
 	j := checksumJournalArguments(f)
 	config := f.String("config", "", "owner-private client config; no redirects or insecure TLS")
+	retired := f.Bool("retired", false, "require an explicitly retired hosted export")
 	id := f.String("export-id", "", "exact original durable export ID")
 	generation := f.Int64("generation", 0, "explicit current serving generation; renewal does not change immutable snapshot")
 	repository := f.String("repository", "", "exact original repository")
@@ -391,6 +392,9 @@ func runGoExportCollect(args []string, out io.Writer) error {
 	if err != nil {
 		return errors.New("server manifest is not bound to the exact original event and independently verified complete journal")
 	}
+	if *retired != (manifest.Profile == store.GoRetiredExportProfile) {
+		return errors.New("use --retired only with a signed retired export")
+	}
 	mo := blob.Object{Digest: crypt.Digest(raw), Size: int64(len(raw))}
 	if !collectionHeaders(response, mo, *generation) {
 		return errors.New("manifest serving identity changed")
@@ -426,6 +430,9 @@ func runGoExportCollect(args []string, out io.Writer) error {
 		return err
 	}
 	binding := collectionBinding{Profile: goCollectionProfile, Authority: base, ExportID: *id, Journal: *attribution}
+	if *retired {
+		binding.Profile = "cratectl.go.hosted.retired.collection.v1"
+	}
 	var sources []io.ReaderAt
 	for _, entry := range []struct {
 		name string

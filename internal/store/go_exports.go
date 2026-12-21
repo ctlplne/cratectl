@@ -25,6 +25,7 @@ type GoExportRequest struct {
 	Version                string `json:"version"`
 	ExpectedSourceRevision int64  `json:"expected_source_revision"`
 	LifetimeSeconds        int    `json:"lifetime_seconds"`
+	Retired                bool   `json:"retired,omitempty"`
 }
 
 func (r GoExportRequest) Validate() error {
@@ -70,6 +71,7 @@ func (p GoExportPlan) Objects() [3]blob.Object {
 }
 
 type GoExportSession struct {
+	Retired             bool        `json:"retired,omitempty"`
 	ID                  string      `json:"id"`
 	Repository          string      `json:"repository"`
 	SourceRevision      int64       `json:"source_revision"`
@@ -91,11 +93,15 @@ type GoExportSession struct {
 	ManifestRetained    bool        `json:"manifest_retained"`
 }
 
-const goExportColumns = `id,repository,source_revision,module,version,left(actor,257),manifest_digest,manifest_size,state,generation,created_sequence,change_sequence,created_at,changed_at,expires_at,max_expires_at,clock_timestamp()`
+const goExportBaseColumns = `id,repository,source_revision,module,version,left(actor,257),manifest_digest,manifest_size,state,generation,created_sequence,change_sequence,created_at,changed_at,expires_at,max_expires_at,clock_timestamp()`
+
+// Session type comes from the immutable creation event, never from a
+// requested download parameter or the current lifecycle of the version.
+const goExportColumns = goExportBaseColumns + `,(SELECT e.payload::jsonb->>'kind'='` + goRetiredExportCreated + `' FROM cratectl.events e WHERE e.sequence=artifact_exports.created_sequence)`
 
 func scanGoExport(row pgx.Row) (GoExportSession, error) {
 	var s GoExportSession
-	err := row.Scan(&s.ID, &s.Repository, &s.SourceRevision, &s.Module, &s.Version, &s.Actor, &s.Manifest.Digest, &s.Manifest.Size, &s.State, &s.Generation, &s.CreatedSequence, &s.ChangeSequence, &s.CreatedAt, &s.ChangedAt, &s.ExpiresAt, &s.MaxExpiresAt, &s.ServerTime)
+	err := row.Scan(&s.ID, &s.Repository, &s.SourceRevision, &s.Module, &s.Version, &s.Actor, &s.Manifest.Digest, &s.Manifest.Size, &s.State, &s.Generation, &s.CreatedSequence, &s.ChangeSequence, &s.CreatedAt, &s.ChangedAt, &s.ExpiresAt, &s.MaxExpiresAt, &s.ServerTime, &s.Retired)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, ErrNotFound
 	}
@@ -123,16 +129,23 @@ func goExportAdmin(ctx context.Context, tx pgx.Tx, i Identity, repo string, acti
 	return repositoryRecordInTx(ctx, tx, i, repo, "read")
 }
 
-func goHostedExportArtifacts(ctx context.Context, tx pgx.Tx, r Repository, c gomodule.Coordinate) ([]GoExportArtifact, error) {
+func goHostedExportArtifacts(ctx context.Context, tx pgx.Tx, r Repository, c gomodule.Coordinate, retired bool) ([]GoExportArtifact, error) {
 	if r.Format != "go" || r.Mode != "hosted" {
 		return nil, ErrGoExportInput
 	}
+	withdrawn := false
 	b := repositoryReadBudget(r)
 	b.sqlMetadataBytes = MaxGoModuleMetadata
 	out := make([]GoExportArtifact, 0, 3)
 	as := make([]Artifact, 0, 3)
 	for _, kind := range []string{"zip", "mod", "info"} {
-		a, err := readArtifact(ctx, tx, r.Name, c.Prefix()+"."+kind, r.RequireReview, b)
+		path := c.Prefix() + "." + kind
+		if retired {
+			// Exempt just this exact root from visibility filtering. Keep all
+			// normal decision, review, metadata and source checks on each file.
+			b.retainedRoot = path
+		}
+		a, err := readArtifact(ctx, tx, r.Name, path, r.RequireReview, b)
 		if err != nil {
 			return nil, err
 		}
@@ -143,6 +156,15 @@ func goHostedExportArtifacts(ctx context.Context, tx pgx.Tx, r Repository, c gom
 		life, err := artifactStateInTx(ctx, tx, r.Name, a.Path)
 		if err != nil {
 			return nil, err
+		}
+		if life.Purged {
+			return nil, ErrPurged
+		}
+		if life.Deleted {
+			if !retired {
+				return nil, ErrDeleted
+			}
+			withdrawn = true
 		}
 		a.Created = a.Created.UTC()
 		if life.ChangedAt != nil {
@@ -155,6 +177,9 @@ func goHostedExportArtifacts(ctx context.Context, tx pgx.Tx, r Repository, c gom
 		}
 		out = append(out, GoExportArtifact{a.Path, a.Digest, a.Size, a.MediaType, bytes.Clone(a.Metadata), a.Created, a.SourceRevision, a.Decision, decision, life})
 		as = append(as, a)
+	}
+	if withdrawn != retired {
+		return nil, ErrGoExportChanged
 	}
 	if _, err := validateGoModuleBundle(as); err != nil {
 		return nil, err
@@ -222,7 +247,7 @@ func goExportManifestInTx(ctx context.Context, tx pgx.Tx, i Identity, r GoExport
 		return GoExportManifest{}, ErrSourceChanged
 	}
 	c := gomodule.Coordinate{Module: r.Module, Version: r.Version}
-	as, err := goHostedExportArtifacts(ctx, tx, repo, c)
+	as, err := goHostedExportArtifacts(ctx, tx, repo, c, r.Retired)
 	if err != nil {
 		return GoExportManifest{}, err
 	}
@@ -231,7 +256,13 @@ func goExportManifestInTx(ctx context.Context, tx pgx.Tx, i Identity, r GoExport
 	if err != nil {
 		return GoExportManifest{}, err
 	}
-	if len(m.ReplicationSources) > 0 {
+	if r.Retired {
+		// An upstream withdrawal can mean denial at the source.
+		if len(m.ReplicationSources) > 0 {
+			return GoExportManifest{}, ErrDenied
+		}
+		m.Profile = GoRetiredExportProfile
+	} else if len(m.ReplicationSources) > 0 {
 		m.Profile = GoReplicaExportProfile
 	}
 	if err := m.validate(); err != nil {
@@ -287,7 +318,7 @@ func (s *Store) CommitGoExport(ctx context.Context, i Identity, p GoExportPlan, 
 		return Result{}, ErrGoExportInput
 	}
 	authorize := func(tx pgx.Tx) error { _, err := goExportAdmin(ctx, tx, i, p.request.Repository, false); return err }
-	return s.mutateIntentChecked(ctx, i, key, goExportFingerprint(p.request), "go.export.created", true, authorize, func(tx pgx.Tx) (any, int, error) {
+	return s.mutateIntentChecked(ctx, i, key, goExportFingerprint(p.request), p.manifest.creationKind(), true, authorize, func(tx pgx.Tx) (any, int, error) {
 		m, err := goExportManifestInTx(ctx, tx, i, p.request, p.manifest.PreparedAt, p.manifest.ObservedJournal)
 		if err != nil {
 			return nil, 0, err
@@ -322,7 +353,8 @@ func (s *Store) CommitGoExport(ctx context.Context, i Identity, p GoExportPlan, 
 				return nil, 0, err
 			}
 		}
-		session, err := scanGoExport(tx.QueryRow(ctx, `SELECT `+goExportColumns+` FROM cratectl.artifact_exports WHERE id=$1`, id))
+		// The event is appended with this receipt before the transaction commits.
+		session, err := scanGoExport(tx.QueryRow(ctx, `SELECT `+goExportBaseColumns+`,$2::boolean FROM cratectl.artifact_exports WHERE id=$1`, id, p.request.Retired))
 		return session, 201, err
 	})
 }
@@ -421,9 +453,23 @@ func checkGoExportCurrent(ctx context.Context, tx pgx.Tx, i Identity, v GoExport
 	if r.SourceRevision != v.SourceRevision {
 		return nil, ErrSourceChanged
 	}
-	as, err := goHostedExportArtifacts(ctx, tx, r, gomodule.Coordinate{Module: v.Module, Version: v.Version})
+	as, err := goHostedExportArtifacts(ctx, tx, r, gomodule.Coordinate{Module: v.Module, Version: v.Version}, v.Retired)
 	if err != nil {
 		return nil, err
+	}
+	if v.Retired {
+		for _, a := range as {
+			if a.Lifecycle.ChangeSequence >= v.CreatedSequence {
+				return nil, ErrGoExportChanged
+			}
+		}
+		sources, err := goExportSourcesInTx(ctx, tx, r, as)
+		if err != nil {
+			return nil, err
+		}
+		if len(sources) != 0 {
+			return nil, ErrDenied
+		}
 	}
 	rows, err := tx.Query(ctx, `SELECT ordinal,path,digest,size FROM cratectl.artifact_export_items WHERE export_id=$1 ORDER BY ordinal LIMIT 4`, v.ID)
 	if err != nil {

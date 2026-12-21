@@ -72,6 +72,17 @@ func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
 		}
 		return plan
 	}
+	// An acknowledged live set and a later retired export independently pin these bytes.
+	const sets = "/api/v1/go/export-sets"
+	setReq := store.GoExportSetRequest{Entries: []store.GoExportSetEntry{{Repository: repo, Module: c.Module, Version: c.Version}}, LifetimeSeconds: 300, MaxArtifactBytes: 1 << 20}
+	var set store.GoExportSetSession
+	if w := api("POST", sets, setReq, "set-before-retirement"); w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &set) != nil {
+		t.Fatal("set", w.Code, w.Body.String())
+	}
+	ack := store.GoExportChange{Action: "acknowledge", ExpectedGeneration: 1, ManifestSHA256: set.Manifest.Digest}
+	if w := api("POST", sets+"/"+set.ID+"/control", ack, "ack-set"); w.Code != 200 {
+		t.Fatal("ack", w.Code, w.Body.String())
+	}
 	change("zip", "delete", 200)
 	age()
 	if plan := preview(3); len(plan.Items) != 0 || plan.Skipped["incomplete"] != 1 {
@@ -105,12 +116,24 @@ func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
 	if len(plan.Items) != 3 || plan.More {
 		t.Fatal("released version", plan)
 	}
+	export := store.GoExportRequest{Repository: repo, Module: c.Module, Version: c.Version, Retired: true, LifetimeSeconds: 300}
+	var session store.GoExportSession
+	if w := api("POST", "/api/v1/go/exports", export, "before-purge"); w.Code != 201 || json.Unmarshal(w.Body.Bytes(), &session) != nil {
+		t.Fatal("create snapshot", w.Code, w.Body.String())
+	}
 	apply.PreviewDigest = plan.Digest
 	w := api("POST", base+"/purges", apply, "apply-go-purge")
 	replay := api("POST", base+"/purges", apply, "apply-go-purge")
 	var applied store.PurgePlan
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &applied) != nil || applied.Purged != 3 || replay.Code != 200 || replay.Header().Get("Idempotent-Replayed") != "true" || !bytes.Equal(w.Body.Bytes(), replay.Body.Bytes()) {
 		t.Fatal("apply or replay", w.Code, w.Body.String(), replay.Code)
+	}
+	sessionPath := "/api/v1/go/exports/" + session.ID
+	if w = api("GET", sessionPath+"/zip?generation=1", nil, ""); w.Code != 410 {
+		t.Fatal("served purged snapshot", w.Code)
+	}
+	if w = api("POST", "/api/v1/go/exports/preview", export, ""); w.Code != 410 {
+		t.Fatal("exported purged version", w.Code)
 	}
 	old := time.Now().Add(-48 * time.Hour)
 	paths := map[string]string{}
@@ -134,6 +157,16 @@ func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
 			expected[item.Digest] = true
 		}
 	}
+	for _, digest := range []string{session.Manifest.Digest, set.Manifest.Digest} {
+		f, err := s.Blobs.Open(i.Tenant, digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		if err := os.Chtimes(f.Name(), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
 	job := func(endpoint, key string, body any) string {
 		t.Helper()
 		w := api("POST", "/api/v1/maintenance/"+endpoint, body, key)
@@ -150,6 +183,24 @@ func TestGoPurgeRequiresWholeRetiredVersion(t *testing.T) {
 	reclaim := map[string]any{"inventory": inventory, "reason": "collect retired module", "dry_run": true}
 	w = api("POST", "/api/v1/maintenance/cas-reclamations", reclaim, "")
 	var cas casPreview
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &cas) != nil || len(cas.Entries) != 0 {
+		t.Fatal("export pins lost", w.Code, w.Body.String())
+	}
+	cancel := store.GoExportChange{Action: "cancel", ExpectedGeneration: 1, ManifestSHA256: session.Manifest.Digest}
+	if w = api("PATCH", sessionPath, cancel, "release-go-pins"); w.Code != 200 {
+		t.Fatal("cancel", w.Code, w.Body.String())
+	}
+	reclaim["inventory"] = job("storage-inventories", "go-set-pinned", map[string]int{"page_size": 100})
+	w = api("POST", "/api/v1/maintenance/cas-reclamations", reclaim, "")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &cas) != nil || len(cas.Entries) != 0 {
+		t.Fatal("acknowledged set lost pins", w.Code, w.Body.String())
+	}
+	cancel.ExpectedGeneration, cancel.ManifestSHA256 = 2, set.Manifest.Digest
+	if w = api("POST", sets+"/"+set.ID+"/control", cancel, "release-go-set-pins"); w.Code != 200 {
+		t.Fatal("cancel set", w.Code, w.Body.String())
+	}
+	reclaim["inventory"] = job("storage-inventories", "go-purge-released", map[string]int{"page_size": 100})
+	w = api("POST", "/api/v1/maintenance/cas-reclamations", reclaim, "")
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &cas) != nil || len(cas.Entries) != 2 {
 		t.Fatal("collection", w.Code, w.Body.String())
 	}
