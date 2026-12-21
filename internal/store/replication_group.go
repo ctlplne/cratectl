@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/conanpkg"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/pubpkg"
 	"ctlplne.dev/cratectl/internal/rubygem"
@@ -15,14 +16,17 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// groupArchives names, for each format whose groups are replication sources
-// (ADR 0202), the directory and media type of the release archives its hosted
-// members hold: the only files a group serves from a member.
-var groupArchives = map[string]struct{ directory, media string }{
-	PubFormat:      {pubpkg.ArchiveDirectory, PubArchiveMedia},
-	AnsibleFormat:  {galaxy.Directory, AnsibleCollectionMedia},
-	SwiftFormat:    {swiftpkg.ArchiveDirectory, SwiftMedia},
-	RubyGemsFormat: {rubygem.GemDirectory, RubyGemsMedia},
+// groupArchives bounds a group feed to the file types and directory
+// served from its hosted members (ADR 0202).
+var groupArchives = map[string]struct {
+	directory string
+	media     []string
+}{
+	PubFormat:      {pubpkg.ArchiveDirectory, []string{PubArchiveMedia}},
+	AnsibleFormat:  {galaxy.Directory, []string{AnsibleCollectionMedia}},
+	SwiftFormat:    {swiftpkg.ArchiveDirectory, []string{SwiftMedia}},
+	RubyGemsFormat: {rubygem.GemDirectory, []string{RubyGemsMedia}},
+	ConanFormat:    {conanpkg.Directory, conanMediaTypes},
 }
 
 // groupArchiveKey is the ownership key of an archive path in a group of the
@@ -30,6 +34,9 @@ var groupArchives = map[string]struct{ directory, media string }{
 // not settle its gem name, so each RubyGems archive is its own key.
 func groupArchiveKey(format, path string) (string, bool) {
 	switch format {
+	case ConanFormat:
+		l, ok := conanpkg.ParsePath(path)
+		return ConanGroupKey(l.Reference.Name), ok
 	case RubyGemsFormat:
 		_, ok := strings.CutPrefix(path, rubygem.GemDirectory)
 		return path, ok
@@ -46,12 +53,14 @@ func groupArchiveKey(format, path string) (string, bool) {
 	return "", false
 }
 
-// groupArchiveOwner returns the hosted member that owns the package of an
-// archive path in a Pub, Ansible, Swift or RubyGems group, by the group's own
-// rules: an explicit namespace owner, or else the first hosted member
-// retaining any release of the package.
+// groupArchiveOwner selects the explicit namespace owner or the first
+// hosted member retaining the package, using the format's native rules.
 func groupArchiveOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, path string) (string, error) {
 	switch group.Format {
+	case ConanFormat:
+		if l, ok := conanpkg.ParsePath(path); ok {
+			return conanGroupOwner(ctx, tx, i, group, sources, l.Reference.Name)
+		}
 	case PubFormat:
 		if name, _, ok := pubpkg.ParseArchivePath(path); ok {
 			return pubGroupOwner(ctx, tx, i, group, sources, name)
@@ -80,7 +89,7 @@ FROM unnest($1::text[]) WITH ORDINALITY m(name,ord) CROSS JOIN LATERAL (
   COALESCE(d.decision,a.decision) AS decision,COALESCE(nl.deleted,false) AS deleted,COALESCE(e.origin,'[]'::jsonb) AS origin
  FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
  LEFT JOIN cratectl.replication_entries e ON (e.tenant,e.repository,e.path)=(a.tenant,a.repository,a.path)
- WHERE a.repository=m.name AND starts_with(a.path,$5) AND a.media_type=$6 AND a.path COLLATE "C" > $2 COLLATE "C"
+ WHERE a.repository=m.name AND starts_with(a.path,$5) AND a.media_type=ANY($6) AND a.path COLLATE "C" > $2 COLLATE "C"
  ORDER BY a.path COLLATE "C" LIMIT $3) x
 ORDER BY x.path COLLATE "C", m.ord LIMIT $3`
 
@@ -93,16 +102,16 @@ type groupFeedRow struct {
 	origin                                    []byte
 }
 
-// groupFeed lists one page of a Pub, Ansible, Swift or RubyGems group's replication
-// feed (ADR 0202): its hosted members' archives in path order, each listed
+// groupFeed lists one page of a group's replication
+// feed (ADR 0202): its hosted members' files in path order, each listed
 // only from the member that owns its package, under the group's and that
-// member's review, decisions and lifecycle. An archive a member holds of a
+// member's review, decisions and lifecycle. A file a member holds of a
 // package another member owns is never listed, so a replica receives exactly
 // the bytes the group serves. Proxy members' caches replicate from the
 // proxies themselves (ADR 0197).
 func groupFeed(ctx context.Context, tx pgx.Tx, i Identity, group Repository, after string, limit int) ([]ReplicationEntry, bool, error) {
 	archives := groupArchives[group.Format]
-	if archives.media == "" || len(group.Settings.Members) < 1 || len(group.Settings.Members) > 32 {
+	if len(archives.media) == 0 || len(group.Settings.Members) < 1 || len(group.Settings.Members) > 32 {
 		return nil, false, ErrConflict
 	}
 	sources := make(map[string]Repository, len(group.Settings.Members))
@@ -123,8 +132,30 @@ func groupFeed(ctx context.Context, tx pgx.Tx, i Identity, group Repository, aft
 	// A path appears at most once in each hosted member, so a batch larger
 	// than the members always ends past at least one whole path.
 	batch := limit + 1 + len(hosted)
-	owners := map[string]string{}
 	out := []ReplicationEntry{}
+	// Validate each owner's selected Conan revisions together, including
+	// dependencies outside this page. Never advertise files of a revision
+	// that the native API would withhold.
+	conan := map[string][]int{}
+	finish := func(more bool) ([]ReplicationEntry, bool, error) {
+		for owner, positions := range conan {
+			paths := make([]string, len(positions))
+			for n, pos := range positions {
+				paths[n] = out[pos].Path
+			}
+			visible, err := conanGroupPage(ctx, tx, owner, group.RequireReview || sources[owner].RequireReview, paths)
+			if err != nil {
+				return nil, false, err
+			}
+			for _, pos := range positions {
+				e := &out[pos]
+				if visible[e.Path] != e.Digest {
+					*e = ReplicationEntry{Path: e.Path, Origin: e.Origin, State: "withdrawn", Reason: "policy"}
+				}
+			}
+		}
+		return out, more, nil
+	}
 	cursor := after
 	for {
 		rows, err := tx.Query(ctx, groupFeedQuery, hosted, cursor, batch, replicationMetadataLimit, archives.directory, archives.media)
@@ -156,6 +187,9 @@ func groupFeed(ctx context.Context, tx pgx.Tx, i Identity, group Repository, aft
 				return nil, false, ErrConflict
 			}
 		}
+		// Batches containing only shadowed paths must not grow the
+		// ownership cache without bound.
+		owners := map[string]string{}
 		for _, row := range page {
 			cursor = row.path
 			key, ok := groupArchiveKey(group.Format, row.path)
@@ -176,7 +210,7 @@ func groupFeed(ctx context.Context, tx pgx.Tx, i Identity, group Repository, aft
 				continue
 			}
 			if len(out) == limit {
-				return out, true, nil
+				return finish(true)
 			}
 			e := ReplicationEntry{Path: row.path, Digest: row.digest, Size: row.size, MediaType: row.mediaType, Metadata: row.metadata}
 			if json.Unmarshal(row.origin, &e.Origin) != nil || len(e.Origin) > ReplicationOriginHops {
@@ -185,21 +219,27 @@ func groupFeed(ctx context.Context, tx pgx.Tx, i Identity, group Repository, aft
 			if err := settleReplicationEntry(&e, row.created, row.decision, row.deleted, group.RequireReview || sources[owner].RequireReview, nil); err != nil {
 				return nil, false, err
 			}
+			if group.Format == ConanFormat && e.State == "present" {
+				conan[owner] = append(conan[owner], len(out))
+			}
 			out = append(out, e)
 		}
 		if !full {
-			return out, false, nil
+			return finish(false)
 		}
 	}
 }
 
-// GroupReplicaArtifact reads one archive of a Pub, Ansible, Swift or RubyGems group by
+// GroupReplicaArtifact reads one file of a group by
 // its hosted path, for a replica's fetch (ADR 0202): from the hosted member
 // that owns its package, under the group's and that member's current review
 // and policy, at the group's revision.
 func (s *Store) GroupReplicaArtifact(ctx context.Context, i Identity, group Repository, path string) (Artifact, Repository, error) {
-	if group.Mode != "group" || groupArchives[group.Format].media == "" {
+	if group.Mode != "group" || len(groupArchives[group.Format].media) == 0 {
 		return Artifact{}, Repository{}, ErrConflict
+	}
+	if group.Format == ConanFormat {
+		return s.ConanGroupArtifact(ctx, i, group.Name, path, group.SourceRevision)
 	}
 	var file Artifact
 	var selected Repository

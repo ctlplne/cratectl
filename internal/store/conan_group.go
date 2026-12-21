@@ -174,8 +174,14 @@ func (s *Store) ConanGroupArtifact(ctx context.Context, i Identity, repo, path s
 		if a, err = readArtifact(ctx, tx, owner, path, group.RequireReview || selected.RequireReview, budget); err != nil {
 			return err
 		}
-		_, _, err = ValidateConanArtifact(a)
-		return err
+		visible, err := conanGroupPage(ctx, tx, owner, group.RequireReview || selected.RequireReview, []string{path})
+		if err != nil {
+			return err
+		}
+		if visible[path] != a.Digest {
+			return ErrNotFound
+		}
+		return nil
 	})
 	return a, selected, err
 }

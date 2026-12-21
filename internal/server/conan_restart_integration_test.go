@@ -197,7 +197,7 @@ func newConanFixture(t *testing.T, name, payload string) conanFixture {
 	t.Helper()
 	ref := conanpkg.Reference{Name: name, Version: "1.0", User: "_", Channel: "_"}
 	recipe := []byte("from conan import ConanFile\n\nclass Fixture(ConanFile):\n    name = \"" + name + "\"\n    version = \"1.0\"\n")
-	info := []byte("[settings]\nos=Linux\narch=x86_64\n")
+	info := []byte{}
 	archive := tarGz(t, map[string]string{"share/message.txt": payload})
 	manifest := func(lines string) ([]byte, string) {
 		content := []byte("1796347336\n" + lines)
@@ -209,6 +209,8 @@ func newConanFixture(t *testing.T, name, payload string) conanFixture {
 	}
 	export, rrev := manifest("conanfile.py: " + conanpkg.TextSum(recipe) + "\n")
 	pkg, prev := manifest("conaninfo.txt: " + conanpkg.TextSum(info) + "\nshare/message.txt: " + conanpkg.TextSum([]byte(payload)) + "\n")
+	// A recipe with no settings, options or requirements has an empty
+	// package ID input. Stock Conan can select it on any client platform.
 	f := conanFixture{name: name, recipe: rrev, id: crypt.SHA1(info), revision: prev, payload: payload}
 	base := "/v2/conans/" + name + "/1.0/_/_/revisions/" + rrev
 	add := func(file string, body []byte, binary bool) {
@@ -262,6 +264,18 @@ func (f conanFixture) download(t *testing.T, remote, token string) {
 	}
 	t.Log("client", run("--version"))
 	run("remote", "add", "cratectl-test", remote)
+	profiles := filepath.Join(home, "cache", "profiles")
+	if err := os.MkdirAll(profiles, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(profiles, "default"), []byte("[settings]\nos=Linux\narch=x86_64\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	run("install", "--requires="+f.name+"/1.0", "-r", "cratectl-test", "--build=never", "--deployer=full_deploy")
+	deployed := filepath.Join(home, "full_deploy", "host", f.name, "1.0", "share", "message.txt")
+	if got, err := os.ReadFile(deployed); err != nil || string(got) != f.payload {
+		t.Fatal("wrong deployed Conan package", err)
+	}
 	reference := f.name + "/1.0#" + f.recipe + ":" + f.id + "#" + f.revision
 	run("download", reference, "-r", "cratectl-test", "--metadata=logs/*")
 	dir := run("cache", "path", reference)

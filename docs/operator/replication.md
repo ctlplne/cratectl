@@ -54,8 +54,8 @@ repository of the format like any other; a replica of a proxy pulls, since push
 requires a hosted source. Upstream retractions and publication times that no
 cached file carries do not reach it.
 
-Pub, Ansible, Swift and RubyGems groups serve a feed too (ADR 0202). It lists the
-release archives of the group's hosted members at their hosted paths, each
+Pub, Ansible, Swift, Conan and RubyGems groups serve a feed too (ADR 0202). It lists the
+release files of the group's hosted members at their hosted paths, each
 only from the member that owns its package by the group's own rule (the
 explicit namespace owner, or else the first member holding any release of
 it), so a replica receives the bytes the group serves and never a lower
@@ -65,6 +65,11 @@ entries; content is read from the current owner. A proxy member's cache is
 not in its group's feed: replicate the proxy itself for that. A replica of
 a group pulls. The replica's credential must read the group and each of
 its members.
+
+A Conan group sends only complete revisions under `conan/`, including
+their visible metadata. A package also needs its parent recipe. A denial
+of a required file withdraws the entire revision on the next pull, even
+when the file and its manifest fall on different pages.
 
 Give the replica a reader credential of the source repository, not a writer.
 

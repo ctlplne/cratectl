@@ -77,7 +77,7 @@ func (s *Server) replicationContent(w http.ResponseWriter, r *http.Request, i st
 			resolved = resolvedArtifact{artifact: stored, source: repo}
 		}
 	} else if repo.Mode == "group" {
-		// A group's feed names the archives its hosted members own (ADR
+		// A group's feed names the files its hosted members own (ADR
 		// 0202): serve each from its owner, bound to the group's revision and
 		// review as the group's own download is.
 		var stored store.Artifact

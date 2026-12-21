@@ -139,15 +139,26 @@ func (s *Store) ConanFiles(ctx context.Context, i Identity, repo, prefix string,
 // conanFilesInTx lists one hosted repository's current consumable files under
 // a path prefix, failing rather than truncating past limit.
 func conanFilesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, prefix string, limit int) ([]ConanEntry, error) {
+	return conanFilesMatching(ctx, tx, repo, review, prefix, nil, limit)
+}
+
+// An exact path set restricts dependency checks to a single page of
+// revisions. Both queries apply the same lifecycle, review and file rules.
+func conanFilesMatching(ctx context.Context, tx pgx.Tx, repo string, review bool, prefix string, paths []string, limit int) ([]ConanEntry, error) {
+	predicate := "starts_with(a.path,$4)"
+	var match any = prefix
+	if paths != nil {
+		predicate, match = "a.path=ANY($4)", paths
+	}
 	if limit < 1 {
 		return nil, ErrMetadataLimit
 	}
-	rows, err := tx.Query(ctx, `SELECT left(a.path,600),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
+	rows, err := tx.Query(ctx, `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, conanMediaTypes, review, prefix, limit+1, conanMetadataLimit)
+ AND `+predicate+` ORDER BY a.path COLLATE "C" LIMIT $5`, repo, conanMediaTypes, review, match, limit+1, conanMetadataLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +201,7 @@ func (s *Store) ConanRecipePage(ctx context.Context, i Identity, repo, prefix, a
 		if r.Format != ConanFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,600),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
+		rows, err := tx.Query(ctx, `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)

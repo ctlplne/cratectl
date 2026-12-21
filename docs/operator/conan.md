@@ -104,6 +104,14 @@ conan install --requires=greeter/1.0 -r cpp-all
   The group's and the owner's review policy apply, and readers need access
   to the group and the owning member.
 - `conan upload` to a group answers `405`; upload to a hosted member.
+
+To mirror a group, point a hosted Conan replica at the group's
+[pull feed](replication.md). Give its reader access to the group and
+each member. Only the selected hosted owner supplies a recipe name.
+Mirror proxy caches separately. A missing or withheld manifest binding
+withdraws that revision. If the recipe disappears, its packages and
+metadata disappear with it. Once approval restores the complete revision,
+run another pull to restore the files at the replica.
 - Members may also be Conan proxies. A proxy member serves only recipes that
   no hosted member holds, whatever the order, so a public remote cannot
   shadow a private recipe. A name pinned to a hosted member with

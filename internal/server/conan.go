@@ -277,65 +277,26 @@ func (s *Server) conanEntries(ctx context.Context, i store.Identity, repo store.
 }
 
 func conanIndex(entries []store.ConanEntry) map[conanpkg.Reference]*conanReference {
-	type key struct {
-		ref                       conanpkg.Reference
-		revision, pkg, pkgRevison string
-	}
-	groups := map[key]map[string]store.ConanEntry{}
-	for _, e := range entries {
-		k := key{e.Location.Reference, e.Location.Revision, e.Location.PackageID, e.Location.PackageRevision}
-		if groups[k] == nil {
-			groups[k] = map[string]store.ConanEntry{}
-		}
-		groups[k][e.Location.File] = e
-	}
-	complete := func(files map[string]store.ConanEntry, id string) *conanRevision {
-		manifest, ok := files[conanpkg.ManifestFile]
-		if !ok {
-			return nil
-		}
-		bound := map[string]store.ConanEntry{conanpkg.ManifestFile: manifest}
-		for name, digest := range manifest.File.Revision {
-			if f, ok := files[name]; !ok || f.Digest != digest {
-				return nil
-			}
-			bound[name] = files[name]
-		}
-		// Metadata files sit outside the manifest and come with the
-		// complete revision they were uploaded to.
-		for name, f := range files {
-			if conanpkg.IsMetadata(name) {
-				bound[name] = f
-			}
-		}
-		return &conanRevision{id: id, time: manifest.Created, files: bound}
-	}
 	out := map[conanpkg.Reference]*conanReference{}
-	for k, files := range groups {
-		if k.pkg != "" {
+	for at, files := range store.ConanRevisions(entries) {
+		index := out[at.Reference]
+		if index == nil {
+			index = &conanReference{recipes: map[string]*conanRevision{}, packages: map[string]map[string]map[string]*conanRevision{}}
+			out[at.Reference] = index
+		}
+		rev := &conanRevision{id: at.Revision, time: files[conanpkg.ManifestFile].Created, files: files}
+		if at.PackageID == "" {
+			index.recipes[at.Revision] = rev
 			continue
 		}
-		if rev := complete(files, k.revision); rev != nil {
-			if out[k.ref] == nil {
-				out[k.ref] = &conanReference{recipes: map[string]*conanRevision{}, packages: map[string]map[string]map[string]*conanRevision{}}
-			}
-			out[k.ref].recipes[k.revision] = rev
+		if index.packages[at.Revision] == nil {
+			index.packages[at.Revision] = map[string]map[string]*conanRevision{}
 		}
-	}
-	for k, files := range groups {
-		index := out[k.ref]
-		if k.pkg == "" || index == nil || index.recipes[k.revision] == nil {
-			continue
+		if index.packages[at.Revision][at.PackageID] == nil {
+			index.packages[at.Revision][at.PackageID] = map[string]*conanRevision{}
 		}
-		if rev := complete(files, k.pkgRevison); rev != nil {
-			if index.packages[k.revision] == nil {
-				index.packages[k.revision] = map[string]map[string]*conanRevision{}
-			}
-			if index.packages[k.revision][k.pkg] == nil {
-				index.packages[k.revision][k.pkg] = map[string]*conanRevision{}
-			}
-			index.packages[k.revision][k.pkg][k.pkgRevison] = rev
-		}
+		rev.id = at.PackageRevision
+		index.packages[at.Revision][at.PackageID][at.PackageRevision] = rev
 	}
 	return out
 }

@@ -1,4 +1,4 @@
-# 0202: Replicate what a Pub, Ansible, Swift or RubyGems group serves
+# 0202: Replicate what a Pub, Ansible, Swift, Conan or RubyGems group serves
 
 Status: accepted. Local macOS ARM64 evidence with real PostgreSQL, stock
 dart, stock ansible-galaxy and stock SwiftPM; no native Linux replay yet.
@@ -46,8 +46,17 @@ the group's ownership rules.
 5. **Bounds.** The feed reads each hosted member's next rows by its own path
    index and merges them, a batch larger than the number of members, so a
    page always ends past a whole path and resumes from the last path it
-   listed. Ownership is decided once per package in a page, and once per
-   archive in a RubyGems group.
+   listed. Ownership is cached per batch so that skipped paths cannot
+   grow the cache indefinitely.
+6. **Conan.** The hosted owner of the recipe name (ADR 0099) supplies
+   every file under `conan/`. A page can cut across a revision. Within
+   the same database snapshot, look up the requested files and the
+   possible recipe and binary siblings for each owner's entries. This
+   costs at most eight distinct paths per entry and one dependency query
+   per selected owner. Apply the same manifest and parent recipe checks
+   as native downloads. Only complete revisions carry metadata. An
+   incomplete revision contributes withdrawals without digests or file
+   metadata. Content fetches repeat the checks under current policy.
 
 ## Consequences
 

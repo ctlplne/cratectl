@@ -292,32 +292,16 @@ FROM cratectl.retrievals r WHERE repository=$1 AND starts_with(path,$3)
 // conanCompleteRevisions lists the revisions at a listing whose manifest and
 // every file it bound are among entries.
 func conanCompleteRevisions(entries []ConanEntry, at conanpkg.Location) map[string]bool {
-	files := map[string]map[string]string{}
-	manifests := map[string]map[string]string{}
-	for _, e := range entries {
-		l := e.Location
-		if l.Reference != at.Reference || l.PackageID != at.PackageID || at.PackageID != "" && l.Revision != at.Revision {
+	complete := map[string]bool{}
+	for l := range conanRevisionsByManifest(entries) {
+		if l.Reference != at.Reference || l.PackageID != at.PackageID {
 			continue
 		}
-		id := l.Revision
-		if at.PackageID != "" {
-			id = l.PackageRevision
+		if at.PackageID == "" {
+			complete[l.Revision] = true
+		} else if l.Revision == at.Revision {
+			complete[l.PackageRevision] = true
 		}
-		if files[id] == nil {
-			files[id] = map[string]string{}
-		}
-		files[id][l.File] = e.Digest
-		if l.File == conanpkg.ManifestFile {
-			manifests[id] = e.File.Revision
-		}
-	}
-	complete := map[string]bool{}
-	for id, bound := range manifests {
-		ok := true
-		for name, digest := range bound {
-			ok = ok && files[id][name] == digest
-		}
-		complete[id] = ok
 	}
 	return complete
 }
