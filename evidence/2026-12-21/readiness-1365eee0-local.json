@@ -1,0 +1,146 @@
+{
+  "as_of": "2026-12-21",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "branch": "main",
+  "starting_commit": "9a26973dfa4970e620123197f2048354372ccf1e",
+  "candidate": "1365eee0e8667c93f124cd4cbb077283c248504c",
+  "ledger_commit": "517f0137562531662535dd00ff80ffad2e89634a",
+  "binary_sha256": {
+    "cratectl": "76e6b89aa2797e778f1216d74d16fd985b9fb72297c810381892754e223556cf",
+    "cratectld": "8ac2f73d39925454c8e9d885e688ed56499840bcc416525d52d08a12a392b87f"
+  },
+  "progress": {
+    "implementing": 177,
+    "verified": 232,
+    "planned": 38,
+    "implemented": 3
+  },
+  "unfinished": 218,
+  "verdicts": {
+    "assisted_design_partner": {
+      "status": "not qualified",
+      "basis": "One macOS host with temporary databases and a local S3-compatible gateway exercised selected operator journeys. No accepted campaign covers these new changes or verifies recovery on the intended assisted deployment."
+    },
+    "ordinary_operator": {
+      "status": "not qualified",
+      "basis": "Credential recovery was exercised with a preconfigured administrator. Blank installation, supported package installation, full upgrade and offline recovery remain unqualified on this candidate."
+    },
+    "enterprise": {
+      "status": "not qualified",
+      "basis": "The mandatory security and packaging gates report incomplete qualification. Native operating systems, separate hosts, representative load and managed provider recovery remain open."
+    }
+  },
+  "deployment": "One macOS ARM64 host, disposable PostgreSQL 16.15 on loopback 35432, local filesystem and stock Versity Gateway 1.12.0 on loopback 38443. Stock curl 8.7.1 checks the test-owned bucket. The collection test uses the registry handler in process and two ordinary candidate worker processes. The service credential restart test separately uses the real CLI and HTTPS daemon. The race detector covers Go test code and linked libraries.",
+  "tools": {
+    "Go": "1.27.5",
+    "PostgreSQL": "16.15",
+    "curl": "8.7.1",
+    "Versity Gateway": "1.12.0"
+  },
+  "evidence": [
+    {
+      "evidence": "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json",
+      "sha256": "2ce8be6fffa92bbab8373e0d94d7d87e58e3725438c0bc847a77203dd7f4a7f6",
+      "candidate": "83afd86d943db3a10130b8f67b595a17d9fc61b5"
+    },
+    {
+      "evidence": "evidence/2026-12-21/cran-group-0949ba08-local.json",
+      "sha256": "85815909f28eda373efa6d5d6b7e336f9fec93f3f8c8e667b56bac1a7b3657cf",
+      "candidate": "0949ba084a217836578def20dfca00deea82b80b"
+    },
+    {
+      "evidence": "evidence/2026-12-21/architecture-checks-c78cf997-local.json",
+      "sha256": "8fdac3b07f6e778687258621a606de1e3cc9416cc38d97ee03b4e3acc4894228",
+      "candidate": "c78cf99750a5e82f37b79185f08fd9112fa8859c"
+    },
+    {
+      "evidence": "evidence/2026-12-21/go-purge-batch-c508c2c2-local.json",
+      "sha256": "833d2561c0b98e432447ada7f2604f593bfb3f9013306729f91c3e767f53390c",
+      "candidate": "c508c2c2840b74b45bc78bca46cef96dfa3b3d02"
+    },
+    {
+      "evidence": "evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json",
+      "sha256": "4e13ceac042eeff2c231bec0cb3a9fd4c2022a8d1dfbb221eee5ffa5c90f9380",
+      "candidate": "d7a003e4be096031d1f6c24a100bc170bf4637d4"
+    },
+    {
+      "evidence": "evidence/2026-12-21/go-collection-worker-loss-1365eee0-local.json",
+      "sha256": "f71aa9f8843e98e7470a1d6ce9d5f91daf67ca81bc61aa04d89387ff17387d0a",
+      "candidate": "1365eee0e8667c93f124cd4cbb077283c248504c"
+    }
+  ],
+  "earlier_evidence": {
+    "path": "evidence/2026-12-21/readiness-aa4cd674-local.json",
+    "sha256": "17af272ba79e6f4f0ae1ae48b43e7134202a84f71519e19dc84efca0311eac89"
+  },
+  "open_defect_records": {
+    "DEFECT.0122": "GitHub ARM durable-jobs journey fails after68assertions; raw failure detail was not collected",
+    "DEFECT.0126": "Stock Go1.27.3 retains an unexpected ZIP sum after rejection; controlled retry extracts altered inert bytes on all three native hosts",
+    "DEFECT.0149": "macOS ARM64 NuGet SDK reads a different number of dependencies from HTTP registration and the original Nuspec for a supplementary Unicode flag case"
+  },
+  "open_defect_scope": "Explicitly open defect records across the project. Local repairs also require accepted replay. No claim these three issues reproduced on this build.",
+  "external_inputs": {
+    "LEGAL.GRANT": "Owner-approved cratectl Additional Use Grant before distribution",
+    "QUAL.PAID-COMPARISON": "Licensed self-managed benchmark systems",
+    "QUAL.LARGE-PROFILE": "Independent hosts and standard/large capacity",
+    "QUAL.WINDOWS": "A Windows host (amd64 and arm64) for native CLI and package-client qualification",
+    "OPS.CLUSTER": "Independent hosts and an HA PostgreSQL for multi-host HA, database failover and partition runs",
+    "FMT.AI-EDITOR-EXTENSIONS": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+    "FMT.SKILLS": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API)."
+  },
+  "other_owner_decisions": [
+    "Hex remains owner-gated.",
+    "Pushing a new candidate, dispatching CI and publishing releases require owner authority. No remote state was changed."
+  ],
+  "comparisons": "No licensed self-managed comparison in this checkpoint. Local timings cover one inventory, one client and a maximum-size purge request. No standard-profile, parity or superiority claim.",
+  "gates": {
+    "candidate": {
+      "build": "pass",
+      "architecture_and_integration_vet": {
+        "exit_code": 0,
+        "sha256": "304484513d28c8fcf6a7c9cd5fec70d681f129835aa641ca81348b1cf72e66a8",
+        "command": "python3 scripts/check_architecture.py && go vet -tags=integration ./internal/store ./internal/server"
+      },
+      "make security": {
+        "exit_code": 2,
+        "sha256": "1a63ad8cf8983f0aa04bf685f63813d7967d0db1fa44c2cdbf3539e510064da7",
+        "observed": "Security campaign is not yet complete; see docs/qualification/remaining.json"
+      },
+      "make packaging": {
+        "exit_code": 2,
+        "sha256": "b65b226188984b62ba524ede630406993f011e566e05f147a04af350e5f0eae6",
+        "observed": "Release packaging is not yet qualified; see docs/qualification/remaining.json"
+      }
+    },
+    "closest_project_checks": {
+      "candidate": "d7a003e4be096031d1f6c24a100bc170bf4637d4",
+      "checks": {
+        "make lint": {
+          "exit_code": 0,
+          "sha256": "4a78c7feef2701a64aea1bd72587c2f14673c8bdd41747f8931039eb12dc0978"
+        },
+        "make test": {
+          "exit_code": 0,
+          "sha256": "35cc5122ae0edeb469478ace2a9b426c5523ff328a41034cdd80df80717029fb",
+          "go_packages_reporting_ok": 50,
+          "cached": 48
+        },
+        "make race": {
+          "exit_code": 0,
+          "sha256": "d988f490d5c529e1eb4a75aadae61e718712df028904cf090dc6752547b130ed",
+          "go_packages_reporting_ok": 50,
+          "cached": 48
+        }
+      },
+      "evidence": "evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json",
+      "limits": "The only later Go change was the worker interruption integration test. The full integration and conformance suites remain unqualified at the new commit."
+    },
+    "scope": "Seven focused integration tests on 1365eee0 passed in ordinary and race modes. Prior results remain bound to their own commits. No skips counted."
+  },
+  "next_local_work": [
+    "Exercise service credential rotation under concurrent deployment changes and test revocation for other sign-in sessions.",
+    "Exercise an interrupted bucket deletion, larger mixed retention data and additional stock package graphs. Continue independent implementation and conformance work while owner inputs remain open."
+  ],
+  "cleanup": "Removed the clean detached worktree and the run-specific build cache and scratch files (4,366,880 KiB before cleanup) after retaining digests and outcomes. No container or image was created by this checkpoint. Kept the pre-existing project PostgreSQL installation and shared tools. No sibling resources changed."
+}

@@ -11,6 +11,10 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Readiness at `1365eee0`](evidence/2026-12-21/readiness-1365eee0-local.json)
+  records the exact build and separate assisted, ordinary operator and
+  enterprise verdicts. All three remain unqualified. The temporary
+  checkout and its 4.2 GiB of build and test files were removed.
 - [Worker loss at `1365eee0`](evidence/2026-12-21/go-collection-worker-loss-1365eee0-local.json)
   passed seven scoped tests in ordinary and race modes. After the worker
   died between physical deletion and result commit, its replacement
