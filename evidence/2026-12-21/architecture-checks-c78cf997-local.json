@@ -1,0 +1,48 @@
+{
+  "candidate": "c78cf99750a5e82f37b79185f08fd9112fa8859c",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "c78cf99750a5e82f37b79185f08fd9112fa8859c",
+    "sha256": {
+      "cratectl": "031bffd31731e9ad594525218cf5abd55a2258612d0bf046d619f3e840e5cf53",
+      "cratectld": "2b8481e591972144829339577af868259cb2f7138b803e745462804f76530965"
+    }
+  },
+  "changes_from_group_replay": [
+    "scripts/check_architecture.py",
+    "scripts/test_architecture.py"
+  ],
+  "checks": {
+    "make lint": {
+      "exit_code": 0,
+      "sha256": "d40d19c531ab7b62c2fda82c5009c3792b2a8510d86ea689ee56be922d19ba75",
+      "python_suites": 55
+    },
+    "make test": {
+      "exit_code": 0,
+      "sha256": "666bce092816485e132a0d7235f2841a0801dceed3e09eeb22912f0acaaa2b37",
+      "go_packages_reporting_ok": 50,
+      "no_test_files": 6
+    },
+    "make race": {
+      "exit_code": 0,
+      "sha256": "0880279530803e1da7503c3457aa4aff57ed04acc55b1081218823b761cf75a8",
+      "go_packages_reporting_ok": 50,
+      "no_test_files": 6
+    }
+  },
+  "limits": [
+    "Separate clean commit after the integration runs. Architecture checks require both a registered integration-only test file and restricted build tags. Tests cover missing or broadened tags, other filenames, production files and crypto imports.",
+    "Go package-level outcomes only. Cases without tests and skips are not counted. No whole integration, conformance, security or packaging verdict."
+  ],
+  "first_observations": "evidence/2026-12-21/cran-group-first-observations.json",
+  "group_replay": "0949ba084a217836578def20dfca00deea82b80b"
+}

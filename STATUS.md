@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [CRAN group ownership at `0949ba08`](evidence/2026-12-21/cran-group-0949ba08-local.json)
+  passed 11 scoped tests in each mode. Stock R fetched a mixed graph
+  through the group before and after restart. Source, macOS and Windows
+  archives share one hosted owner. A hosted publication invalidates an
+  earlier mirror selection. [The architecture fix at `c78cf997`](evidence/2026-12-21/architecture-checks-c78cf997-local.json)
+  passed build, lint, unit and race checks. The [initial findings](evidence/2026-12-21/cran-group-first-observations.json)
+  are retained. Linux and native Windows replay remain open.
 - [Conda and CRAN lifecycle at `83afd86d`](evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json)
   passed 27 focused integration tests in each of ordinary and race mode
   on macOS arm64. Stock R and micromamba checked retirement, restore

@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-21",
+  "missing_channel": {
+    "base": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
+    "scope": "New process test on the original daemon before group binary support.",
+    "observed": "GET combined/bin/windows/contrib/4.6/PACKAGES returned 404, expected 200",
+    "sha256": "7b0a48f542e25f5dc5bcd98867aaab6adf063a511e145b5a5c1bdfd72a89111f"
+  },
+  "mirror_handoff": {
+    "base": "8fd57ea35fd3c314a2196ca6e5959015d014eaa5",
+    "scope": "Development tree with group binaries enabled before the final owner check. The integration test selects a proxy, publishes to a hosted member and checks response admission.",
+    "observed": "old mirror selection remained current after hosted publication <nil>",
+    "sha256": "bd91fbf2517e7cc763833e0e82c26c1601b41ace885d62f8ae4f08aa6fa84e5d"
+  },
+  "architecture": {
+    "base": "0949ba084a217836578def20dfca00deea82b80b",
+    "scope": "The production execution boundary rejected two new integration test files invoking curl and micromamba. Both test files have the integration build tag. No product code invoked an external client.",
+    "observed": "registry HTTP process may not invoke package/build execution",
+    "sha256": "46228033e21ef1284f51821caa254f8721ea48c29fcb24b2f6df8a52fbcc9cd3"
+  }
+}

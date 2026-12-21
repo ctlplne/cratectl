@@ -2384,6 +2384,26 @@
       "repair": "Bind the source on [::1]:38443 and the replica on 127.0.0.1:38443. For npm publication, use localhost with IPv6 first and disable family fallback. Disable package scripts and compare installed bytes.",
       "replay": "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json",
       "limits": "Scoped to the replication test fixtures. Linux and other stock clients remain open."
+    },
+    {
+      "id": "DEFECT.0235",
+      "summary": "A CRAN group could retain a mirror selection after a hosted member claimed the package during a read.",
+      "state": "repaired and replayed locally",
+      "candidate": "0949ba084a217836578def20dfca00deea82b80b",
+      "first_failure": "evidence/2026-12-21/cran-group-first-observations.json",
+      "repair": "Resolve retained ownership across channels and recheck membership, grants, owner and review inside the final proxy artifact transaction.",
+      "replay": "evidence/2026-12-21/cran-group-0949ba08-local.json",
+      "limits": "Local PostgreSQL and stock R. Native Linux replay and competing mirror changes remain open."
+    },
+    {
+      "id": "DEFECT.0236",
+      "summary": "The architecture check did not recognize two new integration-only lifecycle client fixtures.",
+      "state": "repaired and replayed locally",
+      "candidate": "c78cf99750a5e82f37b79185f08fd9112fa8859c",
+      "first_failure": "evidence/2026-12-21/cran-group-first-observations.json",
+      "repair": "Register the exact hosted and Conda lifecycle integration test paths. Test untagged and widened build constraints, production filenames and the crypto boundary.",
+      "replay": "evidence/2026-12-21/architecture-checks-c78cf997-local.json",
+      "limits": "Clean local lint, unit and race targets passed. Full campaign remains open."
     }
   ]
 }

@@ -8,6 +8,7 @@
   },
   "next": [
     "Full owner-amendedGOAL4.1 stays active:all450 capabilities/41families/14exportcases/7environments/alllater stages. Excludedtrstctl CA/vault/issuer/signing-platform scope stays excluded; artifact verification/external adapters/own accessTLS required.",
+    "2026-12-21. Replay 0949ba08 CRAN source and binary groups on Linux, including ownership changes during reads. The architecture-only follow-up c78cf997 passed build, lint, unit and race checks locally.",
     "2026-12-21. Replay the two hosted CRAN and Conda collection journeys and fixed-port two-installation fixtures from 83afd86d on both native Linux architectures. The 27 local ordinary and race checks are scoped evidence only.",
     "2026-12-21. The accepted 7f7b1b9 main workflow verifies Conda and CRAN authorization on Linux amd64 and arm64. Its separate hosted and proxy workflows for those formats were unselected. The current ledger has 232 verified, 177 implementing, 38 planned and 3 implemented pending verification. Historical totals below apply only to their own reviews.",
     "2026-12-21. Local replays at be60b36b, aa4cd674 and 8aab783b cover live Go export, scheduled purge, worker expiry, inventory handoff, release retention and collection on a local S3-compatible bucket. Replay DEFECT.0232 and DEFECT.0233 on Linux. Exercise abrupt worker loss during removal and measure selection at scale.",
@@ -1369,6 +1370,24 @@
       "Scoped local integration. Native Linux replay on both architectures, production datasets and the final common candidate remain open.",
       "R read prebuilt archive fixtures. No native Windows run, ABI qualification or package installation. The Conda solver targets linux-64 on a macOS host. No package scripts executed in the new journeys.",
       "Other replication clients and external environments have not been replayed against this fixture change. No full integration, conformance, release or comparator claim."
+    ]
+  },
+  "cran_group_local_checkpoint": {
+    "candidate": "0949ba084a217836578def20dfca00deea82b80b",
+    "capabilities": [
+      "FMT.CRAN.GROUP",
+      "FMT.CRAN.PROXY",
+      "FMT.CRAN.HOSTED",
+      "FMT.CRAN.LIFECYCLE",
+      "FMT.CRAN.SEARCH"
+    ],
+    "evidence": [
+      "evidence/2026-12-21/cran-group-0949ba08-local.json"
+    ],
+    "limits": [
+      "The mirror requires the SHA-256-bearing DCF catalog. No historical proxy, binary proxy, remote public mirror or serialized index claim.",
+      "Stock R downloaded inert package archives. Native Windows installation, ABI compatibility, additional R series, multiple changing mirrors, large groups and Linux replay remain open.",
+      "Scoped replay only. The initial architecture check rejected two integration client fixtures. Its correction and later gate results have their own candidate."
     ]
   }
 }
