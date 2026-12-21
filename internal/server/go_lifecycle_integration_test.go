@@ -17,6 +17,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/jackc/pgx/v5"
 )
 
 // A hosted Go version's ZIP, go.mod and info are one lifecycle unit for
@@ -225,5 +226,38 @@ func TestGoModuleHostedLifecycleWithStockGo(t *testing.T) {
 	}
 	if got, err := download("v1.1.0"); err != nil || !bytes.Equal(got, archives["v1.1.0"]) {
 		t.Fatal("restored retained version bytes", err)
+	}
+
+	// Only the oldest version remains retired. A purge may close its
+	// coordinates even though another repository still owns identical bytes.
+	owner, err := pgx.Connect(ctx, p.ownerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	tag, err := owner.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET changed_at=clock_timestamp()-interval '2 hours' WHERE tenant=$1 AND repository=$2 AND deleted`, p.source.Tenant, retainedRepo)
+	if err != nil || tag.RowsAffected() != 3 {
+		t.Fatal("age retained version", tag, err)
+	}
+	purgeURL := "/api/v1/repositories/" + retainedRepo + "/purges"
+	purge := store.PurgeRequest{RetiredSeconds: 3600, MaxTargets: 5, Reason: "collect the oldest Go version", DryRun: true}
+	w = api("POST", purgeURL, purge, "")
+	var plan store.PurgePlan
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil || len(plan.Items) != 3 {
+		t.Fatal("preview", w.Code, w.Body.String())
+	}
+	purge.DryRun, purge.PreviewDigest = false, plan.Digest
+	if w = api("POST", purgeURL, purge, "go-life-purge"); w.Code != 200 {
+		t.Fatal("purge", w.Code, w.Body.String())
+	}
+	if got := versions(); got != module+" v1.1.0 v1.2.0" {
+		t.Fatal("versions after purge", got)
+	}
+	if _, err := download("v1.0.0"); err == nil {
+		t.Fatal("downloaded a purged version")
+	}
+	proxied = repo
+	if got, err := download("v1.0.0"); err != nil || !bytes.Equal(got, archives["v1.0.0"]) {
+		t.Fatal("live copy changed after purge", err)
 	}
 }

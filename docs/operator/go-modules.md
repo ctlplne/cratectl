@@ -119,6 +119,17 @@ and every representation. A retired version cannot be published again, and
 an identical upload is not replayed for it; restoring requires the exact
 retained bytes.
 
+Purge a version only after retiring **all three** paths. Use the
+[repository purge procedure](../adr/0156-purge-retired-content.md) and
+set `max_targets` to at least 3. Both manual and scheduled purges count
+paths. The planner selects complete versions in escaped prefix order,
+rounds the limit down to whole triples and reports `more` if another
+eligible version exists. It counts retired paths in partial versions
+under `skipped.incomplete`. A hold on one path protects all three, and
+the youngest retirement must meet the requested age. After purge the
+version cannot be restored. Inventory and CAS reclamation are separate
+steps and retain shared bytes while any other reference needs them.
+
 Protocol and authentication: [official Go module reference](https://go.dev/ref/mod).
 The [architecture record](../adr/0044-go-module-publication.md) explains admission
 and the separate proxy/group requirements.

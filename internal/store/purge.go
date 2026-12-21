@@ -55,8 +55,8 @@ type PurgeItem struct {
 }
 
 // PurgePlan is the exact selection an apply marks. Skipped counts retired
-// content left alone: held, or retired more recently than the request
-// allows. More reports eligible content beyond MaxTargets.
+// paths left alone due to a hold, recent retirement or incomplete Go
+// version. More reports content beyond the applicable scan or target limit.
 type PurgePlan struct {
 	Repository     string         `json:"repository"`
 	RetiredSeconds int64          `json:"retired_seconds"`
@@ -83,38 +83,60 @@ func purgePreview(ctx context.Context, tx pgx.Tx, i Identity, repo string, r Pur
 	if record.Format == "oci" || record.Mode != "hosted" {
 		return out, ErrPurgeInput
 	}
+	if record.Format == "go" {
+		e = selectGoPurge(ctx, tx, r, &out)
+	} else {
+		e = selectPathPurge(ctx, tx, r, &out)
+	}
+	if e != nil {
+		return out, e
+	}
+	raw, e := json.Marshal(struct {
+		Repository string      `json:"repository"`
+		Retired    int64       `json:"retired_seconds"`
+		Items      []PurgeItem `json:"items"`
+	}{repo, r.RetiredSeconds, out.Items})
+	if e != nil {
+		return out, e
+	}
+	out.Digest = crypt.Digest(raw)
+	return out, nil
+}
+
+func selectPathPurge(ctx context.Context, tx pgx.Tx, r PurgeRequest, out *PurgePlan) error {
+	repo := out.Repository
 	// A bounded scan: enough candidates to find MaxTargets eligible ones
 	// among held and recent retirements.
 	rows, e := tx.Query(ctx, `SELECT l.path FROM cratectl.artifact_lifecycle l WHERE l.repository=$1 AND l.deleted AND l.purged_at IS NULL ORDER BY l.path LIMIT $2`,
 		repo, 10*r.MaxTargets+1)
 	if e != nil {
-		return out, e
+		return e
 	}
 	var paths []string
 	for rows.Next() {
 		var p string
 		if e = rows.Scan(&p); e != nil {
 			rows.Close()
-			return out, e
+			return e
 		}
 		paths = append(paths, p)
 	}
 	e = rows.Err()
 	rows.Close()
 	if e != nil {
-		return out, e
+		return e
 	}
 	if len(paths) > 10*r.MaxTargets {
 		paths, out.More = paths[:10*r.MaxTargets], true
 	}
 	var cutoff time.Time
 	if e = tx.QueryRow(ctx, `SELECT clock_timestamp()-make_interval(secs=>$1)`, float64(r.RetiredSeconds)).Scan(&cutoff); e != nil {
-		return out, e
+		return e
 	}
 	for _, p := range paths {
 		state, e := artifactStateInTx(ctx, tx, repo, p)
 		if e != nil {
-			return out, e
+			return e
 		}
 		switch {
 		case state.Held:
@@ -130,20 +152,11 @@ func purgePreview(ctx context.Context, tx pgx.Tx, i Identity, repo string, r Pur
 		}
 		var size int64
 		if e = tx.QueryRow(ctx, `SELECT size FROM cratectl.artifacts WHERE repository=$1 AND path=$2 AND digest=$3`, repo, p, state.Digest).Scan(&size); e != nil {
-			return out, e
+			return e
 		}
 		out.Items = append(out.Items, PurgeItem{Path: p, Digest: state.Digest, Size: size, Revision: state.Revision, RetiredAt: state.ChangedAt.UTC()})
 	}
-	raw, e := json.Marshal(struct {
-		Repository string      `json:"repository"`
-		Retired    int64       `json:"retired_seconds"`
-		Items      []PurgeItem `json:"items"`
-	}{repo, r.RetiredSeconds, out.Items})
-	if e != nil {
-		return out, e
-	}
-	out.Digest = crypt.Digest(raw)
-	return out, nil
+	return nil
 }
 
 // PurgeRetired previews a purge, or applies an exact previewed one: each
