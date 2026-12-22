@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-22",
+  "profile": "scripts/profile_search.py, 1,000,000 artifacts, two runs one after the other on a shared workstation",
+  "load_average": "42 to 70 on 10 logical CPUs, from other projects",
+  "before": {
+    "reader: one match": 591.8,
+    "reader: no match": 462.0,
+    "reader: common term (lib-1)": 465.1,
+    "reader: every artifact (.jar)": 1808.0,
+    "reader: digest prefix": 930.9,
+    "reader: ten pages of .jar": 2517.0,
+    "reader: every page of lib-1": 594.6,
+    "admin: one match": 539.0,
+    "admin: no match": 619.3,
+    "admin: common term (lib-1)": 694.8,
+    "admin: every artifact (.jar)": 1645.7,
+    "admin: digest prefix": 716.8,
+    "admin: ten pages of .jar": 2776.3
+  },
+  "first_version": {
+    "reader: one match": 710.1,
+    "reader: no match": 519.0,
+    "reader: common term (lib-1)": 580.0,
+    "reader: every artifact (.jar)": 2454.3,
+    "reader: digest prefix": 838.9,
+    "reader: ten pages of .jar": 1674.1,
+    "reader: every page of lib-1": 982.7,
+    "admin: one match": 1826.3,
+    "admin: no match": 1993.9,
+    "admin: common term (lib-1)": 2228.3,
+    "admin: every artifact (.jar)": 3402.3,
+    "admin: digest prefix": 1948.1,
+    "admin: ten pages of .jar": 2888.5
+  },
+  "decision": "Administrators looked about three times slower with the first version, which the load alone may explain. The shipped version keeps the earlier query for every caller without a path selector, so it was not profiled again.",
+  "limits": [
+    "Too noisy for a performance claim.",
+    "The speed of a selected caller's search in a large tenant was not measured."
+  ]
+}

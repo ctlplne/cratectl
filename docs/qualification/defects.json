@@ -2568,12 +2568,12 @@
     },
     {
       "id": "DEFECT.0253",
-      "summary": "The campaign at 677c1f1 failed in the test harness: HTTPS pairs on Linux used an address their certificate does not name, and two tests expected ml-repository replicas to be refused.",
+      "summary": "The campaign at 677c1f1 failed in the test harness: HTTPS pairs on Linux used an address their certificate does not name, and two tests expected ml-repository replicas to be refused. At 38eca4b1 one more journey failed: Dart refuses to send a token to 127.0.0.2 over HTTP.",
       "state": "repaired locally, Linux CI replay pending",
       "candidate": "677c1f1f906a08e2fc8da52e95090e4a06b05ab6",
       "first_failure": "evidence/2026-12-22/ci-677c1f1-first-failures.json",
-      "repair": "HTTPS pairs keep ::1, and only plain HTTP pairs use 127.0.0.2 on Linux. The two tests name an unknown format.",
-      "replay": null,
+      "repair": "HTTPS pairs keep ::1, and only plain HTTP pairs use 127.0.0.2 on Linux. The two tests name an unknown format. The Dart journey keeps ::1 as well.",
+      "replay": "evidence/2026-12-22/ci-38eca4b-first-failure.json",
       "limits": "Fixture defects introduced by the repair of DEFECT.0249 and by ADR 0234."
     }
   ]

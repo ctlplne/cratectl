@@ -1,0 +1,32 @@
+{
+  "candidate": "38eca4b1d5a6f841cae401d1005a5207c3cc95d7",
+  "date": "2026-12-22",
+  "run_id": 51062278229,
+  "whole_accepted": false,
+  "jobs": {
+    "amd64": {
+      "job_id": 157663419207,
+      "log_sha256": "d61554ac091a2686676330258aa1dec153be828347c328b82b41d8ae9b2b6ec3",
+      "server": "793 passed, 1 failed in each phase",
+      "conformance_steps": "passed, both Maven steps through the mirror"
+    },
+    "arm64": {
+      "job_id": 157663419290,
+      "log_sha256": "17164238dd4dea1cc8530f6e0de0cc76c8d06ea694a618d5358a307d1d94735b",
+      "server": "784 passed, 1 failed in each phase"
+    }
+  },
+  "failure": {
+    "test": "TestReplicationAcrossInstallationsPubPackagesWithStockDart",
+    "message": "dart pub token add http://127.0.0.2:38443: insecure repositories cannot use authentication",
+    "cause": "Dart sends a token over plain HTTP to localhost, 127.0.0.1 and ::1 only. The repair of DEFECT.0249 had moved the source to 127.0.0.2."
+  },
+  "also": "GitHub cancelled the darwin-arm64 source and unit job without assigning a runner. The other 18 workflows passed.",
+  "container_replay": {
+    "platform": "Ubuntu 24.04 arm64 container",
+    "passed": 17,
+    "log_sha256": "4560f17c603df56cd9af4d7b47d6158e65485f5e452ce6df64c5e8d05a8a4242",
+    "note": "Covers HTTP, HTTPS and Dart pairs with the pinned Dart 3.14.2, from the repair before it was committed."
+  },
+  "product_defects": 0
+}
