@@ -1,0 +1,58 @@
+{
+  "defect": "DEFECT.0240",
+  "date": "2026-12-21",
+  "development_base": "c7eb15d6f21a4c14d125d5793007dafe71313403",
+  "qualification": false,
+  "source": "Development changes on main including the initial adapter. The exact intermediate source trees were not retained.",
+  "observations": [
+    {
+      "run": "editor-store-before-vsix",
+      "outcome": "Source changed while vet ran. Excluded from qualification.",
+      "log_sha256": "59f827aa289e299146c00992246585c97764d0b59def9d9a345ed807a8b6fa09"
+    },
+    {
+      "run": "editor-hosted-group-dev",
+      "outcome": "Repeated against stable working files. Development only.",
+      "log_sha256": "d362e2f3464464967a56db625ee238ad20dfba7c94c1847c155a252f4e102253"
+    },
+    {
+      "run": "vsx-client-first",
+      "outcome": "The explicit HTTPS proxy setting produced no requests at the gateway. The command exited 1. Removed the redundant proxy URL and kept the disposable client authentication setting.",
+      "log_sha256": "46a948d623512d13d78a952014008b0c9acbc61ba8ba3a261fbae0c99d5e465c"
+    },
+    {
+      "run": "vsx-client-direct",
+      "outcome": "The first authenticated installation read both manifests and attempted each archive six times. The CLI exited 1.",
+      "log_sha256": "162f687ca9525e423c5e5d4600fdb59a21c9e47f74705cb73ca47d542bca165c"
+    },
+    {
+      "run": "vsx-install-before",
+      "outcome": "The gateway passed the editor operation query through to a handler that returned 404. The isolated regression reproduced the failure.",
+      "log_sha256": "64205d002393b9cbc6a6179a44d20572095aa40db0d5f410d9fcba7398624b1b"
+    },
+    {
+      "run": "vsx-client-intent",
+      "outcome": "Allowing the operation query fixed the isolated test. The test still incorrectly required identical installed package.json bytes.",
+      "log_sha256": "5db0e37509926d4807a9378a4537bcefbd7dd1386dd37cded1d5db72e037a5af"
+    },
+    {
+      "run": "vsx-wire-dev",
+      "outcome": "Compared the responses with the original bytes. The editor added its metadata field to the installed JSON. Both tests passed.",
+      "log_sha256": "fb56d6072f521c993ce7d47adf7ed051765175e359c784500e5233e5cd86a9a8"
+    },
+    {
+      "run": "vsx-update-dev",
+      "outcome": "The editor downloaded both reviewed updates. The hosted and group cases passed.",
+      "log_sha256": "3bd31a450bd75ab09442b36ea782bac62bd0c2b0c3e1bf88675c5402b8afb442"
+    },
+    {
+      "run": "vsx-retry-dev",
+      "outcome": "Three truncated responses left no partial helpers installation. Retrying with the original profile worked. A separate pull replica install and group upgrade passed.",
+      "log_sha256": "ca52afba7c56829a6533971b439bca6ac25c22578f9b9f5dcf4438080c211875"
+    }
+  ],
+  "repair": "467e3adf11a431a3094e7576d90b427c416f0a45",
+  "replay": "evidence/2026-12-22/vsix-248e9b5c-local.json",
+  "protocol_reference": "https://github.com/microsoft/vscode/blob/main/src/vs/platform/extensionManagement/common/extensionGalleryService.ts",
+  "limits": "Only bounded observations and log digests retained. The committed replay is authoritative."
+}

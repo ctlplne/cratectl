@@ -1,0 +1,161 @@
+{
+  "candidate": "248e9b5cc35adeb2a65389a4d0076d98e1e5eec6",
+  "date": "2026-12-22",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "248e9b5cc35adeb2a65389a4d0076d98e1e5eec6",
+    "sha256": {
+      "cratectl": "b7ad72ce68841cf7a1a78db744ae5626ff932cc430bef64e24276e0ea1455b53",
+      "cratectld": "60ddba50426eab13ddffb072070f2f5ca685509a4c68dbdc543d3c897b39e40b"
+    }
+  },
+  "integration": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,vsce -run '^(TestVSIXPublicationAndVisibility|TestVSIXGroupOwnerAndPins|TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets|TestJetBrainsPublicationAndDiscovery|TestJetBrainsGroupOwnershipAndReview|TestJetBrainsConcurrentPublication|TestJetBrainsReleasePromotion|TestJetBrainsPrivateGalleryProxy|TestVSIXReplicationPull|TestVSIXReplicationPush|TestVSIXReplicaRebuildsDescriptor|TestVSIXRepositoryLifecycle|TestVSIXReleasePromotion|TestVSIXConcurrentPublication|TestVSCEPackageDescriptor|TestVSCodiumPrivateGallery|TestVSCodiumGroupUpdate|TestVSCodiumReplica|TestVSCodiumInterruptedDownload|TestJetBrainsPluginReplicationPull|TestJetBrainsPluginReplicationPush|TestJetBrainsPluginRepositoryLifecycle|TestJetBrainsProxyRestartsAndSharesOneRetry)$' ./internal/server",
+      "passed": [
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestJetBrainsGroupOwnershipAndReview",
+        "TestJetBrainsConcurrentPublication",
+        "TestJetBrainsReleasePromotion",
+        "TestJetBrainsPrivateGalleryProxy",
+        "TestJetBrainsProxyRestartsAndSharesOneRetry",
+        "TestJetBrainsPluginReplicationPull",
+        "TestJetBrainsPluginReplicationPush",
+        "TestVSIXReplicationPull",
+        "TestVSIXReplicationPush",
+        "TestVSIXReplicaRebuildsDescriptor",
+        "TestVSCEPackageDescriptor",
+        "TestVSCodiumPrivateGallery",
+        "TestVSCodiumGroupUpdate",
+        "TestVSCodiumReplica",
+        "TestVSCodiumInterruptedDownload",
+        "TestVSIXPublicationAndVisibility",
+        "TestVSIXConcurrentPublication",
+        "TestVSIXGroupOwnerAndPins",
+        "TestVSIXRepositoryLifecycle",
+        "TestVSIXReleasePromotion"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 59.0,
+      "sha256": "ee9378496fd1637c479eab891aac2476299a494552ded71fe359e1439aa293f0",
+      "truncated_responses": 3
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,vsce -race -run '^(TestVSIXPublicationAndVisibility|TestVSIXGroupOwnerAndPins|TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets|TestJetBrainsPublicationAndDiscovery|TestJetBrainsGroupOwnershipAndReview|TestJetBrainsConcurrentPublication|TestJetBrainsReleasePromotion|TestJetBrainsPrivateGalleryProxy|TestVSIXReplicationPull|TestVSIXReplicationPush|TestVSIXReplicaRebuildsDescriptor|TestVSIXRepositoryLifecycle|TestVSIXReleasePromotion|TestVSIXConcurrentPublication|TestVSCEPackageDescriptor|TestVSCodiumPrivateGallery|TestVSCodiumGroupUpdate|TestVSCodiumReplica|TestVSCodiumInterruptedDownload|TestJetBrainsPluginReplicationPull|TestJetBrainsPluginReplicationPush|TestJetBrainsPluginRepositoryLifecycle|TestJetBrainsProxyRestartsAndSharesOneRetry)$' ./internal/server",
+      "passed": [
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestJetBrainsGroupOwnershipAndReview",
+        "TestJetBrainsConcurrentPublication",
+        "TestJetBrainsReleasePromotion",
+        "TestJetBrainsPrivateGalleryProxy",
+        "TestJetBrainsProxyRestartsAndSharesOneRetry",
+        "TestJetBrainsPluginReplicationPull",
+        "TestJetBrainsPluginReplicationPush",
+        "TestVSIXReplicationPull",
+        "TestVSIXReplicationPush",
+        "TestVSIXReplicaRebuildsDescriptor",
+        "TestVSCEPackageDescriptor",
+        "TestVSCodiumPrivateGallery",
+        "TestVSCodiumGroupUpdate",
+        "TestVSCodiumReplica",
+        "TestVSCodiumInterruptedDownload",
+        "TestVSIXPublicationAndVisibility",
+        "TestVSIXConcurrentPublication",
+        "TestVSIXGroupOwnerAndPins",
+        "TestVSIXRepositoryLifecycle",
+        "TestVSIXReleasePromotion"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 198.362,
+      "sha256": "612364e21724df99d2af18c422f060b7d8cb6343db8880daff2cca9d403d3dc8",
+      "truncated_responses": 3
+    }
+  },
+  "gates": {
+    "make lint": {
+      "exit": 0,
+      "sha256": "9d3c534317e5b96c32aeef4de2266800fa875ddb26aef693b848dbe0343139fc"
+    },
+    "go vet -tags=integration,vsce ./internal/server ./internal/vsix ./internal/store ./internal/upstream": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "go test -v -count=1 -p=1 ./internal/vsix ./internal/store": {
+      "exit": 0,
+      "passed": 131,
+      "skipped": 0,
+      "sha256": "6585d99e476f32c3a6bcfdcb4a72c639e502d9d1ac43b5de9f2041cb35adacf3"
+    },
+    "go test -v -count=1 -p=1 -race ./internal/vsix ./internal/store": {
+      "exit": 0,
+      "passed": 131,
+      "skipped": 0,
+      "sha256": "711a2d93e3b8e17fc7215e08d51116455b6afdd586af435fa5f072a00c0eb90a"
+    }
+  },
+  "integration_date": "2026-12-21",
+  "first_observations": "evidence/2026-12-22/vsix-first-observations.json",
+  "console": "evidence/2026-12-21/console-ae0dca6f96.json",
+  "console_candidate": "467e3adf11a431a3094e7576d90b427c416f0a45",
+  "console_detail": "Chromium 156.0.8078.4 exercised hosted and group setup, review and denial on the development loopback profile. Five axe states, zero reported violations. Only tests and the public console report changed between candidates.",
+  "tools": {
+    "VSCodium": {
+      "version": "1.143.17232",
+      "commit": "c072cf642cbbadabefa22f39c58cc902a8b7427f",
+      "architecture": "arm64",
+      "url": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodium-darwin-arm64-1.143.17232.zip",
+      "zip_sha256": "ade8f5e0ebf47e5ea9e2478844f150c68e43def192b6f8be05d0329d25ec0917",
+      "verification": "SHA-256 and macOS codesign --verify --strict on the extracted app. Developer ID Application Baptiste Augrain (VC39D2VNQ7)."
+    },
+    "@vscode/vsce": "4.1.1",
+    "node": "26.0.0",
+    "curl": "8.7.1",
+    "JDK jar": "21.0.13"
+  },
+  "environment": [
+    "Set CRATECTL_VSCE and CRATECTL_CODIUM to absolute paths of the stock CLIs. Install vsce with npm --ignore-scripts --omit=optional. Use the project Go toolchain, JDK and scripts/native_db.py with PostgreSQL on 127.0.0.1:35432.",
+    "Set CRATECTL_QUALIFICATION_BIN_DIR to the clean build directory. Run the Go commands from the clean checkout, serially. HTTP fixtures use port 38443 on IPv4 and IPv6 loopback. Source and replica use separate test databases and storage on one Mac.",
+    "The test gateway uses HTTPS and an isolated profile with per-run proxy authorization. It strips this header and supplies a separate restricted registry reader."
+  ],
+  "native_commands": [
+    "vsce package --no-dependencies --allow-missing-repository --skip-license --out <private>/plugin.vsix",
+    "codium --user-data-dir <private-profile> --extensions-dir <private-extensions> --disable-telemetry --install-extension cratectl.helpers --force",
+    "codium <same options> --list-extensions --show-versions",
+    "codium <same options> --update-extensions"
+  ],
+  "observations": [
+    "Stock vsce packaged four inert snippet archives for each install test. Requesting cratectl.helpers alone also installed cratectl.base. The gateway checked the archive and manifest bodies against published bytes. The tests check the installed manifest fields apart from editor-added __metadata, versions and snippets.",
+    "Hosted and pull replica installs selected 1.10.0. The group served the dependency from another repository. The editor installed 1.9.0 while 1.10.0 awaited review. Approving both digests let the same profile update both packages to 1.10.0.",
+    "The test truncated the helpers archive by half. The command failed without a listed or installed helpers directory. After recovery the original profile installed both packages.",
+    "Anonymous gateway calls and a revoked member grant failed. Direct API checks include publication roles, token revocation, identical coordinates in two tenants, denied and pending digests, namespace owners, conditional and ranged responses, stale pins and limits.",
+    "Six conflicting requests with a shared idempotency key produced three identical successes, three conflicts and one journal event. A conflicting stage promotion left both target coordinates unchanged.",
+    "Push and pull copied four artifacts over HTTPS. The second pass reported four unchanged. Withdrawal selected the older version. Restore made the current version visible. Replica metadata was rebuilt from the archive.",
+    "Real CLI, daemon and worker processes exercised curl publication, search, manual retirement, restore, restart, scheduled retirement and collection with test ages advanced. Checks included discovery and asset bytes or refusal at each stage.",
+    "The run included JetBrains store, lifecycle, replication and proxy regressions and the console session. No IntelliJ client ran in this replay."
+  ],
+  "limits": [
+    "Only local macOS arm64. Microsoft VS Code, Cursor, Kiro, Devin, interactive browsing, signature services, platform variants, public upstreams and an operator-deployed gateway remain unverified.",
+    "Hosted, hosted-only group and pull replica client installations. No VSIX proxy at this candidate. Inert extensions only. No customer, production or independent host qualification.",
+    "Scoped tests and console workflow only. Full unit and race targets, integration, conformance, packaging, security, comparative and native cross-platform campaigns remain open at this candidate."
+  ],
+  "references": [
+    "https://github.com/VSCodium/vscodium/blob/master/docs/extensions.md",
+    "https://github.com/microsoft/vscode/blob/main/src/vs/platform/extensionManagement/common/extensionGalleryService.ts",
+    "https://code.visualstudio.com/api/references/extension-manifest",
+    "https://github.com/microsoft/vscode-vsce/blob/main/src/package.ts",
+    "https://docs.jfrog.com/artifactory/docs/ai-editor-extension-repositories"
+  ]
+}

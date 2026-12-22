@@ -6,10 +6,22 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
-## 2026-12-21 progress
+## 2026-12-22 progress
 
-232 capabilities are verified at their recorded candidates, 184 are
-implementing, 31 are planned and 3 are implemented pending verification.
+232 capabilities are verified at their recorded candidates, 190 are
+implementing, 25 are planned and 3 are implemented pending verification.
+
+- [Private VSIX galleries at `248e9b5c`](evidence/2026-12-22/vsix-248e9b5c-local.json)
+  passed 23 integration and 131 unit cases in each mode. VSCodium installed
+  an extension and its dependency, updated both through a group, installed
+  from a replica and recovered from a truncated archive.
+  [DEFECT.0240](evidence/2026-12-22/vsix-first-observations.json) affected
+  the editor's download query. [Chromium at `467e3adf`](evidence/2026-12-21/console-ae0dca6f96.json)
+  passed five axe checks. The [operator guide](docs/operator/vscode.md)
+  describes the gateway. VSIX proxying, Microsoft VS Code, Cursor,
+  Kiro, Devin and the full campaign remain open.
+
+## 2026-12-21 progress
 
 - [JetBrains recovery at `107bcf54`](evidence/2026-12-21/jetbrains-recovery-107bcf54-local.json)
   passed 12 cases in both modes. IntelliJ recovered from a truncated

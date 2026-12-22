@@ -2434,6 +2434,16 @@
       "repair": "Return an explicit bounded Content-Disposition filename with the distribution extension for each hosted or grouped download. Include plugin names and required dependency IDs in the XML.",
       "replay": "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
       "limits": "IntelliJ Community IC-252.28539.187 installed the explicitly named plugin and dependency from a hosted gallery, ordered group and pull replica. Requesting only the editor did not fetch its dependency. Other IDE builds, proxy and interactive updates remain open."
+    },
+    {
+      "id": "DEFECT.0240",
+      "summary": "The gallery rejected archive requests carrying the stock editor install or update query.",
+      "state": "repaired and replayed locally",
+      "candidate": "248e9b5cc35adeb2a65389a4d0076d98e1e5eec6",
+      "first_failure": "evidence/2026-12-22/vsix-first-observations.json",
+      "repair": "Accept exact install=true and update=true archive forms with or without the preceding redirect=true parameter. Reject unrelated and conflicting queries. See 467e3adf.",
+      "replay": "evidence/2026-12-22/vsix-248e9b5c-local.json",
+      "limits": "Local VSCodium 1.143.17232 with private galleries. Other editors and public marketplaces remain open."
     }
   ]
 }
