@@ -291,6 +291,18 @@ jobs:
           # that fetch Maven and Tycho plugins use Google's mirror of it.
           CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: make integration BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
+      # A job's log is readable only when the whole job ends, hours later. This
+      # is the text the step above already printed to that log.
+      - name: Early outcomes of a failed integration pass
+        if: failure()
+        run: python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json > .cache/integration-outcomes.txt || true
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: integration-outcomes-${{ matrix.arch }}
+          path: .cache/integration-outcomes.txt
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Real PostgreSQL integration with Go race detector
         # Runs after an earlier step's failure too, for its own evidence; the job still fails.
         if: ${{ !cancelled() }}
