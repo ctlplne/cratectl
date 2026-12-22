@@ -392,8 +392,8 @@ class CampaignAcceptance(unittest.TestCase):
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
-                    'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1}
-        self.assertEqual(sum(expected.values()), 72)
+                    'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2}
+        self.assertEqual(sum(expected.values()), 74)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -412,7 +412,8 @@ class CampaignAcceptance(unittest.TestCase):
             'scripts/ci/oci_repository_catalog_evidence.py', 'scripts/ci/maven_index_evidence.py',
             'scripts/ci/nuget_proxy_evidence.py', 'scripts/ci/nuget_public_evidence.py', 'scripts/ci/debian_apt_evidence.py',
             'scripts/ci/composer_hosted_evidence.py', 'scripts/ci/conda_hosted_evidence.py', 'scripts/ci/cran_hosted_evidence.py',
-            'scripts/ci/conda_proxy_evidence.py',
+            'scripts/ci/conda_proxy_evidence.py', 'scripts/ci/editor_clients.sh',
+            'scripts/ci/vsce/package.json', 'scripts/ci/vsce/package-lock.json',
             'scripts/ci/evidence_summary.py', 'scripts/conformance_go.py'}
         self.assertEqual(set(paths), expected)
         self.assertTrue(all((ROOT / path).is_file() for path in paths))
@@ -556,6 +557,52 @@ class CampaignAcceptance(unittest.TestCase):
         self.assertEqual(acceptance.native_outcomes(log, Scoped(), 'arm64'), [('server', 'TestHosted')])
         with self.assertRaises(EvidenceError):
             acceptance.native_outcomes(log, Scoped(), 'amd64')
+
+    def test_editor_log_names_every_tagged_journey_and_client_release(self):
+        source = Source()
+        source.editor_cases = {('server', 'TestVSCodiumReplica'), ('server', 'TestJFPluginReplica')}
+        stamp = '2026-12-22T05:00:00.0Z '
+        clients = {'amd64': 'x64', 'arm64': 'arm64'}
+        for spec in jobs('editors').values():
+            versions = ['PASS: VSCodium 1.143.17232 c072cf642cbbadabefa22f39c58cc902a8b7427f ' + clients[spec['arch']] + ' ',
+                        'PASS: vsce 4.1.1', 'PASS: IntelliJ IC 2025.2.6.6 252.28539.187', 'PASS: jf version 2.121.0']
+            result = [f'--- PASS: {name} (1.20s) [ctlplne.dev/cratectl/internal/{p}]' for p, name in sorted(source.editor_cases)]
+            result.append('PASS ctlplne.dev/cratectl/internal/server (9.0s): 2 passed, 0 failed, 0 skipped')
+            lines = ['##[group]Run bash scripts/ci/editor_clients.sh', *versions]
+            for step in ('editor-clients', 'editor-clients-race'):
+                lines += ['##[group]Run make ' + step + ' BINDIR=.cache/ci-build', *result]
+            log = ''.join(stamp + line + '\n' for line in lines)
+            acceptance.check_log(log.encode(), spec, source)
+            other = 'arm64' if spec['arch'] == 'amd64' else 'x64'
+            for bad in (log.replace('4.1.1', '4.1.2'), log.replace('jf version 2.121.0', 'jf version 2.122.0'),
+                        log.replace('7427f ' + clients[spec['arch']], '7427f ' + other), log.replace(stamp + versions[2] + '\n', ''),
+                        log + stamp + versions[1] + '\n', log.replace('make editor-clients-race', 'make editor-clients'),
+                        log.replace('make editor-clients', 'make integration'), log.replace(result[0], '', 1),
+                        log.replace('TestVSCodiumReplica', 'TestVSCodiumOther'), log.replace('2 passed', '1 passed', 1),
+                        log + stamp + '--- SKIP: TestVSCodiumReplica (0.00s) [ctlplne.dev/cratectl/internal/server]\n'):
+                with self.subTest(arch=spec['arch'], bad=bad[-90:]), self.assertRaises(EvidenceError):
+                    acceptance.check_log(bad.encode(), spec, source)
+            source_without = Source()
+            source_without.editor_cases = set()
+            with self.assertRaisesRegex(EvidenceError, 'editor_client_inventory'):
+                acceptance.check_log(log.encode(), spec, source_without)
+
+    def test_editor_steps_select_exactly_the_tagged_journeys(self):
+        makefile = (ROOT / 'Makefile').read_text()
+        tags, pattern = re.search(r"^editor_clients = -tags='integration ([a-z_ ]+)' -run '([^']+)' \./internal/server$", makefile, re.M).groups()
+        self.assertEqual([['integration && ' + tag] for tag in tags.split()], acceptance.EDITOR_CONSTRAINTS)
+        tagged, others = set(), set()
+        for path in (ROOT / 'internal/server').glob('*_test.go'):
+            body = path.read_text()
+            cases = acceptance.editor_file_cases('server', body)
+            tagged |= cases
+            if not cases:
+                others |= acceptance.file_tests('server', body)
+            else:
+                self.assertEqual(acceptance.native_file_cases('server', body), set(), path.name)
+        self.assertGreaterEqual(len(tagged), 14)
+        self.assertEqual({name for _, name in tagged if not re.search(pattern, name)}, set())
+        self.assertEqual({name for _, name in others if re.search(pattern, name)}, set())
 
     def test_stock_analyzers_must_pass_twice_on_linux(self):
         class Scanner(Source):

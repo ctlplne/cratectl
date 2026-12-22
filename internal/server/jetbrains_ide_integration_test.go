@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -64,6 +65,24 @@ func (d *ideDiagnostic) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
+// ideFiles are the parts of a stock IntelliJ Community installation the
+// journeys use. The macOS app keeps them under Contents, and the Linux
+// archive keeps them in its top directory.
+type ideFiles struct{ info, keytool, options, launcher string }
+
+func jetBrainsIDE(t *testing.T) ideFiles {
+	t.Helper()
+	home := os.Getenv("CRATECTL_IDEA_HOME")
+	if !filepath.IsAbs(home) {
+		t.Fatal("CRATECTL_IDEA_HOME must be the absolute path of IntelliJ Community: the app's Contents directory on macOS, the unpacked archive on Linux")
+	}
+	names := ideFiles{"product-info.json", "jbr/bin/keytool", "bin/idea64.vmoptions", "bin/idea"}
+	if runtime.GOOS == "darwin" {
+		names = ideFiles{"Resources/product-info.json", "jbr/Contents/Home/bin/keytool", "bin/idea.vmoptions", "MacOS/idea"}
+	}
+	return ideFiles{filepath.Join(home, names.info), filepath.Join(home, names.keytool), filepath.Join(home, names.options), filepath.Join(home, names.launcher)}
+}
+
 func installJetBrainsPlugins(t *testing.T, mode string) {
 	const origin = "https://127.0.0.1:38443"
 	const source = "private"
@@ -75,10 +94,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	const baseID = "dev.cratectl.base"
 	const appID = "dev.cratectl.editor"
 	home := t.TempDir()
-	idea := os.Getenv("CRATECTL_IDEA_HOME")
-	if !filepath.IsAbs(idea) {
-		t.Fatal("CRATECTL_IDEA_HOME must be the absolute path of the IntelliJ Community Contents directory")
-	}
+	idea := jetBrainsIDE(t)
 	read := func(file string) []byte {
 		t.Helper()
 		b, err := os.ReadFile(file)
@@ -88,7 +104,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 		return b
 	}
 	var info struct{ Version, BuildNumber, ProductCode string }
-	if err := json.Unmarshal(read(filepath.Join(idea, "Resources", "product-info.json")), &info); err != nil || info.ProductCode != "IC" {
+	if err := json.Unmarshal(read(idea.info), &info); err != nil || info.ProductCode != "IC" {
 		t.Fatal("IntelliJ Community required", err)
 	}
 	t.Log("IntelliJ Community", info.Version, info.BuildNumber)
@@ -110,7 +126,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	passfile := private("test.pass", []byte(password+"\n"))
 	keytool := func(args ...string) {
 		t.Helper()
-		command := exec.CommandContext(ctx, filepath.Join(idea, "jbr/Contents/Home/bin/keytool"), append(args, "-storepass:file", passfile, "-storetype", "PKCS12")...)
+		command := exec.CommandContext(ctx, idea.keytool, append(args, "-storepass:file", passfile, "-storetype", "PKCS12")...)
 		command.Dir, command.Env = home, env
 		if err := command.Run(); err != nil {
 			t.Fatal("client TLS setup", args[0], err)
@@ -210,7 +226,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	stopped := make(chan error, 1)
 	go func() { stopped <- gateway.ServeTLS(ln, "", "") }()
 	defer func() { gateway.Close(); <-stopped }()
-	baseVM := string(read(filepath.Join(idea, "bin", "idea.vmoptions")))
+	baseVM := string(read(idea.options))
 	opts := []string{
 		"-Duser.home=" + home, "-Djava.io.tmpdir=" + home, "-Djava.awt.headless=true", "-Didea.config.path=" + home + "/config", "-Didea.system.path=" + home + "/system",
 		"-Didea.plugins.path=" + home + "/plugins", "-Didea.log.path=" + home + "/log", "-Didea.updates.enabled=false", "-Didea.plugins.host=" + origin + "/marketplace",
@@ -223,7 +239,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	vm := private("client.vmoptions", []byte(baseVM+"\n"+strings.Join(opts, "\n")+"\n"))
 	install := func(ids ...string) ([]byte, error) {
 		args := append([]string{"installPlugins"}, ids...)
-		cmd := exec.CommandContext(ctx, filepath.Join(idea, "MacOS", "idea"), append(args, origin+prefix+"updatePlugins.xml")...)
+		cmd := exec.CommandContext(ctx, idea.launcher, append(args, origin+prefix+"updatePlugins.xml")...)
 		cmd.Env, cmd.Dir = append(env, "IDEA_VM_OPTIONS="+vm), home
 		cmd.WaitDelay = 5 * time.Second
 		diagnostic := new(ideDiagnostic)

@@ -155,6 +155,7 @@ class Source:
         # The --packages reporter emits every top-level test and fuzz seed
         # target, including ordinary unit tests compiled with -tags=integration.
         self.native_cases = set() if b'go_test_outcomes.py --packages' in self('Makefile') else None
+        self.editor_cases = set()
         for name in sorted(self.paths):
             if not name.endswith('_test.go') or not name.startswith(('internal/', 'cmd/')):
                 continue
@@ -162,6 +163,8 @@ class Source:
             package = re.fullmatch(r'internal/(store|server|conformance|observability)/[^/]+_test.go', name)
             if package and self.native_cases is not None:
                 self.native_cases.update(native_file_cases(package[1], body))
+            if package:
+                self.editor_cases.update(editor_file_cases(package[1], body))
             fuzz.extend((name, n) for n in re.findall(r'^func\s+(Fuzz\w+)\s*\(', body, re.M))
             if re.fullmatch(r'internal/(store|server|conformance)/.*_integration_test.go', name):
                 require(not re.search(r'\.Skip(?:f|Now)?\s*\(', body), 'source_integration_skip')
@@ -224,15 +227,32 @@ def safe_artifact(client, artifact, candidate, run_id, member):
     return value, {'artifact_id': artifact['id'], 'archive_sha256': hashlib.sha256(raw).hexdigest(), 'member_sha256': digest}
 
 
+# Journeys that need clients the main workflow does not install. Each tag's
+# file runs in editor-clients.yml, never in the ordinary integration steps.
+EDITOR_CONSTRAINTS = [['integration && ' + tag] for tag in ('vsce', 'jetbrains_ide', 'jf_agent')]
+EDITOR_CLIENTS = {arch: Counter([
+    f'VSCodium 1.143.17232 c072cf642cbbadabefa22f39c58cc902a8b7427f {machine} ', 'vsce 4.1.1',
+    'IntelliJ IC 2025.2.6.6 252.28539.187', 'jf version 2.121.0']) for arch, machine in (('amd64', 'x64'), ('arm64', 'arm64'))}
+
+
+def file_tests(package, body):
+    return {(package, name) for name in re.findall(r'^func\s+((?:Test|Fuzz)\w+)\s*\(', body, re.M)}
+
+
 def native_file_cases(package, body):
     """Inventory the reviewed Linux build constraints without running candidate code."""
     constraints = re.findall(r'^//go:build (.+)$', body, re.M)
-    if constraints == ['integration && github_oidc']:
-        # This journey has a separate workflow with a live Actions identity.
+    if constraints == ['integration && github_oidc'] or constraints in EDITOR_CONSTRAINTS:
+        # Separate workflows run these: one holds a live Actions identity,
+        # the other installs the stock editors and the JFrog CLI.
         return set()
     require(constraints in ([], ['integration'], ['integration && (darwin || linux)']),
             'native_build_constraint')
-    return {(package, name) for name in re.findall(r'^func\s+((?:Test|Fuzz)\w+)\s*\(', body, re.M)}
+    return file_tests(package, body)
+
+
+def editor_file_cases(package, body):
+    return file_tests(package, body) if re.findall(r'^//go:build (.+)$', body, re.M) in EDITOR_CONSTRAINTS else set()
 
 
 def native_outcomes(text, source, arch):
@@ -243,13 +263,18 @@ def native_outcomes(text, source, arch):
     cases = {(p, name) for p, name in source.native_cases if name not in excluded}
     require(cases and len(cases) + len(excluded) == len(source.native_cases)
             and len(set(excluded)) == len(excluded), 'native_exclusion_inventory')
+    return step_outcomes(text, cases, 'integration')
+
+
+def step_outcomes(text, cases, target):
+    """Require every case once in `make TARGET` and once in `make TARGET-race`."""
     counts = Counter(p for p, _ in cases)
     phases = {}
     phase = None
     for line in text.splitlines():
         _, _, message = line.partition(' ')
         if message.startswith('##[group]Run '):
-            step = re.match(r'##\[group\]Run make (integration(?:-race)?)(?: |$)', message)
+            step = re.match(r'##\[group\]Run make (' + re.escape(target) + r'(?:-race)?)(?: |$)', message)
             phase = step[1] if step else None
             if phase:
                 require(phase not in phases, 'native_step_inventory')
@@ -267,7 +292,7 @@ def native_outcomes(text, source, arch):
             _, totals = phases[phase]
             require(summary[1] not in totals, 'native_package_duplicate')
             totals[summary[1]] = int(summary[2])
-    require(list(phases) == ['integration', 'integration-race'], 'native_step_inventory')
+    require(list(phases) == [target, target + '-race'], 'native_step_inventory')
     for seen, totals in phases.values():
         require(seen == cases and totals == counts, 'native_case_inventory')
     return sorted(cases)
@@ -408,6 +433,13 @@ def check_log(raw, spec, source):
                 and len(re.findall(r'--- (?:PASS|FAIL|SKIP|UNFINISHED): ', text)) == 1
                 and len(re.findall(r'PASS ctlplne\.dev/cratectl/internal/server \([0-9.]+s\): 1 passed, 0 failed, 0 skipped', text)) == 1,
                 'ci_identity_live_exchange')
+    if kind == 'editors':
+        # Every tagged journey passed in both steps, and nothing else ran,
+        # with the reviewed release of each stock client.
+        require(source.editor_cases, 'editor_client_inventory')
+        step_outcomes(text, source.editor_cases, 'editor-clients')
+        clients = re.findall(r'(?m)^\S+ PASS: ((?:VSCodium|vsce|IntelliJ|jf version) .+)$', text)
+        require(Counter(clients) == EDITOR_CLIENTS[spec['arch']], 'editor_client_release')
     if kind == 'cocoapods-macos':
         # The macOS workflow reports two invocations. Require every Xcode
         # and SwiftPM subtest, including both sides of the daemon restart.

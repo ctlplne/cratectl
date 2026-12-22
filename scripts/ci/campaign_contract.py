@@ -13,7 +13,7 @@ WORKFLOWS = {
     'maven-index.yml': 'maven-index', 'nuget-proxy.yml': 'nuget-proxy', 'nuget-public.yml': 'nuget-public',
     'debian-apt.yml': 'debian-apt', 'composer-hosted.yml': 'composer-hosted', 'conda-hosted.yml': 'conda-hosted',
     'cran-hosted.yml': 'cran-hosted', 'conda-proxy.yml': 'conda-proxy', 'cocoapods-macos.yml': 'cocoapods-macos',
-    'ci-identity.yml': 'ci-identity',
+    'ci-identity.yml': 'ci-identity', 'editor-clients.yml': 'editors',
 }
 PLATFORMS = {'amd64': ('ubuntu-24.04', 'Linux', 'X64'),
              'arm64': ('ubuntu-24.04-arm', 'Linux', 'ARM64'),
@@ -36,10 +36,12 @@ COMPOSER_HOSTED_CONTRACT = {'.github/workflows/composer-hosted.yml', 'scripts/ci
 CONDA_HOSTED_CONTRACT = {'.github/workflows/conda-hosted.yml', 'scripts/ci/conda_hosted_evidence.py'}
 CRAN_HOSTED_CONTRACT = {'.github/workflows/cran-hosted.yml', 'scripts/ci/cran_hosted_evidence.py'}
 CONDA_PROXY_CONTRACT = {'.github/workflows/conda-proxy.yml', 'scripts/ci/conda_proxy_evidence.py'}
+EDITOR_CLIENTS_CONTRACT = {'.github/workflows/editor-clients.yml', 'scripts/ci/editor_clients.sh',
+                           'scripts/ci/vsce/package.json', 'scripts/ci/vsce/package-lock.json'}
 OPTIONAL_CONTRACTS = (LINUX_INSTALL_CONTRACT, OFFLINE_MEDIA_CONTRACT, TERRAFORM_PROVIDER_CONTRACT,
                       CARGO_CONTRACT, CARGO_PUBLIC_CONTRACT, NPM_SEARCH_CONTRACT, PYTHON_SEARCH_CONTRACT, OCI_CATALOG_CONTRACT,
                       MAVEN_INDEX_CONTRACT, NUGET_PROXY_CONTRACT, NUGET_PUBLIC_CONTRACT, DEBIAN_APT_CONTRACT,
-                      COMPOSER_HOSTED_CONTRACT, CONDA_HOSTED_CONTRACT, CRAN_HOSTED_CONTRACT, CONDA_PROXY_CONTRACT)
+                      COMPOSER_HOSTED_CONTRACT, CONDA_HOSTED_CONTRACT, CRAN_HOSTED_CONTRACT, CONDA_PROXY_CONTRACT, EDITOR_CLIENTS_CONTRACT)
 OPTIONAL_FILES = set.union(*OPTIONAL_CONTRACTS)
 COMPATIBLE_FILES = ['.github/workflows/' + name for name in WORKFLOWS
                     if '.github/workflows/' + name not in OPTIONAL_FILES
@@ -176,6 +178,11 @@ def jobs(family, schema=17, requirement_portability=False):
                  'Prepare digest-pinned stock micromamba', 'Stock Conda proxy graph with real PostgreSQL',
                  'Race-check the stock Conda proxy graph', 'Verify exact Conda tests and export bounded native evidence'],
                 'ci-summary-conda-proxy-' + arch, 'conda-proxy')
+        elif family == 'editors':
+            add('Stock editor and plugin clients with real PostgreSQL (' + arch + ')', arch,
+                ['Prepare isolated PostgreSQL and the clean candidate',
+                 'Fetch pinned VSCodium, vsce, IntelliJ Community and JFrog CLI',
+                 'Editor and plugin journeys', 'Editor and plugin journeys with the race detector'], kind='editors')
     if family == 'portable':
         add('Real PostgreSQL signed export source (amd64)', 'amd64',
             ['Prepare actual signed source fixture and independent trust-channel digests', 'Transfer reviewed synthetic fixture only',

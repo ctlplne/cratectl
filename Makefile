@@ -114,6 +114,17 @@ integration: build build-mcp-qualification
 integration-race: build build-mcp-qualification-race
 	@mkdir -p .cache
 	$(GO) test -p=1 -race -count=1 -timeout=150m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
+# The editor and agent plugin journeys drive stock clients found through
+# CRATECTL_CODIUM, CRATECTL_VSCE, CRATECTL_IDEA_HOME and CRATECTL_JFROG, each an
+# absolute path. scripts/ci/editor_clients.sh installs pinned ones on a runner.
+.PHONY: editor-clients editor-clients-race
+editor_clients = -tags='integration vsce jetbrains_ide jf_agent' -run '^(TestVSCE|TestVSCodium|TestJetBrainsIDE|TestJFPlugin)' ./internal/server
+editor-clients: build
+	@mkdir -p .cache
+	$(GO) test -p=1 -count=1 -timeout=20m -json $(editor_clients) > .cache/editor-clients-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/editor-clients-tests.json && exit $$status
+editor-clients-race: build
+	@mkdir -p .cache
+	$(GO) test -p=1 -race -count=1 -timeout=20m -json $(editor_clients) > .cache/editor-clients-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/editor-clients-race-tests.json && exit $$status
 conformance: build
 	python3 scripts/conformance.py all
 security:

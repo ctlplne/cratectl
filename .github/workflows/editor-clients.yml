@@ -1,0 +1,91 @@
+name: Native editor and plugin clients
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/editor-clients.yml'
+      - 'Makefile'
+      - 'scripts/ci/bootstrap_linux.sh'
+      - 'scripts/ci/editor_clients.sh'
+      - 'scripts/ci/go_test_outcomes.py'
+      - 'scripts/ci/vsce/**'
+      - 'internal/agentplugins/**'
+      - 'internal/jetbrains/**'
+      - 'internal/vsix/**'
+      - 'internal/server/agent_plugins*.go'
+      - 'internal/server/editor*.go'
+      - 'internal/server/jetbrains*.go'
+      - 'internal/server/vsix*.go'
+      - 'internal/store/migrations/**'
+
+permissions:
+  contents: read
+
+jobs:
+  editors:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
+    name: Stock editor and plugin clients with real PostgreSQL (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    concurrency:
+      group: cratectl-editor-clients-${{ github.ref }}-${{ matrix.arch }}-${{ github.sha }}
+      cancel-in-progress: false
+    env:
+      CRATECTL_CI_CLIENT_SET: editors
+      CRATECTL_CONFORMANCE_DATABASE_FILE: .private/ci-db.json
+      CRATECTL_DEV_DATABASE: native
+      CRATECTL_QUALIFICATION_BIN_DIR: .cache/ci-build
+    services:
+      cratectl-postgres:
+        image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        env:
+          POSTGRES_USER: cratectl_owner
+          POSTGRES_DB: cratectl
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --publish 127.0.0.1:35432:5432
+          --health-cmd "pg_isready -U cratectl_owner -d cratectl"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare isolated PostgreSQL and the clean candidate
+        env:
+          CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
+        run: bash scripts/ci/bootstrap_linux.sh
+      - name: Fetch pinned VSCodium, vsce, IntelliJ Community and JFrog CLI
+        run: bash scripts/ci/editor_clients.sh
+      - name: Editor and plugin journeys
+        run: make editor-clients BINDIR=.cache/ci-build
+      - name: Editor and plugin journeys with the race detector
+        # Runs after a plain failure too, for its own evidence; the job still fails.
+        if: ${{ !cancelled() }}
+        run: make editor-clients-race BINDIR=.cache/ci-build
