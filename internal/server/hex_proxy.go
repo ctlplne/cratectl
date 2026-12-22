@@ -148,8 +148,8 @@ func (s *Server) fetchHexProxy(ctx context.Context, i store.Identity, repo store
 	if response.StatusCode != http.StatusOK {
 		return puppetRetrievalStatus(response, repo, lease)
 	}
-	result := store.RetrievalResult{Status: http.StatusOK, StaleSeconds: repo.Settings.Cache.StaleSeconds}
-	if result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
+	result := store.RetrievalResult{Status: http.StatusOK}
+	if result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
 		return store.RetrievalResult{Failure: "upstream_cache_policy_failure"}
 	}
 	if !cargoIdentityEncoding(response) {

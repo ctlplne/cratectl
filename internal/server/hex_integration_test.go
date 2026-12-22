@@ -222,8 +222,15 @@ func TestHexRepositoriesWithStockMix(t *testing.T) {
 // with key.pem (key/) and other.pem (other/).
 func startHexClient(t *testing.T, docker string, p *replicationPair) (*hexClient, string) {
 	t.Helper()
+	return startHexClientAt(t, docker, p.base, p.caFile)
+}
+
+// startHexClientAt starts the client for the server at serverURL, over TLS
+// when caFile names the CA that issued the server's certificate.
+func startHexClientAt(t *testing.T, docker, serverURL, caFile string) (*hexClient, string) {
+	t.Helper()
 	token, _ := crypt.Token()
-	base, _ := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	base, _ := url.Parse(strings.Replace(serverURL, "127.0.0.1", "example.com", 1))
 	c := &hexClient{t: t, docker: docker, name: "cratectl-hex-" + strings.ToLower(token[:10]), host: base.String(), private: t.TempDir()}
 	if out, err := exec.Command(docker, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", elixirImage, "sleep", "1800").CombinedOutput(); err != nil {
 		t.Fatal("start client", err, string(out))
@@ -255,18 +262,18 @@ echo BUILT`).CombinedOutput()
 	if out, err := exec.Command(docker, "cp", c.name+":/fx", built).CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
-	if p.caFile != "" {
+	if caFile != "" {
 		// The server's certificate names 127.0.0.1 only, so stock socat
 		// relays the container's 127.0.0.1:38443 to the server, and mix
 		// verifies the issued chain against the local CA.
-		if out, err := exec.Command(docker, "cp", p.caFile, c.name+":/opt/ca.pem").CombinedOutput(); err != nil {
+		if out, err := exec.Command(docker, "cp", caFile, c.name+":/opt/ca.pem").CombinedOutput(); err != nil {
 			t.Fatal(err, string(out))
 		}
-		target, _ := url.Parse(p.base)
+		target, _ := url.Parse(serverURL)
 		if out, err := exec.Command(docker, "exec", "--detach", c.name, "socat", "TCP-LISTEN:"+target.Port()+",bind=127.0.0.1,fork,reuseaddr", "TCP:example.com:"+target.Port()).CombinedOutput(); err != nil {
 			t.Fatal("relay", err, string(out))
 		}
-		c.host = p.base
+		c.host = serverURL
 		for attempt := 0; ; attempt++ {
 			out, err := exec.Command(docker, "exec", c.name, "openssl", "s_client", "-connect", target.Host, "-CAfile", "/opt/ca.pem", "-verify_return_error", "-verify_ip", target.Hostname()).CombinedOutput()
 			if err == nil && strings.Contains(string(out), "Verify return code: 0 (ok)") {
