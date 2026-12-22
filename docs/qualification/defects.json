@@ -2584,6 +2584,16 @@
       "repair": "publishedAt has whole seconds, and the registry journey checks its form.",
       "replay": "evidence/2026-12-23/ci-20c102d-macos-swift-pass.json",
       "limits": "Earlier Linux and macOS 27 evidence for Swift did not show this."
+    },
+    {
+      "id": "DEFECT.0255",
+      "summary": "The public Galaxy journey failed on one 502 without recording its cause, and its redirect check accepted any 502 as a refusal.",
+      "state": "repaired locally, Linux CI replay pending",
+      "candidate": "20c102d21e99f8d54e35945364f600f83465e9c7",
+      "first_failure": "evidence/2026-12-23/ci-20c102d-public-galaxy.json",
+      "repair": "The request is made again, at most twice, only while the recorded cause is a transient upstream failure, and each time is logged. The redirect check requires the recorded authority failure.",
+      "replay": null,
+      "limits": "A fixture defect. The original cause is not known."
     }
   ]
 }
