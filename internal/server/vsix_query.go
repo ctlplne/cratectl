@@ -8,60 +8,18 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/vsix"
 )
 
-// Asset roots carry the content digest in the path. VS Code appends an
-// asset name and its own redirect query to fallbackAssetUri for a VSIX.
-type extensionAsset struct {
-	Type   string `json:"assetType"`
-	Source string `json:"source"`
-}
-
-type extensionProperty struct {
-	Key   string `json:"key"`
-	Value string `json:"value"`
-}
-
-type galleryVersion struct {
-	Version    string              `json:"version"`
-	Updated    time.Time           `json:"lastUpdated"`
-	AssetURI   string              `json:"assetUri"`
-	Fallback   string              `json:"fallbackAssetUri"`
-	Files      []extensionAsset    `json:"files"`
-	Properties []extensionProperty `json:"properties"`
-}
-
-type galleryExtension struct {
-	ID          string `json:"extensionId"`
-	Name        string `json:"extensionName"`
-	Title       string `json:"displayName"`
-	Description string `json:"shortDescription"`
-	Publisher   struct {
-		ID    string `json:"publisherId"`
-		Name  string `json:"publisherName"`
-		Title string `json:"displayName"`
-	} `json:"publisher"`
-	Versions   []galleryVersion `json:"versions"`
-	Statistics []struct{}       `json:"statistics"`
-	Categories []string         `json:"categories"`
-	Tags       []string         `json:"tags"`
-	Released   time.Time        `json:"releaseDate"`
-	Published  time.Time        `json:"publishedDate"`
-	Updated    time.Time        `json:"lastUpdated"`
-	Flags      string           `json:"flags"`
-}
-
 func encodeVSIXResults(public, repo string, rows []vsix.Result, total int, limit int64, latest bool) ([]byte, error) {
 	base := public + "/vscode/" + repo + "/assets/"
-	var extensions []galleryExtension
+	var extensions []vsix.GalleryExtension
 	remaining := limit
 	for _, row := range rows {
 		first := row.Versions[0]
-		ext := galleryExtension{ID: vsix.GalleryID("extension", first.ID), Name: first.Name, Title: cmp.Or(first.DisplayName, first.Name), Description: first.Description,
+		ext := vsix.GalleryExtension{ID: vsix.GalleryID("extension", first.ID), Name: first.Name, Title: cmp.Or(first.DisplayName, first.Name), Description: first.Description,
 			Categories: first.Categories, Tags: first.Tags, Released: row.Published.UTC(), Published: row.Published.UTC(), Updated: row.Updated.UTC()}
 		ext.Publisher.Name, ext.Publisher.Title = first.Publisher, first.Publisher
 		ext.Publisher.ID = vsix.GalleryID("publisher", first.Publisher)
@@ -72,12 +30,12 @@ func encodeVSIXResults(public, repo string, rows []vsix.Result, total int, limit
 			if remaining < 0 {
 				return nil, store.ErrMetadataLimit
 			}
-			props := []extensionProperty{{vsix.EngineProperty, release.Engine}, {vsix.DependenciesProperty, strings.Join(release.Dependencies, ",")}, {vsix.PackProperty, strings.Join(release.Pack, ",")}}
+			props := []vsix.Property{{Key: vsix.EngineProperty, Value: release.Engine}, {Key: vsix.DependenciesProperty, Value: strings.Join(release.Dependencies, ",")}, {Key: vsix.PackProperty, Value: strings.Join(release.Pack, ",")}}
 			if release.PreRelease {
-				props = append(props, extensionProperty{vsix.PreReleaseProperty, "true"})
+				props = append(props, vsix.Property{Key: vsix.PreReleaseProperty, Value: "true"})
 			}
-			ext.Versions = append(ext.Versions, galleryVersion{Version: release.Version, Updated: release.Created.UTC(), AssetURI: root, Fallback: root, Properties: props,
-				Files: []extensionAsset{{vsix.ArchiveAsset, root + "/" + vsix.ArchiveAsset}, {vsix.ManifestAsset, root + "/" + vsix.ManifestAsset}}})
+			ext.Versions = append(ext.Versions, vsix.GalleryVersion{Version: release.Version, Updated: release.Created.UTC(), AssetURI: root, Fallback: root, Properties: props,
+				Files: []vsix.Asset{{Type: vsix.ArchiveAsset, Source: root + "/" + vsix.ArchiveAsset}, {Type: vsix.ManifestAsset, Source: root + "/" + vsix.ManifestAsset}}})
 		}
 		extensions = append(extensions, ext)
 	}
@@ -128,7 +86,19 @@ func (s *Server) vsixQuery(w http.ResponseWriter, r *http.Request, i store.Ident
 		fail(w, 400, "invalid_gallery_query", "Supply one supported extension filter and a page size of at most 200.")
 		return
 	}
-	rows, total, err := s.DB.VSIXQuery(r.Context(), i, repo, q, s.NativeVersionLimit, s.NativeMetadataBytes)
+	var rows []vsix.Result
+	var total int
+	if repo.Mode == "proxy" {
+		var plan store.EditorAdmission
+		var cache string
+		plan, cache, err = s.editorProxyCatalog(r.Context(), i, repo, store.VSIXCatalogPath, forceRefresh(r))
+		if err == nil {
+			rows, total, err = s.DB.VSIXProxyQuery(r.Context(), i, repo, plan, q, s.NativeVersionLimit)
+			w.Header().Set("X-Cratectl-Cache", cache)
+		}
+	} else {
+		rows, total, err = s.DB.VSIXQuery(r.Context(), i, repo, q, s.NativeVersionLimit, s.NativeMetadataBytes)
+	}
 	if err != nil {
 		respondErr(w, err)
 		return

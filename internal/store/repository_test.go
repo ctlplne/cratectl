@@ -8,9 +8,12 @@ import (
 	"ctlplne.dev/cratectl/internal/upstream"
 )
 
-func TestJetBrainsProxyAuthority(t *testing.T) {
+func TestJetBrainsProxyAuthority(t *testing.T) { checkEditorProxyAuthority(t, JetBrainsFormat) }
+func TestVSIXProxyAuthority(t *testing.T)      { checkEditorProxyAuthority(t, VSIXFormat) }
+func checkEditorProxyAuthority(t *testing.T, format string) {
+	t.Helper()
 	config := upstream.Config{URL: "https://gallery.example/updates/", Networks: []string{"0.0.0.0/0"}}
-	r := Repository{Name: "gallery", Format: JetBrainsFormat, Mode: "proxy", Settings: RepositorySettings{Upstream: &config}}
+	r := Repository{Name: "gallery", Format: format, Mode: "proxy", Settings: RepositorySettings{Upstream: &config}}
 	if err := ValidateRepository(&r); err != nil || !r.Settings.Cache.RequireChecksum {
 		t.Fatal("digest verification required", err)
 	}

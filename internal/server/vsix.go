@@ -76,16 +76,23 @@ func (s *Server) vsixGallery(w http.ResponseWriter, r *http.Request, i store.Ide
 		fail(w, 405, "method_not_allowed", "Use GET or HEAD for an asset and PUT for a hosted VSIX.")
 		return
 	}
-	a, source, err := s.DB.VSIXArtifact(r.Context(), i, repo, c.Path())
+	var resolved resolvedArtifact
+	var err error
+	if repo.Mode == "proxy" {
+		resolved, err = s.editorProxyArchive(r.Context(), i, repo, c.Path(), pin, store.VSIXCatalogPath, forceRefresh(r))
+	} else {
+		resolved.artifact, resolved.source, err = s.DB.VSIXArtifact(r.Context(), i, repo, c.Path())
+		resolved.selectedAtSnapshot = true
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	if pin != "" && pin != a.Digest {
+	if pin != "" && pin != resolved.artifact.Digest {
 		respondErr(w, store.ErrConflict)
 		return
 	}
-	resolved := resolvedArtifact{artifact: a, source: source, selectedAtSnapshot: true}
+
 	if repo.Mode == "group" {
 		resolved.groups = []string{repo.Name}
 		resolved.groupRevisions = map[string]int64{repo.Name: repo.SourceRevision}

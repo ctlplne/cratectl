@@ -71,7 +71,7 @@ func (s *Server) jetBrains(w http.ResponseWriter, r *http.Request, i store.Ident
 	var resolved resolvedArtifact
 	var err error
 	if repo.Mode == "proxy" {
-		resolved, err = s.jetBrainsProxyArchive(r.Context(), i, repo, path, digest, build, forceRefresh(r))
+		resolved, err = s.editorProxyArchive(r.Context(), i, repo, path, digest, store.JetBrainsCatalogPath(build), forceRefresh(r))
 	} else {
 		resolved.artifact, resolved.source, err = s.DB.JetBrainsArtifact(r.Context(), i, repo, path)
 		resolved.selectedAtSnapshot = true
@@ -124,9 +124,9 @@ func (s *Server) jetBrainsIndex(w http.ResponseWriter, r *http.Request, i store.
 	var entries []store.JetBrainsEntry
 	var suffix string
 	if repo.Mode == "proxy" {
-		var plan store.JetBrainsAdmission
+		var plan store.EditorAdmission
 		var cache string
-		plan, cache, err = s.jetBrainsProxyCatalog(r.Context(), i, repo, rawBuild, forceRefresh(r))
+		plan, cache, err = s.editorProxyCatalog(r.Context(), i, repo, store.JetBrainsCatalogPath(rawBuild), forceRefresh(r))
 		if err == nil {
 			entries, err = s.DB.JetBrainsProxyIndex(r.Context(), i, repo, plan, s.NativeVersionLimit)
 			w.Header().Set("X-Cratectl-Cache", cache)

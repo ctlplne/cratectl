@@ -52,11 +52,11 @@ func localVSIX(t *testing.T, name, version, description string) ([]byte, []byte)
 
 const extensionQuery = `{"filters":[{"criteria":[{"filterType":7,"value":"cratectl.helpers"},{"filterType":8,"value":"Microsoft.VisualStudio.Code"},{"filterType":12,"value":"4096"}],"pageNumber":1,"pageSize":50,"sortBy":0,"sortOrder":0}],"assetTypes":[],"flags":147}`
 
-func parseGallery(t *testing.T, data []byte, count int) []galleryExtension {
+func parseGallery(t *testing.T, data []byte, count int) []vsix.GalleryExtension {
 	t.Helper()
 	var page struct {
 		Results []struct {
-			Extensions     []galleryExtension
+			Extensions     []vsix.GalleryExtension
 			ResultMetadata []struct {
 				MetadataType  string
 				MetadataItems []struct {
@@ -174,7 +174,7 @@ func TestVSIXPublicationAndVisibility(t *testing.T) {
 		check(404, reader, "GET", file+bad, nil)
 	}
 	latest := base + vsix.GalleryPath + "cratectl/helpers/latest"
-	var summary galleryExtension
+	var summary vsix.GalleryExtension
 	if err := json.Unmarshal(check(200, reader, "GET", latest, nil).Body.Bytes(), &summary); err != nil || len(summary.Versions) != 1 || summary.Versions[0].Version != "1.10.0" {
 		t.Fatal("latest version", err)
 	}

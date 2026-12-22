@@ -217,7 +217,7 @@ type RetrievalResult struct {
 	CargoBinding      *CargoArchiveBinding
 	CRANProxy         *CRANProxyAdmission
 	HelmProxy         *HelmProxyAdmission
-	JetBrainsProxy    *JetBrainsAdmission
+	EditorProxy       *EditorAdmission
 	PubProxy          *PubProxyAdmission
 	AnsibleProxy      *AnsibleProxyAdmission
 	RubyGemsProxy     *RubyGemsProxyAdmission
@@ -344,13 +344,17 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				result = RetrievalResult{Status: result.Status, Failure: "upstream_luarocks_binding_changed"}
 			}
 		}
-		if repo.Format == JetBrainsFormat {
-			if e = validateJetBrainsRetrieval(ctx, tx, repo, lease, result); e != nil {
+		if repo.Format == JetBrainsFormat || repo.Format == VSIXFormat {
+			validate, failure := pluginMirror.validateRetrieval, "upstream_jetbrains_binding_changed"
+			if repo.Format == VSIXFormat {
+				validate, failure = extensionMirror.validateRetrieval, "upstream_vsix_binding_changed"
+			}
+			if e = validate(ctx, tx, repo, lease, result); e != nil {
 				if !errors.Is(e, ErrSourceChanged) && !errors.Is(e, ErrConflict) && !errors.Is(e, ErrDenied) && !errors.Is(e, ErrNotFound) && !errors.Is(e, ErrMetadataLimit) {
 					return e
 				}
 				rejectedPublication = e
-				result = RetrievalResult{Status: result.Status, Failure: "upstream_jetbrains_binding_changed"}
+				result = RetrievalResult{Status: result.Status, Failure: failure}
 			}
 		}
 		if repo.Format == SkillsFormat {

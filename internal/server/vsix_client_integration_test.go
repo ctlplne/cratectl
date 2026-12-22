@@ -88,6 +88,8 @@ func TestVSCEPackageDescriptor(t *testing.T) {
 
 func TestVSCodiumPrivateGallery(t *testing.T)      { exerciseVSCodium(t, "hosted") }
 func TestVSCodiumGroupUpdate(t *testing.T)         { exerciseVSCodium(t, "group") }
+func TestVSCodiumReviewedProxyUpdate(t *testing.T) { exerciseVSCodium(t, "reviewed") }
+func TestVSCodiumPrivateProxy(t *testing.T)        { exerciseVSCodium(t, "proxy") }
 func TestVSCodiumReplica(t *testing.T)             { exerciseVSCodium(t, "replica") }
 func TestVSCodiumInterruptedDownload(t *testing.T) { exerciseVSCodium(t, "interrupted") }
 
@@ -95,13 +97,14 @@ func TestVSCodiumInterruptedDownload(t *testing.T) { exerciseVSCodium(t, "interr
 // omits registry credentials. Authorize only this disposable profile and
 // map it to a restricted registry reader. No registry token enters the CLI.
 func exerciseVSCodium(t *testing.T, mode string) {
-	upgrade := mode == "group"
+	proxy := mode == "proxy" || mode == "reviewed"
+	upgrade := mode == "group" || mode == "reviewed"
 	t.Helper()
 	cli := os.Getenv("CRATECTL_CODIUM")
 	if !filepath.IsAbs(cli) {
 		t.Fatal("CRATECTL_CODIUM must name the absolute path of the stock codium command")
 	}
-	p, done := newReplicationPairOn(t, "vsix-copy", true, mode == "replica")
+	p, done := newReplicationPairOn(t, "vsix-copy", true, mode == "replica" || proxy)
 	stop := sync.OnceFunc(done)
 	defer stop()
 	s, dsn, owner, admin := p.s, p.ownerDSN, p.sourceOwner, p.source
@@ -109,7 +112,7 @@ func exerciseVSCodium(t *testing.T, mode string) {
 	prefix := "/vscode/private/"
 	target := map[string]string{"base": "private", "helpers": "private"}
 	mavenRepositories(t, s, admin, store.Repository{Name: "private", Access: "restricted", Format: store.VSIXFormat, RequireReview: true})
-	if upgrade {
+	if mode == "group" {
 		prefix = "/vscode/team/"
 		target["base"] = "libraries"
 		mavenRepositories(t, s, admin, store.Repository{Name: "libraries", Access: "restricted", Format: store.VSIXFormat, RequireReview: true},
@@ -132,7 +135,7 @@ func exerciseVSCodium(t *testing.T, mode string) {
 			if w := galleryRequest(s, owner, "PUT", "/vscode/"+target[name]+"/"+c.Path(), raw); w.Code != 201 {
 				t.Fatal("publish stock VSIX", c.Path(), w.Code)
 			}
-			if !upgrade || version == "1.9.0" {
+			if mode != "group" || version == "1.9.0" {
 				galleryDecide(t, s, admin, target[name], c.Path(), raw, "allowed")
 			}
 			packages[c.ID+"@"+version] = raw
@@ -153,12 +156,39 @@ func exerciseVSCodium(t *testing.T, mode string) {
 			galleryDecide(t, s, admin, "private", c.Path(), raw, "allowed")
 		}
 	}
-	// Close the transport used by the replication harness. Serve the selected
-	// registry through the private gateway on the same approved port.
-	stop()
+	// Reuse the replica port for the gateway. The proxy still needs
+	// the IPv6 loopback origin and its trust roots for live cache fills.
+	if proxy {
+		p.stopReplica()
+		vsixMirror(t, p, "private", mode == "reviewed")
+		s, admin, dsn = p.rs, p.replica, p.replicaDSN
+	} else {
+		stop()
+	}
 	s.PublicURL = origin
 	reader := galleryToken(t, dsn, admin.Tenant, "vsix-reader", "reader")
 	galleryGrant(t, s, admin, "private", "vsix-reader", true, false)
+	if mode == "reviewed" {
+		// Request the known origin pins to stage all four files locally. None
+		// may be read or discovered before a separate local review.
+		for id, raw := range packages {
+			name, v, _ := strings.Cut(id, "@")
+			c := vsix.Coordinate{ID: name, Version: v}
+			path := prefix + "assets/" + name + "/" + v + "/" + crypt.Digest(raw) + "/" + vsix.ArchiveAsset
+			if w := galleryRequest(s, reader, "GET", path, nil); w.Code != 403 {
+				t.Fatal("unreviewed proxy package", c, w.Code)
+			}
+		}
+		w := galleryRequest(s, reader, "POST", prefix+vsix.QueryPath, []byte(extensionQuery))
+		if w.Code != 200 {
+			t.Fatal("initial discovery", w.Code)
+		}
+		parseGallery(t, w.Body.Bytes(), 0)
+		for _, name := range []string{"base", "helpers"} {
+			c := vsix.Coordinate{ID: "cratectl." + name, Version: "1.9.0"}
+			galleryDecide(t, s, admin, "private", c.Path(), packages[c.ID+"@"+c.Version], "allowed")
+		}
+	}
 	home := t.TempDir()
 	profile := filepath.Join(home, "profile")
 	installed := filepath.Join(home, "extensions")

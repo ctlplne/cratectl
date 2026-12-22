@@ -84,6 +84,79 @@ After reviewing a newer release, run `codium --update-extensions` in the
 same profile. This checks all installed extensions in that profile.
 Revoking access stops subsequent reads. It cannot remove installed copies.
 
+## Proxy a private VSIX gallery
+
+Use a dedicated source reader with access only to the upstream repository.
+Configure its credential reference for the exact gallery directory. Choose
+the directory immediately above `_apis/` and `assets/`. Limit the network
+list to approved addresses. This example uses a documentation network.
+
+```json
+{
+  "name": "mirror",
+  "format": "ai-editor-extensions",
+  "mode": "proxy",
+  "access": "restricted",
+  "require_review": true,
+  "settings": {
+    "upstream": {
+      "url": "https://source.example/vscode/team/",
+      "networks": ["192.0.2.0/24"],
+      "credential_ref": "source-gallery"
+    },
+    "cache": {
+      "fresh_seconds": 300,
+      "negative_seconds": 30,
+      "stale_seconds": 0,
+      "require_checksum": true
+    }
+  }
+}
+```
+
+Point the gateway at the local `mirror` repository. Give the gateway a
+separate local reader grant. Client search terms and caller credentials
+stay local. The proxy requests the complete source inventory with
+`POST _apis/public/gallery/extensionquery`, 200 extensions per page.
+Each page must use the same count and ascending extension ID order.
+Each ID must list versions from highest to lowest. The aggregate input
+and stored catalog each have a 4 MiB ceiling. Up to 10,000 versions
+are supported, subject to the configured limits.
+
+This profile uses the cratectl gallery schema. The archive and package
+manifest must have matching SHA-256 pins in their asset roots under
+the configured HTTPS directory. Redirects, alternate origins and
+arbitrary asset queries are refused. A file request fetches the VSIX,
+checks the digest, identity, engine, dependencies, pack and prerelease
+flag, then serves either the archive or its embedded package manifest.
+
+### Approve a mirrored extension
+
+A reviewed mirror initially shows an empty catalog. Use a trusted source
+listing to find the extension ID, version and archive digest. Request
+each known pin through the mirror with a scoped local reader. For example,
+set `SHA256` to the lowercase source digest and run
+
+```sh
+curl --silent --show-error --output /dev/null --write-out '%{http_code}\n' \
+  --header @/private/path/reader.header \
+  "https://registry.example/vscode/mirror/assets/cratectl.helpers/1.10.0/${SHA256}/Microsoft.VisualStudio.Services.VSIXPackage"
+```
+
+HTTP 403 is expected while review is pending. Check that the mirror
+shows the correct digest at `extensions/cratectl.helpers/1.10.0.vsix`
+before approving it in the console. A 403 alone cannot prove the
+file was staged. Review dependencies separately. The extension appears
+after approval. Denial blocks both assets.
+
+Use `Cache-Control: no-cache` to request a refresh. Origin cache controls
+can shorten the local freshness window. If a catalog refresh fails, the
+proxy cannot serve a cached file under the expired listing. A transient
+archive outage may use verified bytes only within an allowed stale
+window and under a current catalog. A changed catalog during transfer
+can return `source_configuration_changed`. Refresh discovery and retry.
+Replacing bytes at a cached version requires operator intervention.
+
 ## Compatibility limits
 
 The gallery supports one [filter](https://github.com/microsoft/vscode/blob/main/src/vs/platform/extensionManagement/common/extensionGalleryManifestService.ts)

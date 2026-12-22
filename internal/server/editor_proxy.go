@@ -15,53 +15,75 @@ import (
 	"ctlplne.dev/cratectl/internal/jetbrains"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
+	"ctlplne.dev/cratectl/internal/vsix"
 )
 
-type jetBrainsProxyContextKey struct{}
+type editorProxyContextKey struct{}
 
-func (s *Server) jetBrainsProxyCatalog(ctx context.Context, i store.Identity, repo store.Repository, build string, force bool) (store.JetBrainsAdmission, string, error) {
-	path := store.JetBrainsCatalogPath(build)
-	catalog, err := s.resolveProxy(ctx, i, repo, path, force)
-	if err != nil {
-		return store.JetBrainsAdmission{}, "", err
-	}
-	return store.JetBrainsAdmission{CatalogPath: path, CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}, catalog.cache, nil
+type editorDownload struct {
+	path, pin, digest string
+	plugin            jetbrains.Remote
+	extension         vsix.Entry
 }
 
-func (s *Server) jetBrainsProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, path, digest, build string, force bool) (resolvedArtifact, error) {
-	plan, _, err := s.jetBrainsProxyCatalog(ctx, i, repo, build, force)
+func (s *Server) editorBinding(ctx context.Context, i store.Identity, repo store.Repository, path string, plan store.EditorAdmission) (editorDownload, error) {
+	if repo.Format == store.VSIXFormat {
+		e, err := s.DB.VSIXProxyBinding(ctx, i, repo, path, plan)
+		return editorDownload{path: e.ArchivePath(), digest: e.Digest, extension: e}, err
+	}
+	e, err := s.DB.JetBrainsProxyBinding(ctx, i, repo, path, plan)
+	d := editorDownload{path: e.Relative, digest: e.Digest, plugin: e}
+	if e.QueryPin {
+		d.pin = e.Digest
+	}
+	return d, err
+}
+
+func (s *Server) editorProxyCatalog(ctx context.Context, i store.Identity, repo store.Repository, path string, force bool) (store.EditorAdmission, string, error) {
+	catalog, err := s.resolveProxy(ctx, i, repo, path, force)
+	if err != nil {
+		return store.EditorAdmission{}, "", err
+	}
+	return store.EditorAdmission{CatalogPath: path, CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}, catalog.cache, nil
+}
+
+func (s *Server) editorProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, path, digest, catalogPath string, force bool) (resolvedArtifact, error) {
+	plan, _, err := s.editorProxyCatalog(ctx, i, repo, catalogPath, force)
 	if err != nil {
 		return resolvedArtifact{}, err
 	}
-	entry, err := s.DB.JetBrainsProxyBinding(ctx, i, repo, path, plan)
+	entry, err := s.editorBinding(ctx, i, repo, path, plan)
 	if err != nil {
 		return resolvedArtifact{}, err
 	}
-	if entry.Digest != digest {
+	if entry.digest != digest {
 		return resolvedArtifact{}, store.ErrConflict
 	}
-	resolved, err := s.resolveProxy(context.WithValue(ctx, jetBrainsProxyContextKey{}, &plan), i, repo, path, force)
+	resolved, err := s.resolveProxy(context.WithValue(ctx, editorProxyContextKey{}, &plan), i, repo, path, force)
 	if err != nil {
 		return resolved, err
 	}
-	resolved.jetBrainsProxy = &plan
+	resolved.editorProxy = &plan
 	resolved.admissions = append(resolved.admissions, plan.Generations...)
 	return resolved, nil
 }
 
-func (s *Server) fillJetBrainsProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
+func (s *Server) fillEditorProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
 	ctx, cancel := context.WithTimeout(parent, 120*time.Second)
 	defer cancel()
-	result := s.fetchJetBrainsProxy(ctx, i, repo, lease)
+	result := s.fetchEditorProxy(ctx, i, repo, lease)
 	if ctx.Err() == nil {
-		return s.DB.CompleteRetrieval(ctx, i, lease, result)
+		err := s.DB.CompleteEditorRetrieval(ctx, i, lease, result)
+		if ctx.Err() == nil || err == nil {
+			return err
+		}
 	}
 	complete, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer stop()
 	return s.DB.CompleteRetrieval(complete, i, lease, store.RetrievalResult{Failure: "retrieval_cancelled"})
 }
 
-func (s *Server) fetchJetBrainsProxy(ctx context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) store.RetrievalResult {
+func (s *Server) fetchEditorProxy(ctx context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) store.RetrievalResult {
 	if repo.Settings.Upstream == nil {
 		return store.RetrievalResult{Failure: "upstream_authority_failure"}
 	}
@@ -69,22 +91,22 @@ func (s *Server) fetchJetBrainsProxy(ctx context.Context, i store.Identity, repo
 	if build == "default" {
 		build = ""
 	}
-	path, pin := "updatePlugins.xml", ""
-	var entry jetbrains.Remote
-	var plan *store.JetBrainsAdmission
+	failure := "upstream_jetbrains_binding_changed"
+	if repo.Format == store.VSIXFormat {
+		catalog = lease.Path == store.VSIXCatalogPath
+		failure = "upstream_vsix_binding_changed"
+	}
+	entry := editorDownload{path: "updatePlugins.xml"}
+	var plan *store.EditorAdmission
 	if !catalog {
-		plan, _ = ctx.Value(jetBrainsProxyContextKey{}).(*store.JetBrainsAdmission)
+		plan, _ = ctx.Value(editorProxyContextKey{}).(*store.EditorAdmission)
 		if plan == nil {
-			return store.RetrievalResult{Failure: "upstream_jetbrains_binding_changed"}
+			return store.RetrievalResult{Failure: failure}
 		}
 		var err error
-		entry, err = s.DB.JetBrainsProxyBinding(ctx, i, repo, lease.Path, *plan)
+		entry, err = s.editorBinding(ctx, i, repo, lease.Path, *plan)
 		if err != nil {
-			return store.RetrievalResult{Failure: "upstream_jetbrains_binding_changed"}
-		}
-		path = entry.Relative
-		if entry.QueryPin {
-			pin = entry.Digest
+			return store.RetrievalResult{Failure: failure}
 		}
 	}
 	cfg := *repo.Settings.Upstream
@@ -97,13 +119,16 @@ func (s *Server) fetchJetBrainsProxy(ctx context.Context, i store.Identity, repo
 		return store.RetrievalResult{Failure: "upstream_authority_failure"}
 	}
 	defer endpoint.Close()
+	if catalog && repo.Format == store.VSIXFormat {
+		return s.fetchVSIXCatalog(ctx, i, repo, lease, endpoint, strings.TrimSuffix(cfg.URL, "/")+"/")
+	}
 	validators := http.Header{"If-None-Match": {lease.ETag}, "If-Modified-Since": {lease.Modified}}
-	response, err := endpoint.GetPluginResource(ctx, path, build, pin, validators)
+	response, err := endpoint.GetPluginResource(ctx, entry.path, build, entry.pin, validators)
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
 	}
 	defer response.Body.Close()
-	result := store.RetrievalResult{Status: response.StatusCode, JetBrainsProxy: plan}
+	result := store.RetrievalResult{Status: response.StatusCode, EditorProxy: plan}
 	switch response.StatusCode {
 	case http.StatusOK, http.StatusNotModified:
 		result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, response.StatusCode)
@@ -131,7 +156,7 @@ func (s *Server) fetchJetBrainsProxy(ctx context.Context, i store.Identity, repo
 		if catalog {
 			result.Failure = s.stageJetBrainsCatalog(ctx, i, strings.TrimSuffix(cfg.URL, "/")+"/", build, response.Body, &result)
 		} else {
-			result.Failure = s.stageJetBrainsArchive(ctx, i, entry, response, &result)
+			result.Failure = s.stageEditorArchive(ctx, i, entry, response, &result)
 		}
 	case http.StatusNotFound:
 		repo.Settings.Cache.FreshSeconds = repo.Settings.Cache.NegativeSeconds
@@ -174,15 +199,19 @@ func (s *Server) stageJetBrainsCatalog(ctx context.Context, i store.Identity, ba
 	return ""
 }
 
-func (s *Server) stageJetBrainsArchive(ctx context.Context, i store.Identity, entry jetbrains.Remote, response *http.Response, result *store.RetrievalResult) string {
-	if response.ContentLength > jetbrains.UploadBytes {
+func (s *Server) stageEditorArchive(ctx context.Context, i store.Identity, download editorDownload, response *http.Response, result *store.RetrievalResult) string {
+	limit := int64(jetbrains.UploadBytes)
+	if download.extension.Digest != "" {
+		limit = vsix.UploadBytes
+	}
+	if response.ContentLength > limit {
 		return "upstream_archive_budget"
 	}
-	obj, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(response.Body, jetbrains.UploadBytes+1), entry.Digest, response.ContentLength)
+	obj, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(response.Body, limit+1), download.digest, response.ContentLength)
 	if errors.Is(err, blob.ErrDigest) || errors.Is(err, blob.ErrIntegrity) {
 		return "upstream_integrity_failure"
 	}
-	if err != nil || obj.Size > jetbrains.UploadBytes {
+	if err != nil || obj.Size > limit {
 		return "upstream_transfer_failure"
 	}
 	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, obj.Digest, obj.Size)
@@ -190,6 +219,22 @@ func (s *Server) stageJetBrainsArchive(ctx context.Context, i store.Identity, en
 		return "upstream_integrity_failure"
 	}
 	defer file.Close()
+	if entry := download.extension; entry.Digest != "" {
+		p, _, err := vsix.Inspect(ctx, file, obj.Size, entry.Coordinate)
+		if err != nil {
+			return "upstream_archive_invalid"
+		}
+		if !entry.Binds(p) {
+			return "upstream_vsix_binding_changed"
+		}
+		metadata, err := json.Marshal(store.VSIXVersion{Extension: p, Validated: true})
+		if err != nil {
+			return "upstream_metadata_invalid"
+		}
+		result.Object, result.MediaType, result.Metadata = &obj, store.VSIXMedia, metadata
+		return ""
+	}
+	entry := download.plugin
 	p, err := jetbrains.Inspect(ctx, file, obj.Size, entry.Coordinate)
 	if err != nil {
 		return "upstream_archive_invalid"

@@ -11,6 +11,7 @@ import (
 	"ctlplne.dev/cratectl/internal/conda"
 	"ctlplne.dev/cratectl/internal/cran"
 	"ctlplne.dev/cratectl/internal/jetbrains"
+	"ctlplne.dev/cratectl/internal/vsix"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -129,6 +130,8 @@ func nativeCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo, nam
 		budget.sqlMetadataBytes = 32 << 20
 	} else if format == "nuget" {
 		budget.sqlMetadataBytes = NuGetRegistrationLimit
+	} else if format == VSIXFormat {
+		budget.sqlMetadataBytes = vsix.MaxCatalogBytes
 	} else if format == JetBrainsFormat {
 		budget.sqlMetadataBytes = jetbrains.MaxCatalogBytes
 	} else if format == HelmFormat {

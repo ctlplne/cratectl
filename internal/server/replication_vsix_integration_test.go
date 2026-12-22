@@ -37,7 +37,7 @@ func verifyVSIXLatest(t *testing.T, ca, reader, base, name, version string, file
 	read := func(url string) []byte { return galleryRead(t, ca, reader, url) }
 	c := vsix.Coordinate{ID: "cratectl." + name, Version: version}
 	data := read(base + vsix.GalleryPath + "cratectl/" + name + "/latest")
-	var ext galleryExtension
+	var ext vsix.GalleryExtension
 	if err := json.Unmarshal(data, &ext); err != nil || ext.Name != name || ext.Publisher.Name != "cratectl" || len(ext.Versions) != 1 {
 		t.Fatal("gallery release", name, err)
 	}

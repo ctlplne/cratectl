@@ -27,16 +27,20 @@ test('Private VSIX gallery setup, approval and withdrawal',async({page,browser,r
     await page.waitForFunction(()=>document.querySelector('#credential')?.value.length>=32);
     await button('Connect to installation').click();
     await expect(page.getByRole('heading',{name:'Repositories',exact:true})).toBeVisible();
-    for(const [name,mode] of [[hosted,'hosted'],[group,'group']]){
+    for(const [name,mode] of [[hosted,'hosted'],[group,'group'],['vsix-proxy-'+fixture.run,'proxy']]){
       await button('＋ Create repository').click();
       await field('Repository name').fill(name);
       await field('Mode').selectOption('proxy');
       await field('Format').selectOption('ai-editor-extensions');
-      await expect(field('Mode')).toHaveValue('hosted');
+      await expect(field('Mode')).toHaveValue('proxy');
+      await field('Mode').selectOption(mode);
+      if(mode==='proxy'){
+        await expect(dialog).toContainText('SHA-256 pin');
+        await field('Approved upstream URL').fill('https://mirror.example/vscode/team/');
+      }
       await expect(field('Access')).toHaveValue('restricted');
       await expect(dialog).toContainText('authenticated gateway');
       if(mode==='group'){
-        await field('Mode').selectOption('group');
         await expect(dialog).toContainText('first member holding a publisher.name ID');
         await field('Existing source repository names, in order').fill(hosted);
       }
@@ -45,6 +49,10 @@ test('Private VSIX gallery setup, approval and withdrawal',async({page,browser,r
       await expect(dialog).toHaveCount(0);
       const created=await (await api('/api/v1/repositories/'+name)).json();
       expect([created.format,created.mode,created.access,created.require_review]).toEqual(['ai-editor-extensions',mode,'restricted',true]);
+      if(mode==='proxy'){
+        expect(created.settings.upstream.url).toBe('https://mirror.example/vscode/team/');
+        expect(created.settings.cache.require_checksum).toBe(true);
+      }
       if(mode==='group')expect(created.settings.members).toEqual([hosted]);
       await button('Configure new repository').click();
       await expect(dialog).toContainText('/vscode/'+name+'/_apis/public/gallery');
@@ -52,11 +60,12 @@ test('Private VSIX gallery setup, approval and withdrawal',async({page,browser,r
       await expect(dialog).toContainText('POST to /extensionquery');
       if(mode==='hosted')await expect(dialog).toContainText('/extensions/cratectl.helpers/1.10.0.vsix');
       else await expect(dialog).not.toContainText('--upload-file');
+      if(mode==='proxy')await expect(dialog).toContainText('proxy is read-only');
       await expect(dialog).not.toContainText(admin);
       await axe('Configure VSIX '+mode);
       await button('Close dialog').click();
     }
-    checks.push('Hosted and group galleries default to restricted review. Client templates separate the authenticated query route from publication.');
+    checks.push('Hosted, group and proxy galleries default to restricted review. The proxy requires checksums. Client templates separate the authenticated query route from publication.');
     const data=await fs.readFile(fixture.extension_vsix);
     const ref='extensions/cratectl.helpers/1.10.0.vsix';
     const put=await api('/vscode/'+hosted+'/'+ref,{method:'PUT',data});
