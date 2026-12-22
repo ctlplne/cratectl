@@ -76,8 +76,9 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 // Linux answers on all of 127.0.0.0/8, so a source without TLS is 127.0.0.2
 // there: SwiftPM and OpenTofu do not accept an IPv6 address as a registry's
 // host. The test certificate names 127.0.0.1 and ::1 only, and macOS has no
-// other loopback address, so there the source is ::1.
-func replicationListeners(t *testing.T, installations, secure bool) (net.Listener, net.Listener) {
+// other loopback address, so there the source is ::1. Dart sends a token over
+// plain HTTP to ::1 and 127.0.0.1 only, so its journey asks for ::1 as well.
+func replicationListeners(t *testing.T, installations, ipv6 bool) (net.Listener, net.Listener) {
 	t.Helper()
 	owned, err := testnet.ListenOwned()
 	if err != nil {
@@ -88,7 +89,7 @@ func replicationListeners(t *testing.T, installations, secure bool) (net.Listene
 		return owned, nil
 	}
 	network, address := "tcp6", "[::1]:38443"
-	if runtime.GOOS == "linux" && !secure {
+	if runtime.GOOS == "linux" && !ipv6 {
 		network, address = "tcp4", "127.0.0.2:38443"
 	}
 	source, err := net.Listen(network, address)
@@ -136,7 +137,14 @@ func (p *replicationPair) netrc(login, token string) string {
 // credentials.
 func newReplicationPairOn(t *testing.T, replicaTenant string, secure, installations bool) (*replicationPair, func()) {
 	t.Helper()
-	return newReplicationPairTLS(t, replicaTenant, secure, installations, false)
+	return newReplicationPairTLS(t, replicaTenant, secure, installations, false, secure)
+}
+
+// newReplicationPairIPv6 is newReplicationPairOn over plain HTTP with the
+// source of two installations on ::1 on every host.
+func newReplicationPairIPv6(t *testing.T, replicaTenant string, installations bool) (*replicationPair, func()) {
+	t.Helper()
+	return newReplicationPairTLS(t, replicaTenant, false, installations, false, true)
 }
 
 // newReplicationPairWithIdentity serves HTTPS with a certificate for
@@ -145,10 +153,10 @@ func newReplicationPairOn(t *testing.T, replicaTenant string, secure, installati
 // self-signed leaf even when it is trusted.
 func newReplicationPairWithIdentity(t *testing.T, replicaTenant string) (*replicationPair, func()) {
 	t.Helper()
-	return newReplicationPairTLS(t, replicaTenant, true, false, true)
+	return newReplicationPairTLS(t, replicaTenant, true, false, true, true)
 }
 
-func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installations, identity bool) (*replicationPair, func()) {
+func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installations, identity, ipv6 bool) (*replicationPair, func()) {
 	t.Helper()
 	s, database, owner, admin := schemaServer(t)
 	ctx := context.Background()
@@ -178,7 +186,7 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	if p.replica, err = p.rs.DB.Authenticate(ctx, p.replicaAdmin); err != nil {
 		t.Fatal(err)
 	}
-	listener, replicaListener := replicationListeners(t, installations, secure)
+	listener, replicaListener := replicationListeners(t, installations, ipv6)
 	if installations {
 		p.rs.PrivateUpstreamNetworks = []string{listenerNetwork(listener)}
 	}

@@ -41,7 +41,7 @@ func replicationPubPackagesJourney(t *testing.T, push, installations bool) {
 	if err != nil {
 		t.Fatal("stock dart is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPairOn(t, "pub-replica", false, installations)
+	p, done := newReplicationPairIPv6(t, "pub-replica", installations)
 	defer done()
 	p.pushMode = push
 	const repo = "dartpkgs"
