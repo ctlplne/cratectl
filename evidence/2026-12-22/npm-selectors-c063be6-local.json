@@ -1,0 +1,33 @@
+{
+  "candidate": "c063be61910c10a510c3c89ea234d37a16bdef6d",
+  "date": "2026-12-22",
+  "qualification": "local scoped replay",
+  "design": "docs/adr/0236-npm-package-selectors.md",
+  "macos_arm64": {
+    "passed": [
+      "TestSelectorsScopeNPMPackagesWithStockNPM",
+      "TestNPMRequestPathNamesOnePackage",
+      "TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl",
+      "TestContentSelectorsAcrossGroupChangesAndDaemonRestartWithCurl"
+    ],
+    "log_sha256": "96262a34fb487c33e510dec3533cbcb74cfac9fb787b4cac6cbd4a0495ce6204",
+    "note": "Run on the change before it was committed. TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven failed in that checkout for a missing plugin cache and passed in the local suite."
+  },
+  "linux_arm64_container": {
+    "passed": [
+      "TestSelectorsScopeNPMPackagesWithStockNPM",
+      "TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl"
+    ],
+    "log_sha256": "171aca3acf702c0c53047830c94afbbe34367f39aa0e765567e9c78bdb3cfb84"
+  },
+  "results": [
+    "Stock npm installed and published inside a selected scope, directly and through a group.",
+    "It was refused outside the scope, in a scope with a longer name, for tags on a read-only package, through path tricks, and after revocation.",
+    "Search and attestations stayed hidden."
+  ],
+  "limits": [
+    "Other native protocols still ignore selectors.",
+    "Not run under race.",
+    "Native Linux CI has not run it."
+  ]
+}

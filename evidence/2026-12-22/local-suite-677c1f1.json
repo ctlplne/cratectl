@@ -1,0 +1,27 @@
+{
+  "candidate": "677c1f1f906a08e2fc8da52e95090e4a06b05ab6",
+  "date": "2026-12-22",
+  "platform": "macOS 27.2 arm64",
+  "scope": "The server tests that the stopped run at c063be6 had not reached, and those that lacked a client there",
+  "passed": 289,
+  "failed": [
+    "TestPubFlutterPackagesWithStockFlutter",
+    "TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites",
+    "TestReplicationOverHTTPSNuGetPackagesWithStockDotnet",
+    "TestClientConfigurationNuGetTemplateWorksWithStockDotnet",
+    "TestReplicationPushesGenericRepositoriesToAPushReplica",
+    "TestReplicationAcrossInstallationsTerraformModulesWithStockTofu",
+    "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication"
+  ],
+  "log_sha256": "c9f45d41e9e6cd8919695d335f20c96c09ad51ad63e0a291db134c9efe876b38",
+  "after_repair": {
+    "candidate": "38eca4b1d5a6f841cae401d1005a5207c3cc95d7",
+    "passed": 14,
+    "log_sha256": "4209ca1f1fe9d73e4f9ff6dd083ab3c687543fe69601ce1233be7e80cb8f1edf",
+    "note": "Covers five of the eight failures. The two Swift journeys fail only in their Xcode steps on this Mac, and the Flutter journey lacked its client."
+  },
+  "limits": [
+    "Two runs at different commits do not make one whole suite."
+  ]
+}
