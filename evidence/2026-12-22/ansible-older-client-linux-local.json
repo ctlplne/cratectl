@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-22",
+  "candidate": "The commit that adds this file",
+  "platform": "Ubuntu 24.04 arm64 container, unprivileged user, PostgreSQL 16",
+  "client": "ansible-core 2.18.6 from PyPI",
+  "first_failure": {
+    "publish": "HTTP 400 collection_checksum_mismatch. The client sends the archive as a base64 part and cratectl hashed the encoded text.",
+    "install": "unknown url type: '/ansible/.../download/...'. cratectl gave download_url as a path, and public Galaxy gives a complete URL.",
+    "log_sha256": [
+      "4fb6981b8c1329310006c758ab7de7d04201d7f5834b2ab59285f7c3fddbe202",
+      "29a38837b20de7610c72d05c6ab053d8f2cac4409d3fcf46f3335a7b7b57a33e"
+    ]
+  },
+  "passed_after_repair": 15,
+  "log_sha256": "3ea25861758479c659d7a7ba32dc65ef500afafeee282f9094d22febb7e7bc77",
+  "also_repaired": "TestAnsibleSurviveDaemonRestartAndInterruptedUpload looked for the interrupted upload at a path that never exists. It now reads the download path.",
+  "limits": [
+    "The pinned ansible-core 2.22.1 was not run in this container, whose Python is too old for it.",
+    "CI installs only the pinned client. TestAnsiblePublicationAcceptsABase64Part keeps the older encoding covered there."
+  ]
+}

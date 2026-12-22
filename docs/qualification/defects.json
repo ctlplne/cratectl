@@ -2555,6 +2555,26 @@
       "repair": "The conformance scripts take the same mirror as the integration journeys, and CI names it in both steps.",
       "replay": "evidence/2026-12-22/ci-repairs-3fafef5-local.json",
       "limits": "A CI defect. Local runs use Maven Central unless the variable is set."
+    },
+    {
+      "id": "DEFECT.0252",
+      "summary": "ansible-core 2.18 could neither publish nor install collections: cratectl ignored a part's base64 transfer encoding, and gave download_url as a path without a host.",
+      "state": "repaired and replayed locally on Linux arm64",
+      "candidate": "677c1f1f906a08e2fc8da52e95090e4a06b05ab6",
+      "first_failure": "evidence/2026-12-22/ansible-older-client-linux-local.json",
+      "repair": "The upload is decoded as its part header says and refused when it cannot be. download_url is a complete URL, as public Galaxy gives it.",
+      "replay": "evidence/2026-12-22/ansible-older-client-linux-local.json",
+      "limits": "Found with 2.18.6. Other releases between it and the pinned 2.22.1 were not run. Native Linux CI has not replayed it."
+    },
+    {
+      "id": "DEFECT.0253",
+      "summary": "The campaign at 677c1f1 failed in the test harness: HTTPS pairs on Linux used an address their certificate does not name, and two tests expected ml-repository replicas to be refused.",
+      "state": "repaired locally, Linux CI replay pending",
+      "candidate": "677c1f1f906a08e2fc8da52e95090e4a06b05ab6",
+      "first_failure": "evidence/2026-12-22/ci-677c1f1-first-failures.json",
+      "repair": "HTTPS pairs keep ::1, and only plain HTTP pairs use 127.0.0.2 on Linux. The two tests name an unknown format.",
+      "replay": null,
+      "limits": "Fixture defects introduced by the repair of DEFECT.0249 and by ADR 0234."
     }
   ]
 }

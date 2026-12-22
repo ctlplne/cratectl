@@ -1,0 +1,15 @@
+{
+  "candidate": "677c1f1f906a08e2fc8da52e95090e4a06b05ab6",
+  "date": "2026-12-22",
+  "run_id": 51042495386,
+  "workflow": "Native editor and plugin clients",
+  "result": "failed on both architectures, plain and race",
+  "message": "transient_upstream_failure and HTTP 502 whenever one installation read the other over HTTPS",
+  "cause": "The repair of DEFECT.0249 moved every Linux source installation to 127.0.0.2, which the test certificate does not name. Only plain HTTP pairs had been replayed on Linux.",
+  "local_suite": {
+    "message": "accepted invalid replica format; accepted unreplicable push",
+    "cause": "Two tests used ml-repository as a format that cannot be replicated, and it now can."
+  },
+  "whole_accepted": false,
+  "product_defects": 0
+}
