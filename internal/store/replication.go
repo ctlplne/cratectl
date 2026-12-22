@@ -70,7 +70,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Chef, CocoaPods, Pub, Puppet, Terraform, Conan, Swift, Hugging Face, Bazel, Cargo, Conda, Composer, CRAN, Go, NuGet, npm, PyPI, OCI, RPM, APT, Alpine, opkg, Vagrant, Nix, Hex, p2, Bower, VCS, JetBrains, VS Code extensions and Skills repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Chef, CocoaPods, Pub, Puppet, Terraform, Conan, Swift, Hugging Face, Bazel, Cargo, Conda, Composer, CRAN, Go, NuGet, npm, PyPI, OCI, RPM, APT, Alpine, opkg, Vagrant, Nix, Hex, p2, Bower, VCS, JetBrains, VS Code extensions, Agent Plugins and Skills repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")

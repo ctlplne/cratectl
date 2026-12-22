@@ -35,7 +35,7 @@ func TestValidReplicationEntryAppliesFormatRules(t *testing.T) {
 			t.Fatal("format not replicable", format)
 		}
 	}
-	for _, format := range []string{"ml-repository", "agent-plugins"} {
+	for _, format := range []string{"ml-repository", "nvidia"} {
 		if ReplicableFormat(format) {
 			t.Fatal("format without replication proof replicable", format)
 		}

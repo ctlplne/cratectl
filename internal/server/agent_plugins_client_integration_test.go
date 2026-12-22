@@ -212,3 +212,48 @@ func TestJFPluginMarketplace(t *testing.T) {
 	t.Log("Stock group marketplace and ZIP downloads followed approval and withdrawal.")
 	t.Log("Latest archive requested by path and by marketplace. CI refused missing evidence for both. Stock rt dl matched publisher SHA-256.")
 }
+
+func TestJFPluginReplica(t *testing.T) {
+	p, done := newReplicationPairOn(t, "jf-replica", true, true)
+	defer done()
+	const repo = "private-plugins"
+	p.replicaRepositories(repo, store.AgentPluginsFormat)
+	files, _ := pluginFixtures(t)
+	for path, data := range files {
+		if w := galleryRequest(p.s, p.sourceOwner, "PUT", "/artifactory/"+repo+"/"+path, data); w.Code != 201 {
+			t.Fatal(path, w.Code)
+		}
+	}
+	if result := p.sync(repo); result["copied"] != 4 {
+		t.Fatal(result)
+	}
+	check := func(version string) {
+		t.Helper()
+		reader := newJFPluginClient(t, p.rbase, p.caFile, p.replicaReader)
+		download := func(path string) []byte {
+			t.Helper()
+			reader.run("", "rt", "dl", repo+"/"+path, reader.home+"/", "--flat=true", "--fail-no-op", "--server-id=cratectl-plugins")
+			data, err := os.ReadFile(filepath.Join(reader.home, filepath.Base(path)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return data
+		}
+		item := readMarket(t, download("claude-marketplace.json"), 2)[1]
+		if item.Name != "notes" || item.Version != version || item.Source.URL != p.rbase+"/artifactory/"+repo+"/"+item.Path()+"?sha256="+crypt.Digest(files[item.Path()]) || !bytes.Equal(download(item.Path()), files[item.Path()]) {
+			t.Fatal("replica version, origin or bytes", version)
+		}
+	}
+	check("1.10.0")
+	const path = "notes/1.10.0/notes-1.10.0.zip"
+	p.deny(repo, path, crypt.Digest(files[path]))
+	if result := p.sync(repo); result["withdrawn"] != 1 {
+		t.Fatal(result)
+	}
+	check("1.9.0")
+	galleryDecide(t, p.s, p.source, repo, path, files[path], "allowed")
+	if result := p.sync(repo); result["restored"] != 1 {
+		t.Fatal(result)
+	}
+	check("1.10.0")
+}
