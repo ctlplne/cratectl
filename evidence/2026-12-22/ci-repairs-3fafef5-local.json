@@ -1,0 +1,21 @@
+{
+  "candidate": "3fafef562d4a28445404d7fb3c8deb59f39d37fe",
+  "date": "2026-12-22",
+  "platform": "macOS 27.2 arm64",
+  "qualification": "local scoped replay of repairs",
+  "defects": {
+    "DEFECT.0249": "The three journeys passed in an Ubuntu 24.04 arm64 container (evidence/2026-12-22/ci-41084e1-linux-first-failures.json).",
+    "DEFECT.0250": "TestMaliciousPackageFeedDetectionWithStockScanners/npm detected 100 of 100 sampled records from a feed of 226,314.",
+    "DEFECT.0251": "With the mirror set, scripts/conformance.py maven passed 39 assertions, sourceconfig 77 and the Maven native lifecycle 95 checks. Maven fetched 153 files from the mirror and 24 from cratectl."
+  },
+  "whole_suite": {
+    "source": "c063be61910c10a510c3c89ea234d37a16bdef6d, a clean worktree",
+    "store": "329 passed at c356fc76",
+    "server": "471 passed, 20 failed, stopped by the 150 minute limit after TestOCIStockDiscoveryPagesFallbackAndAtomicity; later tests did not run",
+    "failures": "15 lacked a client or its path in this run, 3 require native Linux, 1 needs Xcode's first launch and 1 is DEFECT.0249"
+  },
+  "limits": [
+    "The stopped suite is not a pass.",
+    "Native Linux CI has not replayed the repairs."
+  ]
+}

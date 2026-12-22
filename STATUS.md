@@ -32,6 +32,11 @@ systems and the Additional Use Grant wording.
   outage, group denial, two installations, revocation, tenants and
   retention, and the console template works as copied. They exposed
   DEFECT.0247: a Hex proxy ignored an origin's `must-revalidate`.
+- **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
+  fixture failures on both architectures and a rate-limited Maven download
+  on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **npm selectors.** An owner can grant one scope or package of a
+  restricted npm repository (ADR 0236). Stock npm passed on macOS and Linux arm64.
 - **CI at `41084e1`** passed 20 of 22 workflows on the first attempt,
   among them the new editor clients on both architectures; the main
   workflow was still running at this entry. It cannot become an accepted
