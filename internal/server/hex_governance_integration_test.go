@@ -5,7 +5,9 @@ package server
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -300,4 +302,91 @@ func TestHexSurviveDaemonRestartAndInterruptedPublication(t *testing.T) {
 	}
 	put(400, "tarballs/greeter-9.9.9.tar", "two/"+hexNew)
 	put(409, hexOld, "foreign/"+hexOld)
+}
+
+// The Hex template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: its mix command builds the
+// registry under the name it gives mix, its curl lines publish that registry
+// with an administrator's and a writer's header files, and its hex.repo line
+// lets stock mix resolve the dependency line it shows.
+func TestClientConfigurationHexTemplateWorksWithStockMix(t *testing.T) {
+	docker := hexDocker(t)
+	p, done := newReplicationPairWithIdentity(t, "hex-template-other")
+	defer done()
+	const repo = "hex-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.HexFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	writer := galleryToken(t, p.ownerDSN, p.source.Tenant, "template-writer", "writer")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	line := func(prefix string) string {
+		t.Helper()
+		for _, text := range strings.Split(template, "\n") {
+			if strings.HasPrefix(text, prefix) {
+				return text
+			}
+		}
+		t.Fatal("the template has no line", prefix, template)
+		return ""
+	}
+	fill := func(text string, pairs ...string) string {
+		t.Helper()
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	build := strings.TrimPrefix(line("# mix hex.registry build"), "# ")
+	add := fill(line("mix hex.repo add"), "READER_TOKEN", reader)
+	dependency := fill(strings.TrimPrefix(line("# mix.exs: "), "# mix.exs: "), ":package", ":greeter", "~> 1.0", "~> 0.1")
+	_, publish, ok := strings.Cut(template, "\n# Publish the built registry")
+	if !ok {
+		t.Fatal("the template lost its publication section", template)
+	}
+	publish = fill("#"+publish, "/private/path/admin.header", "/root/admin.header", "/private/path/writer.header", "/root/writer.header")
+
+	c, _ := startHexClient(t, docker, p)
+	for name, token := range map[string]string{"admin.header": p.sourceOwner, "writer.header": writer} {
+		local := filepath.Join(c.private, name)
+		if err := os.WriteFile(local, []byte("Authorization: Bearer "+token+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(docker, "cp", local, c.name+":/root/"+name).CombinedOutput(); err != nil {
+			t.Fatal(err, string(out))
+		}
+	}
+	c.run(true, `set -eu
+apt-get install -y -qq curl >/dev/null
+cp /opt/ca.pem /usr/local/share/ca-certificates/operator.crt && update-ca-certificates >/dev/null
+mkdir -p /reg/public/tarballs && cd /reg && cp /fx/key.pem private_key.pem && cp /fx/greeter-0.1.0.tar public/tarballs/
+`+build+"\n"+publish)
+	out := c.run(true, `set -eu
+export HEX_CACERTS_PATH=/opt/ca.pem
+cd /reg && `+add+`
+mkdir -p /work/template && cd /work/template
+cat > mix.exs <<'MIX'
+defmodule App.MixProject do
+  use Mix.Project
+  def project, do: [app: :app, version: "0.1.0", deps: [`+dependency+`]]
+end
+MIX
+mix deps.get 2>&1
+test -f deps/greeter/lib/greeter.ex && echo TEMPLATE_FETCHED`)
+	if !strings.Contains(out, "TEMPLATE_FETCHED") {
+		t.Fatal("mix with the template", strings.ReplaceAll(out, reader, "[redacted]"))
+	}
 }

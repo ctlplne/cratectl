@@ -458,7 +458,8 @@ curl --fail --header @/private/path/writer.header --upload-file greet-1.0.0.tar.
 <repository><id>cratectl</id><layout>p2</layout><url>${endpoint.replace(/\/$/,'')}</url></repository>`+(r.mode==='hosted'?`
 # Publish a repository built without xz: artifacts first, then the indexes
 for f in plugins/*.jar features/*.jar artifacts.jar content.jar; do [ -e "$f" ] && curl --fail --header @/private/path/writer.header --upload-file "$f" "${endpoint}$f"; done`:'');
-  else if(r.format==='hex')snippet=`# mix trusts the registry key you signed it with (mix hex.registry build)
+  else if(r.format==='hex')snippet=`# mix trusts the registry key you signed it with, and checks the registry's own name:
+# mix hex.registry build public --name=${r.name.replace(/-/g,'_')} --private-key=private_key.pem
 mix hex.repo add ${r.name.replace(/-/g,'_')} ${endpoint.replace(/\/$/,'')} --public-key public/public_key --auth-key READER_TOKEN
 # mix.exs: {:package, "~> 1.0", repo: "${r.name.replace(/-/g,'_')}"}`+(r.mode==='hosted'?`
 # Publish the built registry: public_key (administrator) first, then tarballs, packages, versions, names

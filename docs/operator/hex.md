@@ -27,6 +27,9 @@ tarballs.
 mix hex.repo add acme https://REGISTRY/hex/REPO --public-key public/public_key --auth-key READER_TOKEN
 ```
 
+The name given to `mix hex.repo add` must be the `--name` the registry was
+built with: it is signed into the registry, and mix refuses another one.
+
 Depend with `{:greeter, "~> 0.1", repo: "acme"}`. Replacing `public_key`
 withholds files signed with the old key until you rebuild and republish.
 

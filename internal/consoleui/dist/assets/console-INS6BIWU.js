@@ -319,7 +319,8 @@ clawhub skill publish ./weather --slug weather --name Weather --version 1.0.0`:`
 curl --fail --header @/private/path/writer.header --upload-file greet-1.0.0.tar.gz '${n}greet/1.0.0.tar.gz'`:""):e.format==="p2"?r=`<!-- Tycho pom.xml; settings.xml server "cratectl" carries the reader token as its password -->
 <repository><id>cratectl</id><layout>p2</layout><url>${n.replace(/\/$/,"")}</url></repository>`+(e.mode==="hosted"?`
 # Publish a repository built without xz: artifacts first, then the indexes
-for f in plugins/*.jar features/*.jar artifacts.jar content.jar; do [ -e "$f" ] && curl --fail --header @/private/path/writer.header --upload-file "$f" "${n}$f"; done`:""):e.format==="hex"?r=`# mix trusts the registry key you signed it with (mix hex.registry build)
+for f in plugins/*.jar features/*.jar artifacts.jar content.jar; do [ -e "$f" ] && curl --fail --header @/private/path/writer.header --upload-file "$f" "${n}$f"; done`:""):e.format==="hex"?r=`# mix trusts the registry key you signed it with, and checks the registry's own name:
+# mix hex.registry build public --name=${e.name.replace(/-/g,"_")} --private-key=private_key.pem
 mix hex.repo add ${e.name.replace(/-/g,"_")} ${n.replace(/\/$/,"")} --public-key public/public_key --auth-key READER_TOKEN
 # mix.exs: {:package, "~> 1.0", repo: "${e.name.replace(/-/g,"_")}"}`+(e.mode==="hosted"?`
 # Publish the built registry: public_key (administrator) first, then tarballs, packages, versions, names
