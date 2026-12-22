@@ -2518,11 +2518,13 @@
     {
       "id": "DEFECT.0248",
       "summary": "The Swift registry journeys cannot authenticate with the SwiftPM on GitHub macOS runners: the fixture names the registry credential without its port.",
-      "state": "open",
+      "state": "repaired, macOS replay pending",
       "candidate": "41084e1e162f41ccbe6560a0a55afaeb8a74b63b",
       "first_failure": "evidence/2026-12-22/ci-41084e1-macos-swift.json",
-      "next_action": "Record the credential under host and port, publish with stock curl where SwiftPM refuses authenticated HTTP, check with the 6.1.2 toolchain, then rerun the macOS workflow.",
-      "limits": "A fixture defect. Linux runs SwiftPM 6.4.3 and is unaffected."
+      "next_action": "Pass the macOS workflow, whose Xcode steps cannot run locally.",
+      "limits": "A fixture defect. Linux runs SwiftPM 6.4.3 and is unaffected.",
+      "repair": "The fixture records the credential under host and port, publishes SwiftPM's own archive with stock curl where SwiftPM sends no credential over HTTP, and builds before it starts the program. See 51b358b2.",
+      "replay": "evidence/2026-12-22/swift-fixture-51b358b-local.json"
     }
   ]
 }

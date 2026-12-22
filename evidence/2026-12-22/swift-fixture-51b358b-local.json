@@ -1,0 +1,25 @@
+{
+  "candidate": "51b358b2cc43f66deaf766c1e08462e0253d3705",
+  "date": "2026-12-22",
+  "defect": "DEFECT.0248",
+  "platform": "macOS 27.2 arm64",
+  "qualification": "local scoped replay, incomplete",
+  "toolchains": {
+    "SwiftPM 6.1.2": "swift.org release package, signed by Developer ID Installer: Swift Open Source (V9AUD2URP3)",
+    "SwiftPM 6.4": "Xcode 27.1"
+  },
+  "reproduced": "With 6.1.2 the unrepaired fixture failed as GitHub's runner did: failed publishing: missing or invalid authentication credentials.",
+  "second_finding": "swift run in 6.1.2 was killed on macOS 27.2 (EXC_GUARD, close of a guarded descriptor in SwiftRunCommand.execute) before it started the program. The fixture now builds and then starts the program.",
+  "results": "In both journeys every SwiftPM step passed with both releases.",
+  "failed": [
+    "Xcode-group-before",
+    "Xcode-hosted",
+    "Xcode-group-after",
+    "Xcode-proxy"
+  ],
+  "failure_cause": "This Mac's Xcode 27.1 cannot load CoreSimulator until its first launch step, which includes a licence, is done. Both parent tests therefore failed locally.",
+  "limits": [
+    "The Xcode steps need the GitHub macOS runner.",
+    "The defect stays open until that workflow passes."
+  ]
+}

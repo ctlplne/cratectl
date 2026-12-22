@@ -1,0 +1,65 @@
+{
+  "candidate": "51b358b2cc43f66deaf766c1e08462e0253d3705",
+  "date": "2026-12-22",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "worktree": "clean detached checkout of the candidate",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "client": {
+    "frogml": "3.0.9, 31 packages pinned by hash in scripts/ci/frogml/requirements.txt, CPython 3.13"
+  },
+  "integration": {
+    "plain": {
+      "passed": [
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML"
+      ],
+      "log_sha256": "7c5ef4817769a4bcd48adf57aecf6621783c4261fa53b5b57d4c307ba8d3d0a5"
+    },
+    "race": {
+      "passed": [
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML"
+      ],
+      "log_sha256": "dc421a6e2f0d023e42a8d7c6f608364bb2e1ebf09ba88ab27a7eee4680a6eed5"
+    }
+  },
+  "unit": [
+    "TestManifestIsStoredInOneForm",
+    "TestParseRefusesUnsafeManifests",
+    "TestParseEntityIsUnambiguous",
+    "TestMLReplicationEntriesKeepTheirCoordinates",
+    "TestValidReplicationEntryAppliesFormatRules"
+  ],
+  "fuzz": {
+    "FuzzManifest": 5184479
+  },
+  "operator": "docs/operator/ml-repositories.md",
+  "design": "docs/adr/0234-machine-learning-repositories.md",
+  "ci_client_install": "The bootstrap's commands installed the locked client in an ubuntu:24.04 arm64 container. The CI job itself has not run.",
+  "results": [
+    "Stock FrogML published models with dependencies, a namespaced model and a dataset, and loaded exact bytes.",
+    "Uploaded bytes stay hidden until the manifest commits, and a manifest cannot name bytes sent to another model, repository or tenant.",
+    "Denying one file withheld its whole version. Search, retention, restore and token revocation reached the client.",
+    "A group failed closed at the member that owns a model.",
+    "A replica followed a denial and its reversal. A proxy served its cache through an outage and refused corrupt bytes.",
+    "A daemon kill kept published versions, and an interrupted upload could not be committed.",
+    "A release promoted a version with every file. The console template worked as copied."
+  ],
+  "limits": [
+    "Model files were inert text. No model was loaded, imported or scanned.",
+    "No JFrog Artifactory origin and no JFrog ML registration were tested.",
+    "macOS arm64 only, both installations on one host. Linux CI has not run these journeys."
+  ]
+}

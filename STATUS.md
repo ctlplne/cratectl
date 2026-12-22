@@ -8,9 +8,16 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-22 progress
 
-232 capabilities are verified at their recorded candidates, 198 are
-implementing, 17 are planned and 3 are implemented pending verification.
+232 capabilities are verified at their recorded candidates, 205 are
+implementing, 10 are planned and 3 are implemented pending verification.
 
+- **[ML repositories at `51b358b`](evidence/2026-12-22/ml-repositories-51b358b-local.json).** Stock FrogML 3.0.9
+  publishes and loads models and datasets through hosted, group, proxy and
+  replica repositories. Six journeys passed plain and under race on macOS.
+  Linux CI and a JFrog Artifactory origin remain open.
+- **[macOS Swift fixture at `51b358b`](evidence/2026-12-22/swift-fixture-51b358b-local.json).** Every SwiftPM step passes
+  with 6.1.2 and 6.4. The Xcode steps cannot run on this Mac, so
+  DEFECT.0248 stays open until the macOS workflow passes.
 - **[Agent Plugins proxy at `35dd120`](evidence/2026-12-22/agent-plugins-proxy-35dd120-local.json).** A proxy mirrors another
   installation's digest-pinned marketplace under local review. Stock JF CLI
   downloaded the listing and exact ZIP before and after decisions. Public
