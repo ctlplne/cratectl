@@ -8,8 +8,17 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-22 progress
 
-232 capabilities are verified at their recorded candidates, 190 are
-implementing, 25 are planned and 3 are implemented pending verification.
+232 capabilities are verified at their recorded candidates, 191 are
+implementing, 24 are planned and 3 are implemented pending verification.
+
+- [Private VSIX proxy at `438c3e04`](evidence/2026-12-22/vsix-proxy-438c3e04-local.json)
+  passed 32 integration cases per mode. VSCodium installed and updated
+  reviewed snippets through a private proxy. Six concurrent readers
+  checked manifests and archives. [DEFECT.0241](evidence/2026-12-22/vsix-proxy-first-observations.json)
+  covered a refresh interrupting another download.
+  [Chromium](evidence/2026-12-22/console-17f003f56e.json) passed seven axe
+  checks. Only private catalogs with pinned URLs qualified locally.
+  Public sources and groups with proxy members remain open.
 
 - [Private VSIX galleries at `248e9b5c`](evidence/2026-12-22/vsix-248e9b5c-local.json)
   passed 23 integration and 131 unit cases in each mode. VSCodium installed
@@ -18,7 +27,7 @@ implementing, 25 are planned and 3 are implemented pending verification.
   [DEFECT.0240](evidence/2026-12-22/vsix-first-observations.json) affected
   the editor's download query. [Chromium at `467e3adf`](evidence/2026-12-21/console-ae0dca6f96.json)
   passed five axe checks. The [operator guide](docs/operator/vscode.md)
-  describes the gateway. VSIX proxying, Microsoft VS Code, Cursor,
+  describes the gateway. Microsoft VS Code, Cursor,
   Kiro, Devin and the full campaign remain open.
 
 ## 2026-12-21 progress

@@ -1,0 +1,112 @@
+{
+  "run": "17f003f56e",
+  "candidate": "438c3e0483c88c616f743786a920bd9dd1ddbfed",
+  "source_scope": [
+    "cmd",
+    "internal",
+    "scripts",
+    "web",
+    "api",
+    "go.mod",
+    "go.sum",
+    "Makefile"
+  ],
+  "source_dirty": false,
+  "artifact_digests": {
+    ".cache/ci-build/cratectld": "953698b5e1bd1116a51ee5fbed12b754787d999931c13ca8bf1c8415af2b961b",
+    ".cache/ci-build/cratectl": "a476222c56db274eefe44d50866fe4bfdbf8ef8c56f0c783d8ad619ae4a65fe7"
+  },
+  "build_identity": {
+    ".cache/ci-build/cratectld": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "438c3e0483c88c616f743786a920bd9dd1ddbfed",
+      "vcs.time": "2026-12-22T03:33:17Z",
+      "vcs.modified": "false"
+    },
+    ".cache/ci-build/cratectl": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "438c3e0483c88c616f743786a920bd9dd1ddbfed",
+      "vcs.time": "2026-12-22T03:33:17Z",
+      "vcs.modified": "false"
+    }
+  },
+  "checks": [
+    "console source and binaries match a clean candidate",
+    "packaged console shell is public and contains no tenant credential",
+    "selected real-browser workflows passed without skips or flaky results",
+    "Hosted, group and proxy galleries default to restricted review. The proxy requires checksums. Client templates separate the authenticated query route from publication.",
+    "Approving the exact digest admits the archive and package manifest. Denial stops both links.",
+    "No browser errors or registry credential in the rendered page. Browser storage stayed empty."
+  ],
+  "topology": "Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.",
+  "limits": [
+    "This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.",
+    "Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.",
+    "Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.",
+    "This run selected only vsix. The complete console suite contains 26 tests."
+  ],
+  "build_source_matches_candidate": true,
+  "workflow": "vsix",
+  "browser_stats": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "vsix_browser": {
+    "checks": [
+      "Hosted, group and proxy galleries default to restricted review. The proxy requires checksums. Client templates separate the authenticated query route from publication.",
+      "Approving the exact digest admits the archive and package manifest. Denial stops both links.",
+      "No browser errors or registry credential in the rendered page. Browser storage stayed empty."
+    ],
+    "accessibility": [
+      {
+        "state": "Create VSIX hosted",
+        "violations": 0
+      },
+      {
+        "state": "Configure VSIX hosted",
+        "violations": 0
+      },
+      {
+        "state": "Create VSIX group",
+        "violations": 0
+      },
+      {
+        "state": "Configure VSIX group",
+        "violations": 0
+      },
+      {
+        "state": "Create VSIX proxy",
+        "violations": 0
+      },
+      {
+        "state": "Configure VSIX proxy",
+        "violations": 0
+      },
+      {
+        "state": "VSIX digest approval",
+        "violations": 0
+      }
+    ],
+    "browser": "156.0.8078.4",
+    "scope": "Development loopback console and API. Native gallery queries and editor installation run separately over TLS."
+  },
+  "database": "cratectl_console_17f003f56e",
+  "worker_controls": [],
+  "status": "passed"
+}

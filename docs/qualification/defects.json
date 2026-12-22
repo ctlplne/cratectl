@@ -2444,6 +2444,16 @@
       "repair": "Accept exact install=true and update=true archive forms with or without the preceding redirect=true parameter. Reject unrelated and conflicting queries. See 467e3adf.",
       "replay": "evidence/2026-12-22/vsix-248e9b5c-local.json",
       "limits": "Local VSCodium 1.143.17232 with private galleries. Other editors and public marketplaces remain open."
+    },
+    {
+      "id": "DEFECT.0241",
+      "summary": "A byte-identical no-cache gallery refresh interrupted another editor download and could fail a dependency installation.",
+      "state": "repaired and replayed locally",
+      "candidate": "438c3e0483c88c616f743786a920bd9dd1ddbfed",
+      "first_failure": "evidence/2026-12-22/vsix-proxy-first-observations.json",
+      "repair": "Wait outside the transaction for a concurrent refresh. Recheck the source revision, successful retrieval, original digest and descriptor binding. Failed refresh, operator invalidation, withdrawal and policy changes still block the transfer.",
+      "replay": "evidence/2026-12-22/vsix-proxy-438c3e04-local.json",
+      "limits": "Local HTTPS proxy. Repeated reviewed VSCodium update and simultaneous archive and manifest reads. Independent hosts and large-scale operation remain open."
     }
   ]
 }

@@ -1,0 +1,46 @@
+{
+  "date": "2026-12-22",
+  "defect": "DEFECT.0241",
+  "development_base": "96adf667ce210bd87da06bf6236c8003318d257b",
+  "observations": [
+    {
+      "log": "vsxp-before",
+      "outcome": "TestVSIXPrivateGalleryProxy could not create a proxy before implementation.",
+      "sha256": "2a29b66ae81c720e3c85fa7ffb30974352e98bdeb7d499318b5496d45a39497a"
+    },
+    {
+      "log": "vsxp-dev",
+      "outcome": "A development build returned an error from a boolean lifecycle predicate. Corrected to compare with nil. No credit for this run.",
+      "sha256": "8bf5115079b37ec2fc791d12cc2b64e7921c2094193a4f303b2979ff56b9c2d0"
+    },
+    {
+      "log": "vsxp-dev2",
+      "outcome": "Initial native install passed. Further testing exposed a failure during concurrent refresh.",
+      "sha256": "697767e4ca5f04edd134c9e910b5afda6c0f35ab3474418cc4f2161317a4def2"
+    },
+    {
+      "log": "vsxp-review-dev",
+      "outcome": "The reviewed CLI install returned exit 1. Parallel asset requests received HTTP 503, followed by HTTP 502 on retries. The other profile recovered after a 503 but the test correctly failed.",
+      "sha256": "cdd6007c8e5689622c84079458028404bd3d3947ee8692d6ae88574506dcfc3e"
+    },
+    {
+      "log": "vsxp-sibling-before",
+      "outcome": "TestEditorCatalogRefreshDuringTransfer reproduced a byte-identical catalog refresh during transfer. Failed refreshes and operator invalidation already prevented publication.",
+      "sha256": "407f7cffb5e553f24cd6d6e9e2f515c456a042dbcea52bdc09db12559d7c17c4"
+    },
+    {
+      "log": "vsxp-sibling-after",
+      "outcome": "After checking completed refreshes against the same catalog digest, both native profiles and all three deterministic cases passed.",
+      "sha256": "7eaa6cc2950ffb0d4377134b3edbfa22921cf6cc7064f2b52812820c9e342db6"
+    },
+    {
+      "log": "vsxp-concurrent-dev",
+      "outcome": "Three development repetitions each of the reviewed upgrade and two rounds of six readers passed.",
+      "sha256": "547ab6f0c855e31a8ec7cbe103dc902e7dd2bb84a74961d25081fc98cbad1c6c"
+    }
+  ],
+  "qualification": false,
+  "repair": "438c3e0483c88c616f743786a920bd9dd1ddbfed",
+  "replay": "evidence/2026-12-22/vsix-proxy-438c3e04-local.json",
+  "limits": "Development changes on main. Only bounded observations and log hashes retained. The clean committed runs establish the replay result."
+}
