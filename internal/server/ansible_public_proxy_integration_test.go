@@ -12,9 +12,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -133,16 +135,36 @@ func TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy(t *testing.T) {
 		}
 	}
 
-	// Without the download sources the signed redirect is not followed.
-	detail := mavenHTTP(t, p.s, p.replicaReader, "GET", "/ansible/galaxy-unsourced/v3/collections/community/"+dependency+"/versions/"+newest+"/", "")
+	// causes are the failures recorded for the unsourced proxy.
+	causes := func() []string {
+		t.Helper()
+		var out []string
+		if err := p.s.DB.Tx(ctx, p.replica, false, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT COALESCE(array_agg(DISTINCT last_error ORDER BY last_error),'{}') FROM cratectl.retrievals WHERE repository='galaxy-unsourced' AND last_error<>''`).Scan(&out)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	// Without the download sources the signed redirect is not followed. This
+	// one request reaches the public Galaxy without a client that retries, so
+	// it is made again only while the recorded cause is a transient failure
+	// there; a failure is kept for two seconds.
+	detailPath := "/ansible/galaxy-unsourced/v3/collections/community/" + dependency + "/versions/" + newest + "/"
+	detail := mavenHTTP(t, p.s, p.replicaReader, "GET", detailPath, "")
+	for try := 1; detail.Code == http.StatusBadGateway && try < 3 && slices.Equal(causes(), []string{"transient_upstream_failure"}); try++ {
+		t.Log("the public Galaxy failed for a moment; attempt", try)
+		time.Sleep(3 * time.Second)
+		detail = mavenHTTP(t, p.s, p.replicaReader, "GET", detailPath, "")
+	}
 	var advertised struct {
 		DownloadURL string `json:"download_url"`
 	}
 	if detail.Code != http.StatusOK || json.Unmarshal(detail.Body.Bytes(), &advertised) != nil || !strings.HasPrefix(advertised.DownloadURL, p.s.PublicURL+"/ansible/galaxy-unsourced/sha256/") {
-		t.Fatal("detail through the unsourced proxy", detail.Code, detail.Body.String())
+		t.Fatal("detail through the unsourced proxy", detail.Code, detail.Body.String(), causes())
 	}
-	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", strings.TrimPrefix(advertised.DownloadURL, p.s.PublicURL), ""); w.Code != http.StatusBadGateway {
-		t.Fatal("a proxy followed Galaxy's storage redirect to an unconfigured source", w.Code, w.Body.String())
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", strings.TrimPrefix(advertised.DownloadURL, p.s.PublicURL), ""); w.Code != http.StatusBadGateway || !slices.Equal(causes(), []string{"upstream_authority_failure"}) {
+		t.Fatal("a proxy did not refuse Galaxy's storage redirect to an unconfigured source", w.Code, w.Body.String(), causes())
 	}
 
 	// A local denial of the dependency's newest version withdraws it: a fresh
