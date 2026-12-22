@@ -4316,6 +4316,39 @@
         "TestTenantSearchAcrossAuthorizedRepositoriesWithCurl",
         "TestCondaHostedPlatformReviewAndRetainedBytes"
       ]
+    },
+    {
+      "id": "FMT.RUBYGEMS.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-22/github-7f7b1b9-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Every item the row named as remaining has later evidence: rubygems.org and replication at 0605839, filtered search at 24f8429 and aaa6642, signature verification at 2585248 and proxy group members at 80ad1e1, all ancestors of the candidate.",
+        "Stock gem and Bundler installed exact bytes through the proxy. The journeys refuse another tenant, publication, denied and unreviewed releases, changed origin bytes and a specification that differs from its index line, and serve cached bytes through an offline origin and a restart.",
+        "The listed tests passed in both phases on Linux amd64 and arm64. DEFECT.0216 and DEFECT.0222 are repaired before the candidate. No open defect affects the row."
+      ],
+      "server_tests": [
+        "TestReplicationPullsRubyGemsProxyGemsWithStockGem",
+        "TestRubyGemsProxyMaturityFromUpstreamPublicationTimesWithStockGem",
+        "TestRubyGemsProxyOfRubyGemsOrgWithStockBundler",
+        "TestRubyGemsProxyVersionsWithholdWhatPolicyWithholdsWithStockGem",
+        "TestRubyGemsProxyWithStockGemAndBundlerPinsUpstreamDigests",
+        "TestRubyGemsSignaturesWithStockGem"
+      ]
+    },
+    {
+      "id": "FMT.CARGO.HOSTED",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-22/github-7f7b1b9-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "TestCargoGitIndexWithStockCargo and TestCargoSurviveDaemonRestartInterruptedAndConcurrentPublish passed in both phases on both architectures.",
+        "The 32 stock Cargo checks for grants, ownership, yank, holds and deletion run in cargo.yml, which was not part of this campaign, so criterion 3 is not met."
+      ],
+      "server_tests": [
+        "TestCargoGitIndexWithStockCargo",
+        "TestCargoSurviveDaemonRestartInterruptedAndConcurrentPublish"
+      ]
     }
   ],
   "amendments": [
