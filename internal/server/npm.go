@@ -290,6 +290,33 @@ func (s *Server) npmDistTags(w http.ResponseWriter, r *http.Request, i store.Ide
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }
 
+// npmRequestPath is the path selectors match for a request that names one
+// package: NAME/ for its document and dist-tags, NAME/VERSION for one
+// version, and the tarball's own path (ADR 0236). A request that names no
+// package, or more than one, such as search, has none.
+func npmRequestPath(p string) string {
+	if rest, tags := strings.CutPrefix(p, "-/package/"); tags {
+		marker := strings.LastIndex(rest, "/dist-tags")
+		if marker < 0 || !npmPackageName(rest[:marker]) {
+			return ""
+		}
+		return rest[:marker] + "/"
+	}
+	if marker := strings.Index(p, "/-/"); marker >= 0 {
+		if !ValidPath(p) || !npmPackageName(p[:marker]) {
+			return ""
+		}
+		return p
+	}
+	name, version, ok := npmCoordinate(p)
+	if !ok {
+		return ""
+	}
+	return name + "/" + version
+}
+
+func npmPackageName(name string) bool { return len(name) <= 214 && npmName.MatchString(name) }
+
 func npmCoordinate(p string) (string, string, bool) {
 	p = strings.TrimSuffix(p, "/")
 	parts := strings.Split(p, "/")

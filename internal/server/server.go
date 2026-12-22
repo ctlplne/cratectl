@@ -717,11 +717,16 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 	return parts, true
 }
 
-// repositoryPath is the path a path-addressed request carries so that
-// path-selector grants can admit it; every other route carries none.
+// repositoryPath is the path a request reads or writes, so that a
+// path-selector grant can admit it: a generic or Maven path, or the one
+// package an npm request names. Every other route carries none.
 func repositoryPath(parts []string) string {
-	if parts[0] == "r" && len(parts) == 3 && ValidPath(parts[2]) {
+	switch {
+	case len(parts) != 3:
+	case parts[0] == "r" && ValidPath(parts[2]):
 		return parts[2]
+	case parts[0] == "npm":
+		return npmRequestPath(parts[2])
 	}
 	return ""
 }

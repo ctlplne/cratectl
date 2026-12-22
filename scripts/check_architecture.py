@@ -9,6 +9,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/hex_governance_integration_test.go'),
                    pathlib.Path('internal/server/ml_integration_test.go'),
                    pathlib.Path('internal/server/ngc_integration_test.go'),
+                   pathlib.Path('internal/server/npm_selectors_integration_test.go'),
                    pathlib.Path('internal/server/swift_registry_client_integration_test.go'),
                    pathlib.Path('internal/server/client_configuration_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_integration_test.go'),

@@ -69,3 +69,20 @@ func TestNPMPackumentDatesListedVersions(t *testing.T) {
 		t.Fatal("a packument with no known times carries a time object")
 	}
 }
+
+// Every request a selector can admit names one package, and its path begins
+// with that package's name; everything else carries no path and stays denied.
+func TestNPMRequestPathNamesOnePackage(t *testing.T) {
+	for p, want := range map[string]string{
+		"words": "words/", "words/1.0.0": "words/1.0.0", "words/latest": "words/latest", "@acme/words": "@acme/words/", "@acme/words/1.0.0": "@acme/words/1.0.0",
+		"@acme/words/-/words-1.0.0.tgz": "@acme/words/-/words-1.0.0.tgz", "words/-/cratectl/first/hosted/1.0.0.tgz": "words/-/cratectl/first/hosted/1.0.0.tgz",
+		"-/package/@acme/words/dist-tags": "@acme/words/", "-/package/words/dist-tags/beta": "words/",
+		"": "", "-/v1/search": "", "-/ping": "", "-/npm/v1/keys": "", "-/npm/v1/attestations/@acme/words@1.0.0": "", "-/npm/v1/security/advisories/bulk": "",
+		"@acme": "", "@acme/": "", "@acme/words/-/../../../secret/-/secret-1.0.0.tgz": "", "@acme/../secret": "", "@acme/words/../../secret": "", "-/package/@acme/words/../../secret/dist-tags": "",
+		"-/package/words": "", "@acme/words/-/": "", "/words": "", "@acme//words": "", "@acme/words/-rev/1": "",
+	} {
+		if got := npmRequestPath(p); got != want {
+			t.Errorf("%q: %q, want %q", p, got, want)
+		}
+	}
+}

@@ -96,8 +96,8 @@ repository's bytes can leave the local disks; see
 
 ## Path selectors
 
-Path selectors give an actor access to part of a restricted generic or Maven
-repository without a repository grant:
+Path selectors give an actor access to part of a restricted generic, Maven
+or npm repository without a repository grant:
 
 ```sh
 curl --header @/private/admin.header --request PUT \
@@ -107,9 +107,10 @@ curl --header @/private/admin.header --request PUT \
 
 A selector ending in `/` matches every path below that directory; any other
 selector matches one exact path. Selected access only applies to
-path-addressed `/r/` requests. Listings, artifact pages, search and other
-protocols keep the repository hidden from a selected actor, so a selected
-actor fetches exact coordinates. Writing also needs a writer credential.
+path-addressed `/r/` requests and to npm requests that name one package.
+Listings, artifact pages, search and other protocols keep the repository
+hidden from a selected actor, so a selected actor fetches exact coordinates.
+Writing also needs a writer credential.
 Repository owners may manage selectors, and an empty list revokes them.
 
 An actor's access is its repository grant together with its selectors.
@@ -117,6 +118,11 @@ Revoking the grant leaves the selectors in force, and an actor with a read
 grant still writes below a writable selector, but nowhere else. In the
 console, a restricted repository's settings show and replace one actor's
 selectors.
+
+In an npm repository, `@acme/` selects a scope and `@acme/words/` one package
+with its versions, tarballs and dist-tags
+([ADR 0236](../adr/0236-npm-package-selectors.md)). Keep the final `/`. npm
+selectors stored before this release granted nothing and now take effect.
 
 For a restricted generic group, grant access to the path on the group
 and on the members it must consult. An inaccessible first member stops

@@ -87,7 +87,7 @@ type Identity struct {
 	Tenant, Actor, Role string
 	CredentialHash      string
 	// Path is the artifact path a path-addressed request (generic and Maven
-	// /r/) names. Only such requests can use path-selector grants; every
+	// /r/) names, or the one package an npm request names. Only such requests can use path-selector grants; every
 	// other protocol, listing and search leaves it empty and so denies an
 	// actor whose access to a restricted repository is only path-selected.
 	Path string
