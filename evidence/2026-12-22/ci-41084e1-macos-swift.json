@@ -1,0 +1,27 @@
+{
+ "candidate": "41084e1e162f41ccbe6560a0a55afaeb8a74b63b",
+ "date": "2026-12-22",
+ "runs": {
+  "push": {
+   "run_id": 50981463243,
+   "conclusion": "cancelled before any step",
+   "reason": "The job was not acquired by Runner of type hosted even after multiple attempts"
+  },
+  "workflow_dispatch": {
+   "run_id": 50985201113,
+   "job_id": 157402463917,
+   "conclusion": "failure",
+   "log_sha256": "46d5ddb6144acf9824ba2c3cafee7663a5c367cf5e267ad2172820289f922da5"
+  }
+ },
+ "passed": "All seven CocoaPods journeys passed with stock CocoaPods and Xcode 16.4 on macOS, the new retention journey included.",
+ "failed": [
+  "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage",
+  "TestSwiftSurviveDaemonRestartAndInterruptedPublication"
+ ],
+ "observed": "swift package-registry publish: missing or invalid authentication credentials, with Apple Swift 6.1.2.",
+ "cause": "The fixture records the credential type under the host alone. SwiftPM keys it by host and port. SwiftPM 6.4.3 falls back to Basic when no entry matches; 6.1.2 to 6.4.0 send no credential, and with a matching entry they refuse a publication over plain HTTP. No GitHub macOS image has 6.4.3.",
+ "limits": [
+  "A fixture defect found by reading SwiftPM sources at both releases. The registry was not at fault. No Swift result on macOS CI yet."
+ ]
+}

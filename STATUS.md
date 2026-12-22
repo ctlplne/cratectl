@@ -8,9 +8,22 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-22 progress
 
-232 capabilities are verified at their recorded candidates, 197 are
-implementing, 18 are planned and 3 are implemented pending verification.
+232 capabilities are verified at their recorded candidates, 198 are
+implementing, 17 are planned and 3 are implemented pending verification.
 
+- **[Agent Plugins proxy at `35dd120`](evidence/2026-12-22/agent-plugins-proxy-35dd120-local.json).** A proxy mirrors another
+  installation's digest-pinned marketplace under local review. Stock JF CLI
+  downloaded the listing and exact ZIP before and after decisions. Public
+  marketplaces, signed installation and mixed groups remain open.
+- **[Hex journeys at `7fda361`](evidence/2026-12-22/hex-journeys-7fda361-local.json).** Stock mix now covers restart,
+  outage, group denial, two installations, revocation, tenants and
+  retention, and the console template works as copied. They exposed
+  DEFECT.0247: a Hex proxy ignored an origin's `must-revalidate`.
+- **CI at `41084e1`** passed 20 of 22 workflows on the first attempt,
+  among them the new editor clients on both architectures; the main
+  workflow was still running at this entry. It cannot become an accepted
+  campaign: GitHub never assigned a runner to the macOS job, and the
+  [dispatched run](evidence/2026-12-22/ci-41084e1-macos-swift.json) failed in the Swift fixture (DEFECT.0248).
 - **The campaign at `7f7b1b9` is accepted on GitHub too.** The hosted
   verifier passed [its nine runs](evidence/2026-12-22/github-7f7b1b9-exact-accepted.json)
   (run 50972102072), including a scheduled upgrade qualification that ran

@@ -1,0 +1,69 @@
+{
+ "candidate": "35dd1200477125597d3467032389ec1671cc20b7",
+ "date": "2026-12-22",
+ "platform": "macOS 27.2 arm64",
+ "go": "1.27.5",
+ "postgresql": "16.15",
+ "qualification": "local scoped replay",
+ "verified_capabilities_added": 0,
+ "broad_readiness": false,
+ "client": {
+  "JFrog CLI": "2.121.0 macOS arm64"
+ },
+ "integration": {
+  "plain": {
+   "passed": [
+    "TestJFPluginMarketplace",
+    "TestJFPluginReplica",
+    "TestJFPluginProxy",
+    "TestAgentPluginPublicationAndVisibility",
+    "TestAgentPluginConcurrentPublication",
+    "TestAgentPluginGroupOwnerAndPins",
+    "TestAgentPluginRepositoryLifecycle",
+    "TestAgentPluginReleasePromotion",
+    "TestAgentPluginLookupOnlyAcceptsExactFiles",
+    "TestAgentPluginPrivateMarketplaceProxy",
+    "TestAgentPluginProxyReviewAndRecovery",
+    "TestAgentPluginReplicationPull",
+    "TestAgentPluginReplicationPush",
+    "TestAgentPluginReplicaRebuildsDescriptor",
+    "FuzzPluginLookup"
+   ],
+   "log_sha256": "28e337220232a671791bfd21763d64b4ddd92b5b408f9b8b58f2e445cb01fe78"
+  },
+  "race": {
+   "passed": [
+    "TestJFPluginMarketplace",
+    "TestJFPluginReplica",
+    "TestJFPluginProxy",
+    "TestAgentPluginPublicationAndVisibility",
+    "TestAgentPluginConcurrentPublication",
+    "TestAgentPluginGroupOwnerAndPins",
+    "TestAgentPluginRepositoryLifecycle",
+    "TestAgentPluginReleasePromotion",
+    "TestAgentPluginLookupOnlyAcceptsExactFiles",
+    "TestAgentPluginPrivateMarketplaceProxy",
+    "TestAgentPluginProxyReviewAndRecovery",
+    "TestAgentPluginReplicationPull",
+    "TestAgentPluginReplicationPush",
+    "TestAgentPluginReplicaRebuildsDescriptor",
+    "FuzzPluginLookup"
+   ],
+   "log_sha256": "77f34dae72276335fa2591621fa3ffd4f9b91754f7fc551c731ccf0cb83461db"
+  }
+ },
+ "fuzz": {
+  "FuzzPluginCatalog": 256352
+ },
+ "console": "evidence/2026-12-22/console-cec958a606.json",
+ "operator": "docs/operator/agent-plugins.md",
+ "results": [
+  "Stock JF CLI downloaded an empty marketplace, then the approved listing and its exact ZIP through a proxy of another installation, then an empty marketplace after a denial.",
+  "Links point at the proxy, only the configured upstream credential reached the origin, and unlisted or misaddressed releases caused no transfer.",
+  "A corrupt, truncated or unavailable ZIP, a misdescribed one, changed bytes under one version, an unpinned listing and an unavailable marketplace were each refused. A verified ZIP served an outage of the ZIP alone within its stale window."
+ ],
+ "limits": [
+  "Two installations on one Mac. Only marketplaces whose every listing pins a ZIP below the configured directory.",
+  "No public marketplace, signed installation, native agent registration, group membership or independent host. Native Linux replay is open."
+ ]
+}

@@ -1,0 +1,60 @@
+{
+ "candidate": "7fda3616e5d247e75686abbdea22294a8e50bbf6",
+ "date": "2026-12-22",
+ "platform": "macOS 27.2 arm64",
+ "go": "1.27.5",
+ "postgresql": "16.15",
+ "qualification": "local scoped replay",
+ "verified_capabilities_added": 0,
+ "broad_readiness": false,
+ "client": {
+  "mix": "Elixir 1.19.7, Erlang/OTP 28, Hex 2.8.0",
+  "image": "elixir@sha256:f6154f53926ec313d54c18b70cf66ab80af912e7b56658b42cfeffacb3e914c8"
+ },
+ "passed": [
+  "TestHexGovernanceWithStockMix",
+  "TestHexGroupFailsClosedWithStockMix",
+  "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+  "TestReplicationAcrossInstallationsHexPackagesWithStockMix",
+  "TestHexSurviveDaemonRestartAndInterruptedPublication",
+  "TestClientConfigurationHexTemplateWorksWithStockMix",
+  "TestHexRepositoriesWithStockMix",
+  "TestHexProxyWithStockMix",
+  "TestHexProxyOfRepoHexPmWithStockMix"
+ ],
+ "log_sha256": "028d2f133c55ff379aa561b05ae14b855297cfb1b02acc95b722c25d674598cd",
+ "race": {
+  "candidate": "the same sources before the console template commit, uncommitted",
+  "passed": [
+   "TestHexGovernanceWithStockMix",
+   "TestHexGroupFailsClosedWithStockMix",
+   "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+   "TestReplicationAcrossInstallationsHexPackagesWithStockMix",
+   "TestHexSurviveDaemonRestartAndInterruptedPublication",
+   "TestHexRepositoriesWithStockMix",
+   "TestHexProxyWithStockMix",
+   "TestHexProxyOfRepoHexPmWithStockMix"
+  ],
+  "log_sha256": "648ee77e863a4a7ce142db36464e8bdf3629fe72d4f9fb993c2f859b02f5020d"
+ },
+ "negative_control": {
+  "defect": "DEFECT.0247",
+  "change": "hex_proxy.go as at 41084e1e",
+  "failed": "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+  "observed": "an origin that requires revalidation: mix fetched \"acme greeter 0.2.0\", want \"\"",
+  "log_sha256": "ef5070117c88ce4563e79a276a8f1666931bc9b8c7c29dc77ecf8de91069c815"
+ },
+ "results": [
+  "Grants, a reader refused publication, a revoked credential, another tenant with identical coordinates, denial, keep-one retention and restore, each with mix.",
+  "A group serves a package only from its first member: a denial or a lost grant there fails closed.",
+  "A proxy served cached releases through an upstream outage within its stale window, refused uncached ones, honored a denial meanwhile, and served nothing stale from an origin that answered must-revalidate.",
+  "Two installations with separate databases, stores and addresses followed a denial and its reversal.",
+  "A killed daemon served both releases again, and an interrupted tarball published nothing.",
+  "The console template worked as copied once it named the registry."
+ ],
+ "limits": [
+  "One host. The two installations use HTTP on separate loopback addresses.",
+  "A denied or retired release stays in the publisher-signed index, so mix fails on its tarball rather than choosing an older release by itself.",
+  "mix hex.publish and Hex.pm key-list verification without a pinned key are not supported (ADR 0145). Native Linux replay is open."
+ ]
+}

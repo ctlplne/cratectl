@@ -2504,6 +2504,25 @@
       "repair": "The guard exempts vsix_proxy.go with its reason. The proxy is unchanged. See 1c45c5f0.",
       "replay": "go test ./internal/server and make race passed on macOS arm64 at 7d87949b",
       "limits": "A guard defect; the documented policy of the VSIX proxy did not change."
+    },
+    {
+      "id": "DEFECT.0247",
+      "summary": "A Hex proxy served cached registry files stale when their origin had answered must-revalidate or no-cache, because its fill recorded the configured stale window instead of the derived one.",
+      "state": "repaired and replayed locally",
+      "candidate": "c7265677bfb057aa7bc4bc7ea1dfe401abc7bd23",
+      "first_failure": "evidence/2026-12-22/hex-journeys-7fda361-local.json",
+      "repair": "The fill keeps the window cachePolicy derives, and the stale window guard covers Hex. See c7265677.",
+      "replay": "evidence/2026-12-22/hex-journeys-7fda361-local.json",
+      "limits": "The guard had exempted Hex on the mistaken ground that the format was outside committed scope. Native Linux replay is open."
+    },
+    {
+      "id": "DEFECT.0248",
+      "summary": "The Swift registry journeys cannot authenticate with the SwiftPM on GitHub macOS runners: the fixture names the registry credential without its port.",
+      "state": "open",
+      "candidate": "41084e1e162f41ccbe6560a0a55afaeb8a74b63b",
+      "first_failure": "evidence/2026-12-22/ci-41084e1-macos-swift.json",
+      "next_action": "Record the credential under host and port, publish with stock curl where SwiftPM refuses authenticated HTTP, check with the 6.1.2 toolchain, then rerun the macOS workflow.",
+      "limits": "A fixture defect. Linux runs SwiftPM 6.4.3 and is unaffected."
     }
   ]
 }
