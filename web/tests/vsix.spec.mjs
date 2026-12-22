@@ -6,7 +6,7 @@ import path from 'node:path';
 
 test('Private VSIX gallery setup, approval and withdrawal',async({page,browser,request})=>{
   const fixture=JSON.parse(await fs.readFile(process.env.CRATECTL_CONSOLE_FIXTURE_JSON,'utf8'));
-  const admin=(await fs.readFile(fixture.admin_token,'utf8')).trim();
+  const admin=(await fs.readFile(fixture.gallery_admin_token,'utf8')).trim();
   const checks=[],accessibility=[],errors=[];
   const hosted='extensions-'+fixture.run,group='editors-'+fixture.run;
   const api=(url,options={})=>request.fetch(fixture.base_url+url,{...options,headers:{
@@ -23,7 +23,7 @@ test('Private VSIX gallery setup, approval and withdrawal',async({page,browser,r
   page.on('pageerror',e=>errors.push(e.message));
   try{
     await page.goto(fixture.base_url+'/console/');
-    await field('Credential file').setInputFiles(fixture.admin_token);
+    await field('Credential file').setInputFiles(fixture.gallery_admin_token);
     await page.waitForFunction(()=>document.querySelector('#credential')?.value.length>=32);
     await button('Connect to installation').click();
     await expect(page.getByRole('heading',{name:'Repositories',exact:true})).toBeVisible();
