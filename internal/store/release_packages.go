@@ -156,6 +156,7 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 	NixFormat: func(_ context.Context, a Artifact) error {
 		return ValidateNixArtifact(a)
 	},
+	AgentPluginsFormat: func(_ context.Context, a Artifact) error { _, err := ValidateAgentPlugin(a); return err },
 	VSIXFormat: func(_ context.Context, a Artifact) error {
 		_, err := ValidateVSIXArtifact(a)
 		return err

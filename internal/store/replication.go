@@ -55,7 +55,7 @@ func ReplicableFormat(format string) bool {
 	return format == "generic" || format == "maven" || format == "npm" || format == "pypi" || format == "oci" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
 		format == TerraformFormat || format == ConanFormat || format == SwiftFormat ||
-		format == HuggingFaceFormat || format == "cargo" || format == "conda" || format == "composer" || format == "go" || format == "nuget" || format == "cran" || format == BazelFormat || format == PuppetFormat || format == ChefFormat || format == CocoaPodsFormat || format == RPMFormat || format == "apt" || format == APKFormat || format == OPKGFormat || format == HexFormat || format == P2Format || format == BowerFormat || format == VCSFormat || format == VagrantFormat || format == NixFormat || format == JetBrainsFormat || format == VSIXFormat || format == SkillsFormat
+		format == HuggingFaceFormat || format == "cargo" || format == "conda" || format == "composer" || format == "go" || format == "nuget" || format == "cran" || format == BazelFormat || format == PuppetFormat || format == ChefFormat || format == CocoaPodsFormat || format == RPMFormat || format == "apt" || format == APKFormat || format == OPKGFormat || format == HexFormat || format == P2Format || format == BowerFormat || format == VCSFormat || format == VagrantFormat || format == NixFormat || format == JetBrainsFormat || format == VSIXFormat || format == AgentPluginsFormat || format == SkillsFormat
 }
 
 // ValidReplicationEntry checks a present feed entry against the replica's

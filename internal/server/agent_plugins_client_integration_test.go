@@ -1,0 +1,214 @@
+//go:build integration && jf_agent
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// Both the direct path and harness use a disposable home. CI must
+// refuse the unsigned plugin. No agent, hook or package code runs.
+// Test packages consist solely of JSON and inert documentation.
+type jfPluginClient struct {
+	t         *testing.T
+	cli, home string
+	env       []string
+}
+
+type jfOutput struct{ buf bytes.Buffer }
+
+func (b *jfOutput) Write(p []byte) (int, error) {
+	b.buf.Write(p[:min(len(p), (64<<10)-b.buf.Len())])
+	return len(p), nil
+}
+
+func newJFPluginClient(t *testing.T, origin, ca, token string) *jfPluginClient {
+	t.Helper()
+	cli := os.Getenv("CRATECTL_JFROG")
+	if !filepath.IsAbs(cli) {
+		t.Fatal("CRATECTL_JFROG must name the absolute stock jf CLI path")
+	}
+	root := t.TempDir()
+	certs := filepath.Join(root, "jfrog", "security", "certs")
+	if err := os.MkdirAll(certs, 0700); err != nil {
+		t.Fatal(err)
+	}
+	cert, err := os.ReadFile(ca)
+	if err != nil || os.WriteFile(filepath.Join(certs, "gallery.crt"), cert, 0600) != nil {
+		t.Fatal("client CA", err)
+	}
+	c := &jfPluginClient{t: t, cli: cli, home: root, env: []string{
+		"HOME=" + root, "CFFIXED_USER_HOME=" + root, "TMPDIR=" + root, "JFROG_CLI_HOME_DIR=" + root + "/jfrog", "JFROG_CLI_TEMP_DIR=" + root + "/tmp", "CI=true", "PATH=/usr/bin:/bin", "LANG=en_US.UTF-8", "JFROG_CLI_OFFER_CONFIG=false", "JFROG_CLI_AVOID_NEW_VERSION_WARNING=true", "JFROG_CLI_REPORT_USAGE=false", "JFROG_CLI_LOG_LEVEL=INFO",
+		"HTTP_PROXY=" + origin, "HTTPS_PROXY=" + origin, "NO_PROXY=127.0.0.1,::1,localhost"}}
+	c.run(token, "config", "add", "cratectl-plugins", "--url="+origin, "--access-token-stdin", "--interactive=false", "--disable-token-refresh")
+	return c
+}
+
+func (c *jfPluginClient) run(input string, args ...string) {
+	c.t.Helper()
+	c.execute(input, false, args...)
+}
+
+func (c *jfPluginClient) execute(input string, expectMissingEvidence bool, args ...string) {
+	t := c.t
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, c.cli, args...)
+	cmd.Dir, cmd.Env = c.home, c.env
+	cmd.WaitDelay = 3 * time.Second
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input + "\n")
+	}
+	out := new(jfOutput)
+	cmd.Stdout, cmd.Stderr = out, out
+	err := cmd.Run()
+	if expectMissingEvidence {
+		if err != nil && strings.Contains(strings.ToLower(out.buf.String()), "evidence verification failed") {
+			return
+		}
+		if err == nil {
+			t.Fatal("unsigned installation was accepted in CI")
+		}
+	}
+	if err != nil {
+		// Never emit command output, URLs with userinfo, or client config.
+		for _, term := range []string{"401", "403", "404", "400", "503", "evidence", "download", "marketplace", "AQL", "unexpected", "repository", "upload", "not found", "X509", "version", "harness", "flag", "project", "target", "path"} {
+			if strings.Contains(out.buf.String(), term) {
+				t.Log("client diagnostic", term)
+			}
+		}
+		t.Fatal("jf", args[0], args[1], err)
+	}
+}
+
+func (c *jfPluginClient) publish(repo, name, version string) {
+	t := c.t
+	t.Helper()
+	path := filepath.Join(c.home, name+"-"+version)
+	if err := os.MkdirAll(filepath.Join(path, ".claude-plugin"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(map[string]any{"name": name, "version": version, "description": "Cratectl private sample", "author": map[string]string{"name": "cratectl"}})
+	if err != nil || os.WriteFile(filepath.Join(path, ".claude-plugin", "plugin.json"), data, 0600) != nil || os.WriteFile(filepath.Join(path, "README.md"), []byte(name+" "+version+"\n"), 0600) != nil {
+		t.Fatal("inert package", err)
+	}
+	c.run("", "agent", "plugins", "publish", path, "--repo="+repo, "--version="+version, "--server-id=cratectl-plugins")
+}
+
+func TestJFPluginMarketplace(t *testing.T) {
+	p, done := newReplicationPairWithIdentity(t, "plugins-test")
+	defer done()
+	const repo = "private-plugins"
+	const name = "cratectl-notes"
+	var mu sync.Mutex
+	uploaded := map[string]string{}
+	reads := map[string]int{}
+	watch := func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Method == "CONNECT" || r.Host != "127.0.0.1:38443" {
+			w.WriteHeader(403)
+			return true
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if r.Method == "GET" {
+			reads[r.URL.Path]++
+		}
+		if r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/artifactory/"+repo+"/") {
+			data, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
+			r.Body.Close()
+			if err != nil || len(data) == 2<<20 {
+				w.WriteHeader(413)
+				return true
+			}
+			uploaded[r.URL.Path] = crypt.Digest(data)
+			r.Body = io.NopCloser(bytes.NewReader(data))
+		}
+		return false
+	}
+	p.intercept.Store(&watch)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.AgentPluginsFormat, Access: "restricted"})
+	writer := galleryToken(t, p.ownerDSN, p.source.Tenant, "plugin-writer", "writer")
+	read := galleryToken(t, p.ownerDSN, p.source.Tenant, "plugin-reader", "reader")
+	galleryGrant(t, p.s, p.source, repo, "plugin-writer", true, true)
+	galleryGrant(t, p.s, p.source, repo, "plugin-reader", true, false)
+	publisher := newJFPluginClient(t, p.base, p.caFile, writer)
+	publisher.publish(repo, name, "1.9.0")
+	publisher.publish(repo, name, "1.10.0")
+	reader := newJFPluginClient(t, p.base, p.caFile, read)
+	dest := filepath.Join(reader.home, "installed")
+	if err := os.Mkdir(dest, 0700); err != nil {
+		t.Fatal(err)
+	}
+	const zip = "cratectl-notes-1.10.0.zip"
+	const rel = repo + "/" + name + "/1.10.0/" + zip
+	const path = "/artifactory/" + rel
+	reader.execute("", true, "agent", "plugins", "install", "--repo="+repo, "--path="+dest, "--server-id=cratectl-plugins", name)
+	if _, err := os.Stat(filepath.Join(dest, name, "README.md")); !os.IsNotExist(err) {
+		t.Fatal("client left unsigned installed files", err)
+	}
+	checkRead := func(path string, count int) {
+		t.Helper()
+		mu.Lock()
+		defer mu.Unlock()
+		if reads[path] < count {
+			t.Fatal("missing GET", path)
+		}
+	}
+	checkRead(path, 1)
+	reader.run("", "rt", "dl", rel, dest+"/", "--flat=true", "--fail-no-op", "--server-id=cratectl-plugins")
+	data, err := os.ReadFile(filepath.Join(dest, zip))
+	mu.Lock()
+	expected := uploaded[path]
+	mu.Unlock()
+	if err != nil || crypt.Digest(data) != expected {
+		t.Fatal("stock download bytes", err)
+	}
+	reader.execute("", true, "agent", "plugins", "install", "--repo="+repo, "--harness=claude", "--server-id=cratectl-plugins", name)
+	checkRead("/artifactory/"+repo+"/claude-marketplace.json", 1)
+	checkRead(path, 3)
+	const group = "reviewed-plugins"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: group, Mode: "group", Format: store.AgentPluginsFormat, Access: "restricted", RequireReview: true, Settings: store.RepositorySettings{Members: []string{repo}}})
+	galleryGrant(t, p.s, p.source, group, "plugin-reader", true, false)
+	download := func(target string) []byte {
+		t.Helper()
+		reader.run("", "rt", "dl", group+"/"+target, dest+"/", "--flat=true", "--fail-no-op", "--server-id=cratectl-plugins")
+		b, err := os.ReadFile(filepath.Join(dest, filepath.Base(target)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	readMarket(t, download("marketplace.json"), 0)
+	galleryDecide(t, p.s, p.source, repo, strings.TrimPrefix(rel, repo+"/"), data, "allowed")
+	item := readMarket(t, download("marketplace.json"), 1)[0]
+	if item.Source.URL != p.base+"/artifactory/"+group+"/"+item.Path()+"?sha256="+expected {
+		t.Fatal("group digest binding")
+	}
+	if err := os.Remove(filepath.Join(dest, zip)); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(download(item.Path()), data) {
+		t.Fatal("group did not serve approved ZIP")
+	}
+	galleryDecide(t, p.s, p.source, repo, item.Path(), data, "denied")
+	readMarket(t, download("marketplace.json"), 0)
+	t.Log("Stock group marketplace and ZIP downloads followed approval and withdrawal.")
+	t.Log("Latest archive requested by path and by marketplace. CI refused missing evidence for both. Stock rt dl matched publisher SHA-256.")
+}

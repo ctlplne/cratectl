@@ -28,6 +28,9 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 	t.Helper()
 	base := "/api/v1/repositories/" + repo
 	prefix := "/" + format + "/" + repo + "/"
+	if format == store.AgentPluginsFormat {
+		prefix = "/artifactory/" + repo + "/"
+	}
 	if format == store.VSIXFormat {
 		prefix = "/vscode/" + repo + "/"
 	}

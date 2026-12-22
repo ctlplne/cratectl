@@ -1040,11 +1040,13 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	if a.editorProxy != nil {
 		return s.DB.EditorProxyArtifact(ctx, i, a.source, a.artifact.Path, a.editorProxy, a.admissions)
 	}
-	if (a.source.Format == store.JetBrainsFormat || a.source.Format == store.VSIXFormat) && len(a.groups) == 1 {
+	if (a.source.Format == store.JetBrainsFormat || a.source.Format == store.VSIXFormat || a.source.Format == store.AgentPluginsFormat) && len(a.groups) == 1 {
 		group := a.groups[0]
 		selectArtifact := s.DB.JetBrainsArtifact
 		if a.source.Format == store.VSIXFormat {
 			selectArtifact = s.DB.VSIXArtifact
+		} else if a.source.Format == store.AgentPluginsFormat {
+			selectArtifact = s.DB.AgentPluginArtifact
 		}
 		current, source, err := selectArtifact(ctx, i, store.Repository{Name: group, Mode: "group", SourceRevision: a.groupRevisions[group]}, a.artifact.Path)
 		if err != nil {

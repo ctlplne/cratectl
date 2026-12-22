@@ -362,6 +362,11 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generat
 // and anything else as an artifact row.
 func insertReplicatedArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo Repository, e ReplicationEntry) error {
 	a := Artifact{Path: e.Path, Digest: e.Digest, Size: e.Size, MediaType: e.MediaType, Metadata: e.Metadata}
+	if repo.Format == AgentPluginsFormat {
+		if _, err := ValidateAgentPlugin(a); err != nil {
+			return err
+		}
+	}
 	if repo.Format == VSIXFormat {
 		if _, err := ValidateVSIXArtifact(a); err != nil {
 			return err
