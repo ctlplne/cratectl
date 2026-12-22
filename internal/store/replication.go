@@ -55,7 +55,7 @@ func ReplicableFormat(format string) bool {
 	return format == "generic" || format == "maven" || format == "npm" || format == "pypi" || format == "oci" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
 		format == TerraformFormat || format == ConanFormat || format == SwiftFormat ||
-		format == HuggingFaceFormat || format == "cargo" || format == "conda" || format == "composer" || format == "go" || format == "nuget" || format == "cran" || format == BazelFormat || format == PuppetFormat || format == ChefFormat || format == CocoaPodsFormat || format == RPMFormat || format == "apt" || format == APKFormat || format == OPKGFormat || format == HexFormat || format == P2Format || format == BowerFormat || format == VCSFormat || format == VagrantFormat || format == NixFormat || format == JetBrainsFormat || format == VSIXFormat || format == AgentPluginsFormat || format == MLFormat || format == SkillsFormat
+		format == HuggingFaceFormat || format == "cargo" || format == "conda" || format == "composer" || format == "go" || format == "nuget" || format == "cran" || format == BazelFormat || format == PuppetFormat || format == ChefFormat || format == CocoaPodsFormat || format == RPMFormat || format == "apt" || format == APKFormat || format == OPKGFormat || format == HexFormat || format == P2Format || format == BowerFormat || format == VCSFormat || format == VagrantFormat || format == NixFormat || format == JetBrainsFormat || format == VSIXFormat || format == AgentPluginsFormat || format == MLFormat || format == NGCFormat || format == SkillsFormat
 }
 
 // ValidReplicationEntry checks a present feed entry against the replica's
@@ -70,7 +70,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Chef, CocoaPods, Pub, Puppet, Terraform, Conan, Swift, Hugging Face, Bazel, Cargo, Conda, Composer, CRAN, Go, NuGet, npm, PyPI, OCI, RPM, APT, Alpine, opkg, Vagrant, Nix, Hex, p2, Bower, VCS, JetBrains, VS Code extensions, Agent Plugins, machine learning and Skills repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Chef, CocoaPods, Pub, Puppet, Terraform, Conan, Swift, Hugging Face, Bazel, Cargo, Conda, Composer, CRAN, Go, NuGet, npm, PyPI, OCI, RPM, APT, Alpine, opkg, Vagrant, Nix, Hex, p2, Bower, VCS, JetBrains, VS Code extensions, Agent Plugins, machine learning, NVIDIA NIM and Skills repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")

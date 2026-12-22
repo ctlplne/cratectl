@@ -147,6 +147,11 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `a.metadata->>'id'`,
 		validated: `COALESCE((a.metadata->>'jetbrains_validated')='true',false)`,
 	},
+	NGCFormat: {
+		where:     `a.media_type='` + NGCManifestMedia + `' AND a.metadata->>'name' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `concat_ws('/',a.metadata->>'org',a.metadata->>'team',a.metadata->>'name')`,
+		validated: `true`,
+	},
 	// A model or dataset version is its manifest; the files it names may be
 	// shared with other versions and stay.
 	MLFormat: {

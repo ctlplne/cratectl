@@ -170,6 +170,8 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 			return ValidateBowerProxyArtifact(a) == nil
 		}
 		return ValidateBowerArtifact(a) == nil
+	case NGCFormat:
+		return ValidateNGCArtifact(a, r.Mode == "proxy") == nil
 	case MLFormat:
 		if r.Mode == "proxy" {
 			return ValidateMLProxyArtifact(a) == nil

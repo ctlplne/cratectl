@@ -47,6 +47,7 @@ var packageSearchFields = map[string]packageSearchField{
 	AgentPluginsFormat: {name: `a.metadata->>'name'`, version: `a.metadata->>'version'`},
 	VSIXFormat:         {name: `a.metadata->>'id'`, version: `a.metadata->>'version'`},
 	JetBrainsFormat:    {name: `a.metadata->>'id'`, version: `a.metadata->>'version'`},
+	NGCFormat:          {name: `concat_ws('/',a.metadata->>'org',a.metadata->>'team',a.metadata->>'name')`, version: `a.metadata->>'version'`},
 	MLFormat:           {name: `a.metadata->>'name'`, version: `a.metadata->>'version'`},
 	SkillsFormat:       {name: `a.metadata->>'slug'`, version: `a.metadata->>'version'`},
 	AnsibleFormat:      {name: `(a.metadata->>'namespace')||'.'||(a.metadata->>'name')`, version: `a.metadata->>'version'`},

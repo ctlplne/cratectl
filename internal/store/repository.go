@@ -386,7 +386,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == HexFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == P2Format && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == BowerFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
-		!((r.Format == AgentPluginsFormat || r.Format == MLFormat) && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!((r.Format == AgentPluginsFormat || r.Format == MLFormat || r.Format == NGCFormat) && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!((r.Format == VSIXFormat || r.Format == JetBrainsFormat) && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == SkillsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VCSFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
@@ -460,8 +460,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return e
 		}
 		endpoint.Close()
-		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != TerraformFormat && !r.Settings.NuGetServiceIndex) {
-			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible, Pub, Helm, Terraform or NuGet service index discovery and at most 16 explicit authorities")
+		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != NGCFormat && r.Format != TerraformFormat && !r.Settings.NuGetServiceIndex) {
+			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible, Pub, Helm, NVIDIA NIM, Terraform or NuGet service index discovery and at most 16 explicit authorities")
 		}
 		authorities := map[string]bool{strings.TrimRight(r.Settings.Upstream.URL, "/") + "/": true}
 		for _, source := range r.Settings.DownloadSources {
@@ -475,8 +475,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			// artifact, a Pub archive or a Helm chart may redirect, as GitHub
 			// release downloads and the Hub's, Galaxy NG's and pub servers'
 			// storage do, to a signed URL on a configured host.
-			if source.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat {
-				return errors.New("signed query delivery requires an OCI, Git LFS, Bazel, Skills, Hugging Face, Chef, Ansible, Pub or Helm proxy")
+			if source.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != NGCFormat {
+				return errors.New("signed query delivery requires an OCI, Git LFS, Bazel, Skills, Hugging Face, Chef, Ansible, Pub, Helm or NVIDIA NIM proxy")
 			}
 			key := strings.TrimRight(source.URL, "/") + "/"
 			if authorities[key] {
@@ -603,7 +603,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 // A proxy member there is refused when the group is configured, instead of
 // being accepted and failing every request.
 var hostedOnlyGroups = map[string]bool{"apt": true, APKFormat: true, HexFormat: true, NixFormat: true,
-	OPKGFormat: true, RPMFormat: true, VagrantFormat: true, JetBrainsFormat: true, VSIXFormat: true, AgentPluginsFormat: true, MLFormat: true}
+	OPKGFormat: true, RPMFormat: true, VagrantFormat: true, JetBrainsFormat: true, VSIXFormat: true, AgentPluginsFormat: true, MLFormat: true, NGCFormat: true}
 
 func validGroupMember(group, member Repository) bool {
 	if group.Format != member.Format || member.Mode == "group" {

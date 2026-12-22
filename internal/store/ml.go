@@ -134,7 +134,7 @@ func (s *Store) PublishMLVersion(ctx context.Context, i Identity, repo string, a
 		if err := mlHosted(ctx, tx, i, repo); err != nil {
 			return nil, 0, err
 		}
-		stored, err := mlObjects(ctx, tx, repo, m, "TRUE")
+		stored, err := objectsStored(ctx, tx, repo, mlObjectPaths(m), "TRUE")
 		if err != nil {
 			return nil, 0, err
 		}
@@ -149,19 +149,34 @@ func (s *Store) PublishMLVersion(ctx context.Context, i Identity, repo string, a
 	return err
 }
 
-// mlObjects reports whether every file of the manifest is stored, not
-// retired, and matches condition.
-func mlObjects(ctx context.Context, tx pgx.Tx, repo string, m mlrepo.Manifest, condition string) (bool, error) {
-	files := m.Files()
-	paths, sizes := make([]string, 0, len(files)), make([]int64, 0, len(files))
-	for sha, size := range files {
-		paths, sizes = append(paths, m.Entity().ObjectPath(sha)), append(sizes, size)
+func mlObjectPaths(m mlrepo.Manifest) map[string]int64 {
+	out := map[string]int64{}
+	for sha, size := range m.Files() {
+		out[m.Entity().ObjectPath(sha)] = size
+	}
+	return out
+}
+
+// objectsStored reports whether every object, by path and size, is stored,
+// not retired, and matches condition.
+func objectsStored(ctx context.Context, tx pgx.Tx, repo string, objects map[string]int64, condition string) (bool, error) {
+	paths, sizes := make([]string, 0, len(objects)), make([]int64, 0, len(objects))
+	for p, size := range objects {
+		paths, sizes = append(paths, p), append(sizes, size)
 	}
 	var found int
 	err := tx.QueryRow(ctx, `SELECT count(*) FROM unnest($2::text[],$3::bigint[]) AS want(path,size)
 JOIN cratectl.artifacts a ON a.repository=$1 AND a.path=want.path AND a.size=want.size `+decisionJoin+nativeLifecycleJoin+`
 WHERE NOT COALESCE(nl.deleted,false) AND `+condition, repo, paths, sizes).Scan(&found)
-	return found == len(files), err
+	return found == len(objects), err
+}
+
+// admittedObjects is the condition a served version's objects must match.
+func admittedObjects(review bool) string {
+	if review {
+		return `COALESCE(d.decision,a.decision)='allowed'`
+	}
+	return `COALESCE(d.decision,a.decision)<>'denied'`
 }
 
 // mlVersion reads a version whose manifest and every file current policy
@@ -177,11 +192,7 @@ func mlVersion(ctx context.Context, tx pgx.Tx, repo Repository, e mlrepo.Entity,
 	if err != nil {
 		return a, m, err
 	}
-	condition := `COALESCE(d.decision,a.decision)<>'denied'`
-	if review {
-		condition = `COALESCE(d.decision,a.decision)='allowed'`
-	}
-	complete, err := mlObjects(ctx, tx, repo.Name, m, condition)
+	complete, err := objectsStored(ctx, tx, repo.Name, mlObjectPaths(m), admittedObjects(review))
 	if err == nil && !complete {
 		err = ErrDenied
 	}

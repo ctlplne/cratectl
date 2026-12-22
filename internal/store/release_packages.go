@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -168,7 +169,8 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 	},
 	// One version's manifest or one of the files it names. A release names
 	// the manifest, and releaseCompanionsInTx adds the files.
-	MLFormat: func(_ context.Context, a Artifact) error { return ValidateMLArtifact(a) },
+	NGCFormat: func(_ context.Context, a Artifact) error { return ValidateNGCArtifact(a, false) },
+	MLFormat:  func(_ context.Context, a Artifact) error { return ValidateMLArtifact(a) },
 	// One skill version's ZIP, with the owner its slug has at the source.
 	SkillsFormat: func(_ context.Context, a Artifact) error {
 		_, err := ValidateSkillsArtifact(a)
@@ -496,26 +498,32 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 			if nar.Digest != info.FileSHA256 {
 				return nil, fmt.Errorf("%w: %s differs from the .narinfo that names it", ErrConflict, info.NarPath)
 			}
-		case MLFormat:
+		case MLFormat, NGCFormat:
 			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
 			if err != nil {
 				return nil, err
 			}
-			if stored.MediaType != MLManifestMedia {
-				continue
+			var objects map[string]int64
+			switch stored.MediaType {
+			case MLManifestMedia:
+				m, err := ValidateMLManifest(stored)
+				if err != nil {
+					return nil, err
+				}
+				objects = mlObjectPaths(m)
+			case NGCManifestMedia:
+				m, err := ValidateNGCManifest(stored, false)
+				if err != nil {
+					return nil, err
+				}
+				objects = ngcObjectPaths(m)
 			}
-			m, err := ValidateMLManifest(stored)
-			if err != nil {
-				return nil, err
-			}
-			files := m.Files()
-			for _, sha := range slices.Sorted(maps.Keys(files)) {
-				size, p := files[sha], m.Entity().ObjectPath(sha)
+			for _, p := range slices.Sorted(maps.Keys(objects)) {
 				object, err := add(a.Repository, p)
 				if err != nil {
 					return nil, err
 				}
-				if object.Digest != sha || object.Size != size {
+				if object.Digest != path.Base(p) || object.Size != objects[p] {
 					return nil, fmt.Errorf("%w: %s/%s differs from the manifest that names it", ErrConflict, a.Repository, p)
 				}
 			}

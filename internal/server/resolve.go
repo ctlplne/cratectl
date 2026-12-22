@@ -52,6 +52,8 @@ type resolvedArtifact struct {
 	gitLFSUnavailable []string
 	// ml repeats a machine learning file's selection at admission.
 	ml *mlSelection
+	// ngc repeats an NVIDIA NIM file's selection at admission.
+	ngc *ngcSelection
 }
 
 // guardedBySelection reports whether the read's own selection is the check
@@ -775,6 +777,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if store.EditorProxyFormat(repo.Format) {
 		return s.fillEditorProxy(parent, i, repo, lease)
 	}
+	if repo.Format == store.NGCFormat {
+		return s.fillNGCProxy(parent, i, repo, lease)
+	}
 	if repo.Format == store.MLFormat {
 		return s.fillMLProxy(parent, i, repo, lease)
 	}
@@ -1045,6 +1050,13 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolvedArtifact) (store.Artifact, error) {
 	var current store.Artifact
 	var e error
+	if a.ngc != nil {
+		current, _, source, err := s.DB.NGCVersion(ctx, i, a.ngc.repo, a.ngc.model, a.ngc.file)
+		if err == nil && (source.Name != a.source.Name || source.SourceRevision != a.source.SourceRevision) {
+			err = store.ErrSourceChanged
+		}
+		return current, err
+	}
 	if a.ml != nil {
 		current, source, err := s.DB.MLFile(ctx, i, a.ml.repo, a.ml.entity, a.ml.slot, a.ml.file)
 		if err == nil && (source.Name != a.source.Name || source.SourceRevision != a.source.SourceRevision) {

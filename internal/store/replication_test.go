@@ -30,12 +30,12 @@ func TestValidReplicationEntryAppliesFormatRules(t *testing.T) {
 	if !ValidReplicationEntry(Repository{Format: "generic"}, ReplicationEntry{Path: "any/path", Digest: oid}) {
 		t.Fatal("generic entry refused")
 	}
-	for _, format := range []string{"generic", "maven", GitLFSFormat, LuaRocksFormat, HelmFormat, RubyGemsFormat, AnsibleFormat, PubFormat, TerraformFormat, ConanFormat, SwiftFormat, HuggingFaceFormat, MLFormat, "cargo", "conda", "composer", "cran", "go", "nuget", "npm", "pypi", "oci", BazelFormat, PuppetFormat, ChefFormat, CocoaPodsFormat, RPMFormat, "apt", APKFormat, OPKGFormat, VagrantFormat, NixFormat, JetBrainsFormat, VSIXFormat, AgentPluginsFormat, SkillsFormat, HexFormat, P2Format, BowerFormat, VCSFormat} {
+	for _, format := range []string{"generic", "maven", GitLFSFormat, LuaRocksFormat, HelmFormat, RubyGemsFormat, AnsibleFormat, PubFormat, TerraformFormat, ConanFormat, SwiftFormat, HuggingFaceFormat, MLFormat, NGCFormat, "cargo", "conda", "composer", "cran", "go", "nuget", "npm", "pypi", "oci", BazelFormat, PuppetFormat, ChefFormat, CocoaPodsFormat, RPMFormat, "apt", APKFormat, OPKGFormat, VagrantFormat, NixFormat, JetBrainsFormat, VSIXFormat, AgentPluginsFormat, SkillsFormat, HexFormat, P2Format, BowerFormat, VCSFormat} {
 		if !ReplicableFormat(format) {
 			t.Fatal("format not replicable", format)
 		}
 	}
-	for _, format := range []string{"nvidia"} {
+	for _, format := range []string{"unknown"} {
 		if ReplicableFormat(format) {
 			t.Fatal("format without replication proof replicable", format)
 		}
