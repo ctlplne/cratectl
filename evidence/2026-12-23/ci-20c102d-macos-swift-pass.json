@@ -1,0 +1,40 @@
+{
+  "candidate": "20c102d21e99f8d54e35945364f600f83465e9c7",
+  "date": "2026-12-22",
+  "run_id": 51135417266,
+  "job_id": 157916902331,
+  "attempt": 1,
+  "event": "workflow_dispatch",
+  "log_sha256": "e588457d6394d09b612758c541d15121d9fb5ca2f997926e74464b2ce04b75f3",
+  "platform": "macos-15, Xcode 16.4, SwiftPM 6.1.2",
+  "result": "success",
+  "passed": [
+    "TestCocoaPodsGovernanceWithStockPod",
+    "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+    "TestCocoaPodsProxyOfThePublicCDNWithStockPod",
+    "TestCocoaPodsProxyWithStockPod",
+    "TestCocoaPodsRetentionWithStockPod",
+    "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+    "TestCocoaPodsTrunkPushWithStockPod",
+    "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage",
+    "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage/SwiftPM-proxy",
+    "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage/Xcode-proxy",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-group-after",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-group-before",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-hosted",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication/Xcode-group-after",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication/Xcode-group-before",
+    "TestSwiftSurviveDaemonRestartAndInterruptedPublication/Xcode-hosted"
+  ],
+  "closes": [
+    "DEFECT.0248",
+    "DEFECT.0254"
+  ],
+  "whole_accepted": false,
+  "limits": [
+    "The push run of the same workflow was dropped without a runner, so this commit cannot be an accepted campaign.",
+    "SwiftPM before 6.4 publishes through stock curl in this fixture, because it sends no credential over HTTP.",
+    "The race detector was not used."
+  ]
+}

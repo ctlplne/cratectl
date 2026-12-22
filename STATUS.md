@@ -23,7 +23,9 @@ systems and the Additional Use Grant wording.
   Linux CI and a JFrog Artifactory origin remain open.
 - **[macOS Swift fixture at `51b358b`](evidence/2026-12-22/swift-fixture-51b358b-local.json).** Every SwiftPM step passes
   with 6.1.2 and 6.4. The Xcode steps cannot run on this Mac, so
-  DEFECT.0248 stays open until the macOS workflow passes.
+  the [macOS workflow at `20c102d`](evidence/2026-12-23/ci-20c102d-macos-swift-pass.json) ran them. It also exposed and
+  then confirmed the repair of DEFECT.0254: macOS 15 could not read our
+  release dates, so SwiftPM there installed nothing.
 - **[Agent Plugins proxy at `35dd120`](evidence/2026-12-22/agent-plugins-proxy-35dd120-local.json).** A proxy mirrors another
   installation's digest-pinned marketplace under local review. Stock JF CLI
   downloaded the listing and exact ZIP before and after decisions. Public
