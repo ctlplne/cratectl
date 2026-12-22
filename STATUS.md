@@ -8,9 +8,15 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-22 progress
 
-232 capabilities are verified at their recorded candidates, 205 are
-implementing, 10 are planned and 3 are implemented pending verification.
+233 capabilities are verified at their recorded candidates, 211 are
+implementing, 3 are planned and 3 are implemented pending verification.
+The planned ones wait on the owner: Windows hosts, licensed comparator
+systems and the Additional Use Grant wording.
 
+- **[NVIDIA NIM at `c356fc7`](evidence/2026-12-22/nvidia-nim-c356fc7-local.json).** Repositories answer NVIDIA's
+  documented model download listing. Seven journeys passed plain and under
+  race with curl and a controlled NGC. No NIM container has run, because it
+  needs an NVIDIA account and licence.
 - **[ML repositories at `51b358b`](evidence/2026-12-22/ml-repositories-51b358b-local.json).** Stock FrogML 3.0.9
   publishes and loads models and datasets through hosted, group, proxy and
   replica repositories. Six journeys passed plain and under race on macOS.

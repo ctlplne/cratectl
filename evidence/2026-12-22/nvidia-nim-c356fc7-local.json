@@ -1,0 +1,77 @@
+{
+  "candidate": "c356fc7644b158c0aa648387c9d81e92cb98a052",
+  "date": "2026-12-22",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "worktree": "clean detached checkout of the candidate",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "client": {
+    "curl": "8.7.1, making the requests NVIDIA's API reference documents",
+    "NIM container": "not run"
+  },
+  "integration": {
+    "plain": {
+      "passed": [
+        "TestNVIDIARepositoryAnswersTheNGCDownloadListing",
+        "TestNVIDIAGroupFailsClosed",
+        "TestNVIDIAProxyOfAControlledNGC",
+        "TestNVIDIAReplicationAndProxyAcrossInstallations",
+        "TestNVIDIASurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteNVIDIAVersions",
+        "TestClientConfigurationNVIDIATemplatePublishesAndLists"
+      ],
+      "log_sha256": "6b69895c665646deb201efbd0574ea2df28b5d9cb74b0cc4a69ae911f6ae6ddc"
+    },
+    "race": {
+      "passed": [
+        "TestNVIDIARepositoryAnswersTheNGCDownloadListing",
+        "TestNVIDIAGroupFailsClosed",
+        "TestNVIDIAProxyOfAControlledNGC",
+        "TestNVIDIAReplicationAndProxyAcrossInstallations",
+        "TestNVIDIASurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteNVIDIAVersions",
+        "TestClientConfigurationNVIDIATemplatePublishesAndLists"
+      ],
+      "log_sha256": "6dd09ff3a9378a4a3605388cf43196bfc43866cb4ec7f0f8df88818fb326ad57"
+    }
+  },
+  "regression": {
+    "ML repository journeys": "5 passed after their object check was shared, on a local predecessor of this commit that differs only in the console template and its test",
+    "log_sha256": "3e7dc5c65b672dcece2dadfc6305883cc0293932f73e71026abd3eab4ce3ad12"
+  },
+  "unit": [
+    "TestPathsAreUnambiguous",
+    "TestListingKeepsMissingAndMalformedChecksumsApart",
+    "TestManifestIsStoredInOneForm",
+    "TestNGCEntriesKeepTheirCoordinates"
+  ],
+  "fuzz": {
+    "FuzzListing": 2213493,
+    "note": "Run on the same predecessor; internal/ngc is unchanged."
+  },
+  "operator": "docs/operator/nvidia-nim.md",
+  "design": "docs/adr/0235-nvidia-nim-repositories.md",
+  "protocol_sources": [
+    "https://docs.jfrog.com/artifactory/docs/nvidia-nim-repositories",
+    "https://docs.api.nvidia.com/ngc/reference/downloadallartifactfiles_1",
+    "Anonymous listings of one public model at api.ngc.nvidia.com on 2026-12-22. No model file was downloaded."
+  ],
+  "results": [
+    "A hosted version published whole and its paged listing, checksums and links returned exact bytes.",
+    "A link worked without a key and stopped after a denial, a withdrawn grant or a revoked token. An altered link was refused.",
+    "A manifest could not name bytes uploaded to another model.",
+    "A proxy of a controlled NGC with paging, null checksums and signed URLs on a second host served exact bytes and an outage from cache. The key never reached the second host and no signed URL reached the caller.",
+    "The proxy refused altered bytes, a listing that ended early and an undeclared host, each with its own recorded cause.",
+    "A replica followed a denial and its reversal, and a second installation proxied the first.",
+    "A daemon kill kept published versions and issued links. A release promoted a version with every file."
+  ],
+  "limits": [
+    "No NIM container ran: it needs an NVIDIA account and licence.",
+    "NVIDIA does not document the token request a container makes or whether it sends its key with a signed URL.",
+    "The NGC upstream was a local fixture modelled on public responses.",
+    "macOS arm64 only. Linux CI has not run these journeys."
+  ]
+}
