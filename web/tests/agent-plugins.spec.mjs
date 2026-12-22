@@ -27,18 +27,22 @@ test('Private Agent Plugins marketplace setup, approval and withdrawal',async({p
     await page.waitForFunction(()=>document.querySelector('#credential')?.value.length>=32);
     await button('Connect to installation').click();
     await expect(page.getByRole('heading',{name:'Repositories',exact:true})).toBeVisible();
-    for(const [name,mode] of [[hosted,'hosted'],[group,'group']]){
+    for(const [name,mode] of [[hosted,'hosted'],[group,'group'],['agents-proxy-'+fixture.run,'proxy']]){
       await button('＋ Create repository').click();
       await field('Repository name').fill(name);
       await field('Mode').selectOption('proxy');
       await field('Format').selectOption('agent-plugins');
-      await expect(field('Mode')).toHaveValue('hosted');
+      await expect(field('Mode')).toHaveValue('proxy');
       await field('Mode').selectOption(mode);
       await expect(field('Access')).toHaveValue('restricted');
       await expect(dialog).toContainText('Review each ZIP');
       if(mode==='group'){
         await expect(dialog).toContainText('first member holding a plugin name');
         await field('Existing source repository names, in order').fill(hosted);
+      }
+      if(mode==='proxy'){
+        await expect(dialog).toContainText('directory containing marketplace.json');
+        await field('Approved upstream URL').fill('https://gallery.example/artifactory/team/');
       }
       await axe('Create Agent Plugins '+mode);
       await dialog.getByRole('button',{name:'Create repository',exact:true}).click();
@@ -51,12 +55,13 @@ test('Private Agent Plugins marketplace setup, approval and withdrawal',async({p
       await expect(dialog).toContainText('Configure an HTTPS public URL first');
       await expect(dialog).toContainText('jf rt dl');
       if(mode==='hosted')await expect(dialog).toContainText('jf agent plugins publish');
-      else await expect(dialog).toContainText('group is read-only');
+      else await expect(dialog).toContainText(mode+' is read-only');
+      if(mode==='proxy')expect(created.settings.cache.require_checksum).toBe(true);
       await expect(dialog).not.toContainText(admin);
       await axe('Configure Agent Plugins '+mode);
       await button('Close dialog').click();
     }
-    checks.push('Hosted and group marketplaces default to restricted review. Client guidance separates publication, download and installation evidence.');
+    checks.push('Hosted, group and proxy marketplaces default to restricted review. The proxy requires checksums. Client guidance separates publication, download and installation evidence.');
     const data=await fs.readFile(fixture.agent_plugin);
     const ref='notes/1.10.0/notes-1.10.0.zip';
     const put=await api('/artifactory/'+hosted+'/'+ref,{method:'PUT',data});

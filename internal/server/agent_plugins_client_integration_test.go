@@ -257,3 +257,52 @@ func TestJFPluginReplica(t *testing.T) {
 	}
 	check("1.10.0")
 }
+
+// Stock JF CLI downloads the marketplace and a pinned ZIP through a proxy of
+// another installation's repository. A reviewed proxy offers nothing until
+// the exact digest is approved, and offers nothing again once it is denied.
+func TestJFPluginProxy(t *testing.T) {
+	p, done := newReplicationPairOn(t, "jf-mirror", true, true)
+	defer done()
+	const origin = "/artifactory/private-plugins/"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "private-plugins", Format: store.AgentPluginsFormat, Access: "restricted"})
+	files, _ := pluginFixtures(t)
+	for path, data := range files {
+		if w := galleryRequest(p.s, p.sourceOwner, "PUT", origin+path, data); w.Code != 201 {
+			t.Fatal(path, w.Code)
+		}
+	}
+	feed := galleryToken(t, p.ownerDSN, p.source.Tenant, "jf-origin-reader", "reader")
+	galleryGrant(t, p.s, p.source, "private-plugins", "jf-origin-reader", true, false)
+	p.rs.UpstreamCredentials[p.replica.Tenant+"/jf-origin"] = UpstreamCredential{AllowedURL: p.base + origin, Value: feed}
+	pluginProxy(t, p, "plugins-mirror", p.base+origin, "jf-origin", true, 0)
+	reader := newJFPluginClient(t, p.rbase, p.caFile, p.replicaReader)
+	download := func(path string) []byte {
+		t.Helper()
+		local := filepath.Join(reader.home, filepath.Base(path))
+		if err := os.Remove(local); err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		reader.run("", "rt", "dl", "plugins-mirror/"+path, reader.home+"/", "--flat=true", "--fail-no-op", "--server-id=cratectl-plugins")
+		data, err := os.ReadFile(local)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	const path = "notes/1.10.0/notes-1.10.0.zip"
+	readMarket(t, download("claude-marketplace.json"), 0)
+	if w := galleryRequest(p.rs, p.replicaReader, "GET", "/artifactory/plugins-mirror/"+path+"?sha256="+crypt.Digest(files[path]), nil); w.Code != 403 {
+		t.Fatal("unreviewed archive", w.Code)
+	}
+	galleryDecide(t, p.rs, p.replica, "plugins-mirror", path, files[path], "allowed")
+	item := readMarket(t, download("claude-marketplace.json"), 1)[0]
+	if item.Name != "notes" || item.Version != "1.10.0" || item.Source.URL != p.rbase+"/artifactory/plugins-mirror/"+path+"?sha256="+crypt.Digest(files[path]) {
+		t.Fatal("mirrored listing", item)
+	}
+	if !bytes.Equal(download(path), files[path]) {
+		t.Fatal("mirrored bytes")
+	}
+	galleryDecide(t, p.rs, p.replica, "plugins-mirror", path, files[path], "denied")
+	readMarket(t, download("claude-marketplace.json"), 0)
+}

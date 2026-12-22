@@ -171,6 +171,10 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		}
 		return ValidateBowerArtifact(a) == nil
 	case AgentPluginsFormat:
+		if _, ok := AgentPluginCatalogName(a.Path); r.Mode == "proxy" && ok {
+			_, err := decodeAgentPluginCatalog(a, 10000)
+			return err == nil
+		}
 		_, err := ValidateAgentPlugin(a)
 		return err == nil
 	case VSIXFormat:

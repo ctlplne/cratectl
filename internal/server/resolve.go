@@ -168,13 +168,13 @@ func (b *pollBudget) next(now time.Time) bool {
 func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
 	result := resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
-	editorCatalog := (repo.Format == store.JetBrainsFormat || repo.Format == store.VSIXFormat) && strings.HasPrefix(p, repo.Format+"-catalog/")
+	editorCatalog := store.EditorProxyFormat(repo.Format) && strings.HasPrefix(p, repo.Format+"-catalog/")
 	needsFreshCatalog := editorCatalog || repo.Format == "composer" || repo.Format == "cran" || repo.Format == "conda"
 	// A proxy whose downloads bind to an admitted catalog (ADR 0081) admits
 	// the catalog and file generations a request observed, so one that is
 	// never fresh, as after an origin's no-cache, or that turns stale during
 	// the request still serves what the request was admitted from.
-	catalogBound := repo.Format == store.JetBrainsFormat || repo.Format == store.VSIXFormat || repo.Format == store.HelmFormat || repo.Format == store.PubFormat || repo.Format == store.RubyGemsFormat || repo.Format == store.AnsibleFormat
+	catalogBound := store.EditorProxyFormat(repo.Format) || repo.Format == store.HelmFormat || repo.Format == store.PubFormat || repo.Format == store.RubyGemsFormat || repo.Format == store.AnsibleFormat
 	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog || catalogBound
 	allowStale := func(entry store.Retrieval) bool {
 		return !nugetCatalog && !needsFreshCatalog && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
@@ -379,7 +379,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		case "fetching":
 			// A sibling may have started another editor refresh between
 			// completing this lease and observing its result.
-			if repo.Format != store.JetBrainsFormat && repo.Format != store.VSIXFormat {
+			if !store.EditorProxyFormat(repo.Format) {
 				return result, store.ErrBusy
 			}
 			if e = waitLease(); e != nil {
@@ -571,12 +571,15 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.Artifact(ctx, i, repo.Name, p)
 	}
-	if repo.Format == store.JetBrainsFormat || repo.Format == store.VSIXFormat {
+	if store.EditorProxyFormat(repo.Format) {
 		if repo.Format == store.VSIXFormat && p == store.VSIXCatalogPath {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, "default", store.VSIXFormat, store.VSIXCatalogMedia)
 		}
 		if name, ok := store.JetBrainsCatalogName(p); repo.Format == store.JetBrainsFormat && ok {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.JetBrainsFormat, store.JetBrainsCatalogMedia)
+		}
+		if name, ok := store.AgentPluginCatalogName(p); repo.Format == store.AgentPluginsFormat && ok {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.AgentPluginsFormat, store.AgentPluginCatalogMedia)
 		}
 		plan, _ := ctx.Value(editorProxyContextKey{}).(*store.EditorAdmission)
 		return s.DB.EditorProxyArtifact(ctx, i, repo, p, plan, admissions)
@@ -767,7 +770,7 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)
 	}
-	if repo.Format == store.JetBrainsFormat || repo.Format == store.VSIXFormat {
+	if store.EditorProxyFormat(repo.Format) {
 		return s.fillEditorProxy(parent, i, repo, lease)
 	}
 	if repo.Format == store.SkillsFormat {

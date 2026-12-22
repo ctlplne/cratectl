@@ -93,18 +93,19 @@ func (s *Server) agentPluginQuery(w http.ResponseWriter, r *http.Request, i stor
 	var sum string
 	var created time.Time
 	if harness, index := pluginMarketplaces[path]; index {
-		body, err := s.marketplaceBytes(r.Context(), i, repo, harness)
+		body, err := s.marketplaceBytes(r.Context(), i, repo, harness, false)
 		if err != nil {
 			respondErr(w, err)
 			return
 		}
 		size, sum = int64(len(body)), crypt.Digest(body)
 	} else {
-		a, _, err := s.DB.AgentPluginArtifact(r.Context(), i, repo, path)
+		resolved, err := s.agentPluginArchive(r.Context(), i, repo, path, "", false)
 		if err != nil {
 			respondErr(w, err)
 			return
 		}
+		a := resolved.artifact
 		index := strings.LastIndex(path, "/")
 		folder, file = path[:index], path[index+1:]
 		sum, size, created = a.Digest, a.Size, a.Created

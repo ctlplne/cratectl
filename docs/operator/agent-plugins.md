@@ -105,6 +105,42 @@ such as `"notes/":"plugins"` selects a specific member. Replicas rebuild
 metadata from the verified ZIP and reject direct publication. Search by
 `format=agent-plugins&package=notes&version=1.10.0` at `/api/v1/search`.
 
+## Mirror a private marketplace
+
+A proxy serves another HTTPS marketplace whose every ZIP is pinned by
+SHA-256, such as a hosted repository on another cratectl installation.
+
+```json
+{"name":"plugins-mirror","format":"agent-plugins","mode":"proxy","access":"restricted","require_review":true,
+ "settings":{"upstream":{"url":"https://source.example/artifactory/plugins/","networks":["192.0.2.0/24"],"credential_ref":"source-plugins"},
+ "cache":{"fresh_seconds":300,"negative_seconds":30,"stale_seconds":0,"require_checksum":true}}}
+```
+
+The proxy reads `marketplace.json` and the four harness marketplaces from
+that directory. Every `source` must have type `url` and a link of the form
+`https://source.example/artifactory/plugins/PATH.zip?sha256=DIGEST` below
+the configured URL. One listing without a pin, or from Git, refuses the
+whole document, and readers get 502 rather than a shortened list. Links in
+the served marketplace point back at the proxy. Redirects are refused, and
+only the configured upstream credential leaves the installation.
+
+A source marketplace lists one release of each plugin, so the proxy offers
+that release and, when a harness marketplace lists an earlier compatible
+one, that release too. It never offers unlisted versions. The ZIP must hold
+the listed name and version, a descriptor for the harness that lists it,
+and the listed description and author.
+
+A reviewed mirror starts empty. Request a pinned ZIP link through the
+mirror once to fetch it: 403 means it is stored and waits for a decision
+on its digest. The plugin appears after approval. A different ZIP under a
+version already mirrored is refused with 409.
+
+`Cache-Control: no-cache` asks for a refresh. If the marketplace cannot be
+refreshed after it expires, the proxy stops serving its plugins. An outage
+of the ZIP alone may use the verified copy within `stale_seconds`; the
+marketplace leaves that plugin out until `negative_seconds` pass or its
+pinned link is read again. A proxy cannot be a member of a group.
+
 ## Client limits
 
 The authenticated system version endpoint identifies cratectl. The
@@ -113,5 +149,5 @@ downloads and digest checks. General AQL and the JFrog OneModel
 evidence service are outside the implemented protocol. JF CLI 2.121.0
 in CI mode refuses installation of this unsigned fixture after download.
 Keep that check enabled. Use the download commands for inspection.
-Successful signed installation, updates, native agent registration and
-remote proxy operation still need qualification.
+Successful signed installation, updates and native agent registration
+still need qualification.

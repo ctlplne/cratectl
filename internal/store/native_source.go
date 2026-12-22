@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"ctlplne.dev/cratectl/internal/agentplugins"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -134,6 +135,8 @@ func nativeCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo, nam
 		budget.sqlMetadataBytes = vsix.MaxCatalogBytes
 	} else if format == JetBrainsFormat {
 		budget.sqlMetadataBytes = jetbrains.MaxCatalogBytes
+	} else if format == AgentPluginsFormat {
+		budget.sqlMetadataBytes = agentplugins.MaxCatalogBytes
 	} else if format == HelmFormat {
 		budget.sqlMetadataBytes = helmProxyCatalogLimit
 	} else if format == PubFormat {

@@ -42,7 +42,7 @@ func (s *Server) agentPlugins(w http.ResponseWriter, r *http.Request, i store.Id
 		return
 	}
 	if harness, ok := pluginMarketplaces[path]; ok && read && r.URL.RawQuery == "" {
-		data, err := s.marketplaceBytes(r.Context(), i, repo, harness)
+		data, err := s.marketplaceBytes(r.Context(), i, repo, harness, forceRefresh(r))
 		s.pluginJSON(w, r, path, data, err)
 		return
 	}
@@ -53,6 +53,11 @@ func (s *Server) agentPlugins(w http.ResponseWriter, r *http.Request, i store.Id
 	}
 	if r.Method == http.MethodPut && r.URL.RawQuery != "" {
 		fail(w, 400, "invalid_plugin_publication", "Publish to the archive path without a query string.")
+		return
+	}
+	if r.Method == http.MethodPut && repo.Mode == "proxy" {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "Publish to a hosted plugin repository.")
 		return
 	}
 	if r.Method == http.MethodPut {
@@ -68,16 +73,15 @@ func (s *Server) agentPlugins(w http.ResponseWriter, r *http.Request, i store.Id
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	a, source, err := s.DB.AgentPluginArtifact(r.Context(), i, repo, path)
+	resolved, err := s.agentPluginArchive(r.Context(), i, repo, path, pin, forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	if pinned && a.Digest != pin {
+	if pinned && resolved.artifact.Digest != pin {
 		respondErr(w, store.ErrConflict)
 		return
 	}
-	resolved := resolvedArtifact{artifact: a, source: source, selectedAtSnapshot: true}
 	if repo.Mode == "group" {
 		resolved.groups = []string{repo.Name}
 		resolved.groupRevisions = map[string]int64{repo.Name: repo.SourceRevision}
@@ -106,12 +110,17 @@ type pluginMarket struct {
 	Plugins []marketplacePlugin `json:"plugins"`
 }
 
-func (s *Server) marketplaceBytes(ctx context.Context, i store.Identity, repo store.Repository, harness string) ([]byte, error) {
+func (s *Server) marketplaceBytes(ctx context.Context, i store.Identity, repo store.Repository, harness string, force bool) ([]byte, error) {
 	u, err := url.Parse(s.PublicURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return nil, errPluginOrigin
 	}
-	entries, err := s.DB.AgentPluginIndex(ctx, i, repo, harness, "", s.NativeVersionLimit, s.NativeMetadataBytes)
+	var entries []store.AgentPluginEntry
+	if repo.Mode == "proxy" {
+		entries, err = s.agentPluginRemoteIndex(ctx, i, repo, harness, force)
+	} else {
+		entries, err = s.DB.AgentPluginIndex(ctx, i, repo, harness, "", s.NativeVersionLimit, s.NativeMetadataBytes)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -165,13 +174,13 @@ func (s *Server) agentPluginStorage(w http.ResponseWriter, r *http.Request, i st
 			respondErr(w, store.ErrNotFound)
 			return
 		}
-		if _, _, err := s.DB.AgentPluginArtifact(r.Context(), i, repo, c.Path()); err != nil {
+		if err := s.agentPluginVisible(r.Context(), i, repo, c); err != nil {
 			respondErr(w, err)
 			return
 		}
 		folder.Children = []pluginChild{{URI: "/" + name + "-" + version + ".zip"}}
 	} else {
-		entries, err := s.DB.AgentPluginIndex(r.Context(), i, repo, "", name, s.NativeVersionLimit, s.NativeMetadataBytes)
+		entries, err := s.agentPluginVersions(r.Context(), i, repo, name)
 		if err != nil {
 			respondErr(w, err)
 			return

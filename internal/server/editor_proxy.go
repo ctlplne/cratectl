@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/agentplugins"
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/jetbrains"
 	"ctlplne.dev/cratectl/internal/store"
@@ -24,12 +25,17 @@ type editorDownload struct {
 	path, pin, digest string
 	plugin            jetbrains.Remote
 	extension         vsix.Entry
+	agent             *agentplugins.Remote
 }
 
 func (s *Server) editorBinding(ctx context.Context, i store.Identity, repo store.Repository, path string, plan store.EditorAdmission) (editorDownload, error) {
 	if repo.Format == store.VSIXFormat {
 		e, err := s.DB.VSIXProxyBinding(ctx, i, repo, path, plan)
 		return editorDownload{path: e.ArchivePath(), digest: e.Digest, extension: e}, err
+	}
+	if repo.Format == store.AgentPluginsFormat {
+		e, err := s.DB.AgentPluginProxyBinding(ctx, i, repo, path, plan)
+		return editorDownload{path: e.Relative, pin: e.Digest, digest: e.Digest, agent: &e}, err
 	}
 	e, err := s.DB.JetBrainsProxyBinding(ctx, i, repo, path, plan)
 	d := editorDownload{path: e.Relative, digest: e.Digest, plugin: e}
@@ -56,7 +62,9 @@ func (s *Server) editorProxyArchive(ctx context.Context, i store.Identity, repo 
 	if err != nil {
 		return resolvedArtifact{}, err
 	}
-	if entry.digest != digest {
+	// Only an agent plugin may be read by path alone: its catalog then
+	// names the digest.
+	if entry.digest != digest && (digest != "" || entry.agent == nil) {
 		return resolvedArtifact{}, store.ErrConflict
 	}
 	resolved, err := s.resolveProxy(context.WithValue(ctx, editorProxyContextKey{}, &plan), i, repo, path, force)
@@ -92,11 +100,20 @@ func (s *Server) fetchEditorProxy(ctx context.Context, i store.Identity, repo st
 		build = ""
 	}
 	failure := "upstream_jetbrains_binding_changed"
-	if repo.Format == store.VSIXFormat {
+	entry := editorDownload{path: "updatePlugins.xml"}
+	switch repo.Format {
+	case store.VSIXFormat:
 		catalog = lease.Path == store.VSIXCatalogPath
 		failure = "upstream_vsix_binding_changed"
+	case store.AgentPluginsFormat:
+		var name string
+		name, catalog = store.AgentPluginCatalogName(lease.Path)
+		build, failure = "", "upstream_agent_plugin_binding_changed"
+		entry.path = "marketplace.json"
+		if name != "default" {
+			entry.path = name + "-marketplace.json"
+		}
 	}
-	entry := editorDownload{path: "updatePlugins.xml"}
 	var plan *store.EditorAdmission
 	if !catalog {
 		plan, _ = ctx.Value(editorProxyContextKey{}).(*store.EditorAdmission)
@@ -153,7 +170,9 @@ func (s *Server) fetchEditorProxy(ctx context.Context, i store.Identity, repo st
 		if response.StatusCode == http.StatusNotModified {
 			return result
 		}
-		if catalog {
+		if catalog && repo.Format == store.AgentPluginsFormat {
+			result.Failure = s.stageAgentPluginCatalog(ctx, i, strings.TrimSuffix(cfg.URL, "/")+"/", lease.Path, response.Body, &result)
+		} else if catalog {
 			result.Failure = s.stageJetBrainsCatalog(ctx, i, strings.TrimSuffix(cfg.URL, "/")+"/", build, response.Body, &result)
 		} else {
 			result.Failure = s.stageEditorArchive(ctx, i, entry, response, &result)
@@ -203,6 +222,8 @@ func (s *Server) stageEditorArchive(ctx context.Context, i store.Identity, downl
 	limit := int64(jetbrains.UploadBytes)
 	if download.extension.Digest != "" {
 		limit = vsix.UploadBytes
+	} else if download.agent != nil {
+		limit = agentplugins.UploadBytes
 	}
 	if response.ContentLength > limit {
 		return "upstream_archive_budget"
@@ -232,6 +253,21 @@ func (s *Server) stageEditorArchive(ctx context.Context, i store.Identity, downl
 			return "upstream_metadata_invalid"
 		}
 		result.Object, result.MediaType, result.Metadata = &obj, store.VSIXMedia, metadata
+		return ""
+	}
+	if entry := download.agent; entry != nil {
+		p, err := agentplugins.Inspect(ctx, file, obj.Size, entry.Coordinate)
+		if err != nil {
+			return "upstream_archive_invalid"
+		}
+		if !entry.Binds(p) {
+			return "upstream_agent_plugin_binding_changed"
+		}
+		metadata, err := json.Marshal(store.AgentPluginVersion{Plugin: p, Validated: true})
+		if err != nil {
+			return "upstream_metadata_invalid"
+		}
+		result.Object, result.MediaType, result.Metadata = &obj, store.AgentPluginMedia, metadata
 		return ""
 	}
 	entry := download.plugin

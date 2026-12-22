@@ -18,9 +18,17 @@ func (s *Store) EditorProxyArtifact(ctx context.Context, i Identity, repo Reposi
 		return extensionMirror.artifact(s, ctx, i, repo, path, plan, admissions)
 	case JetBrainsFormat:
 		return pluginMirror.artifact(s, ctx, i, repo, path, plan, admissions)
+	case AgentPluginsFormat:
+		return agentMirror.artifact(s, ctx, i, repo, path, plan, admissions)
 	default:
 		return Artifact{}, ErrConflict
 	}
+}
+
+// EditorProxyFormat reports whether a proxy of the format binds each file to
+// one admitted catalog generation and its digest.
+func EditorProxyFormat(format string) bool {
+	return format == VSIXFormat || format == JetBrainsFormat || format == AgentPluginsFormat
 }
 
 type EditorAdmission struct {

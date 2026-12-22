@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: BUSL-1.1
 package store
 
-import "testing"
+import (
+	"testing"
+
+	"ctlplne.dev/cratectl/internal/upstream"
+)
 
 func TestAgentPluginRepositoryConstraints(t *testing.T) {
 	hosted := Repository{Name: "plugins", Format: AgentPluginsFormat}
@@ -24,7 +28,15 @@ func TestAgentPluginRepositoryConstraints(t *testing.T) {
 		}
 	}
 	remote := hosted
-	remote.Mode = "proxy"
+	remote.Mode, remote.Settings.Upstream = "proxy", &upstream.Config{URL: "https://gallery.example/artifactory/team/", Networks: []string{"0.0.0.0/0"}}
+	if err := ValidateRepository(&remote); err != nil || !remote.Settings.Cache.RequireChecksum {
+		t.Fatal("proxy", err)
+	}
+	insecure := hosted
+	insecure.Mode, insecure.Settings.Upstream = "proxy", &upstream.Config{URL: "http://gallery.example/artifactory/team/", Networks: []string{"0.0.0.0/0"}}
+	if ValidateRepository(&insecure) == nil {
+		t.Fatal("a marketplace over plain HTTP")
+	}
 	if validGroupMember(group, remote) || validGroupMember(group, group) {
 		t.Fatal("unimplemented group membership")
 	}

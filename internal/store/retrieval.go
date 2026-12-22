@@ -344,10 +344,13 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				result = RetrievalResult{Status: result.Status, Failure: "upstream_luarocks_binding_changed"}
 			}
 		}
-		if repo.Format == JetBrainsFormat || repo.Format == VSIXFormat {
+		if EditorProxyFormat(repo.Format) {
 			validate, failure := pluginMirror.validateRetrieval, "upstream_jetbrains_binding_changed"
-			if repo.Format == VSIXFormat {
+			switch repo.Format {
+			case VSIXFormat:
 				validate, failure = extensionMirror.validateRetrieval, "upstream_vsix_binding_changed"
+			case AgentPluginsFormat:
+				validate, failure = agentMirror.validateRetrieval, "upstream_agent_plugin_binding_changed"
 			}
 			if e = validate(ctx, tx, repo, lease, result); e != nil {
 				if !errors.Is(e, ErrSourceChanged) && !errors.Is(e, ErrConflict) && !errors.Is(e, ErrDenied) && !errors.Is(e, ErrNotFound) && !errors.Is(e, ErrMetadataLimit) {
