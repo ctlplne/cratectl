@@ -51,6 +51,11 @@ func replicationTerraformModulesJourney(t *testing.T, push, installations bool) 
 	const repo = "modules"
 	p.replicaRepositories(repo, store.TerraformFormat)
 	host := strings.TrimPrefix(p.base, "http://")
+	if strings.HasPrefix(host, "[") {
+		// OpenTofu refuses an IPv6 address. The consumer's configuration maps
+		// this name to the replica, so any host name serves.
+		host = "source.example.test"
+	}
 	module := func(files map[string]string) []byte {
 		t.Helper()
 		var out bytes.Buffer

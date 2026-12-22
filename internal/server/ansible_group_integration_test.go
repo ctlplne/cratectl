@@ -175,7 +175,7 @@ func TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants(t *tes
 				Artifact    struct{ SHA256 string }
 			}
 			if d.Code != 200 || json.Unmarshal(d.Body.Bytes(), &detail) != nil ||
-				detail.DownloadURL != "/ansible/"+group+"/"+galaxy.PinnedPath("demo", name, v.Version, detail.Artifact.SHA256) {
+				detail.DownloadURL != s.PublicURL+"/ansible/"+group+"/"+galaxy.PinnedPath("demo", name, v.Version, detail.Artifact.SHA256) {
 				t.Fatal("group detail is not pinned", group, name, v.Version, d.Code, d.Body.String())
 			}
 			out = append(out, v.Version+"@"+detail.Artifact.SHA256)

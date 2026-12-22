@@ -159,7 +159,7 @@ func (s *Server) writeAnsibleProxyVersion(w http.ResponseWriter, base string, d 
 	}
 	href := base + "v3/collections/" + d.Namespace + "/" + d.Name + "/versions/" + d.Version + "/"
 	writeJSON(w, http.StatusOK, map[string]any{"namespace": map[string]string{"name": d.Namespace}, "collection": map[string]string{"name": d.Name},
-		"name": d.Name, "version": d.Version, "href": href, "download_url": base + galaxy.PinnedPath(d.Namespace, d.Name, d.Version, d.Digest),
+		"name": d.Name, "version": d.Version, "href": href, "download_url": s.url(base + galaxy.PinnedPath(d.Namespace, d.Name, d.Version, d.Digest)),
 		"artifact":   map[string]any{"filename": file, "sha256": d.Digest, "size": d.Size},
 		"metadata":   map[string]any{"dependencies": d.Dependencies},
 		"signatures": signatures, "created_at": ansibleProxyEpoch, "updated_at": ansibleProxyEpoch})

@@ -97,7 +97,7 @@ func TestAnsibleSurviveDaemonRestartAndInterruptedUpload(t *testing.T) {
 		repo, f.admin, len(data)+4096, filepath.Base(second))
 	conn.Write(data[:len(data)/2])
 	conn.Close()
-	if code, _ := f.hosted("GET", "/ansible/"+repo+"/"+galaxy.Directory+filepath.Base(second), nil); code != 404 {
+	if code, _ := f.hosted("GET", "/ansible/"+repo+"/download/"+filepath.Base(second), nil); code != 404 {
 		t.Fatal("an interrupted upload made an artifact visible", code)
 	}
 

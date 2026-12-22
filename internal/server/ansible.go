@@ -4,10 +4,12 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
 	"io"
 	"mime"
+	"mime/multipart"
 	"net/http"
 	"slices"
 	"strings"
@@ -24,7 +26,9 @@ const (
 	ansibleUploadTimeout = 10 * time.Minute
 	ansibleUploadParts   = 8
 	ansibleUploadField   = 4096
-	ansibleTimeLayout    = "2006-01-02T15:04:05.000000Z"
+	// Base64 with its line breaks takes at most eleven bytes for eight.
+	ansibleUploadBytes = galaxy.MaxArchiveBytes/8*11 + 1<<20
+	ansibleTimeLayout  = "2006-01-02T15:04:05.000000Z"
 )
 
 // ansibleProtocolResponse marks a Galaxy API request, whose errors are
@@ -113,7 +117,7 @@ func (s *Server) ansible(w http.ResponseWriter, r *http.Request, i store.Identit
 		case len(parts) == 6 && parts[4] == "versions":
 			for _, v := range versions {
 				if v.Collection.Version == parts[5] {
-					out := ansibleVersionJSON(base, v)
+					out := s.ansibleVersionJSON(base, v)
 					signatures, err := s.ansibleSignatures(r.Context(), i, repo, v)
 					if err != nil {
 						respondErr(w, err)
@@ -199,11 +203,13 @@ func ansibleCollectionJSON(base string, versions []store.AnsibleEntry) map[strin
 		"highest_version": map[string]string{"version": c.Version, "href": ansibleVersionHref(base, newest)}}
 }
 
-func ansibleVersionJSON(base string, v store.AnsibleEntry) map[string]any {
+// ansibleVersionJSON gives a complete download_url, as public Galaxy does:
+// ansible-core before the pinned release cannot follow a path alone.
+func (s *Server) ansibleVersionJSON(base string, v store.AnsibleEntry) map[string]any {
 	c := v.Collection
 	file := galaxy.FileName(c.Namespace, c.Name, c.Version)
 	return map[string]any{"namespace": map[string]string{"name": c.Namespace}, "collection": map[string]string{"name": c.Name},
-		"name": c.Name, "version": c.Version, "href": ansibleVersionHref(base, v), "download_url": base + "download/" + file,
+		"name": c.Name, "version": c.Version, "href": ansibleVersionHref(base, v), "download_url": s.url(base + "download/" + file),
 		"artifact":   map[string]any{"filename": file, "sha256": v.Digest, "size": v.Size},
 		"metadata":   map[string]any{"dependencies": c.Dependencies, "description": c.Description},
 		"signatures": []any{}, "created_at": v.Created.UTC().Format(ansibleTimeLayout), "updated_at": v.Created.UTC().Format(ansibleTimeLayout)}
@@ -267,6 +273,18 @@ func (s *Server) ansibleImportTask(w http.ResponseWriter, r *http.Request, i sto
 	writeJSON(w, http.StatusOK, map[string]any{"id": task, "state": "completed", "finished_at": now, "messages": []any{}})
 }
 
+// decodedPart reads a part in the encoding its header names. ansible-core
+// sent collection files as base64 for years, and earlier releases still do.
+func decodedPart(part *multipart.Part) (io.Reader, bool) {
+	switch strings.ToLower(strings.TrimSpace(part.Header.Get("Content-Transfer-Encoding"))) {
+	case "", "binary", "8bit", "7bit":
+		return part, true
+	case "base64":
+		return base64.NewDecoder(base64.StdEncoding, part), true
+	}
+	return nil, false
+}
+
 // ansiblePublish stages the multipart collection artifact, checks the
 // client's SHA-256, inspects it and commits it, then answers with its import
 // task as Galaxy does.
@@ -279,13 +297,13 @@ func (s *Server) ansiblePublish(w http.ResponseWriter, r *http.Request, i store.
 		invalid()
 		return
 	}
-	if r.ContentLength > galaxy.MaxArchiveBytes+1<<20 {
+	if r.ContentLength > ansibleUploadBytes {
 		fail(w, 413, "collection_upload_budget", "Reduce the collection artifact within the upload limit.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), ansibleUploadTimeout)
 	defer cancel()
-	r.Body = http.MaxBytesReader(w, r.Body, galaxy.MaxArchiveBytes+1<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, ansibleUploadBytes)
 	reader, err := r.MultipartReader()
 	if err != nil {
 		invalid()
@@ -309,9 +327,18 @@ func (s *Server) ansiblePublish(w http.ResponseWriter, r *http.Request, i store.
 				invalid()
 				return
 			}
-			object, err = s.Blobs.Put(ctx, i.Tenant, io.LimitReader(part, galaxy.MaxArchiveBytes+1), "", -1)
+			content, ok := decodedPart(part)
+			if !ok {
+				invalid()
+				return
+			}
+			object, err = s.Blobs.Put(ctx, i.Tenant, io.LimitReader(content, galaxy.MaxArchiveBytes+1), "", -1)
 			var tooLarge *http.MaxBytesError
+			var corrupt base64.CorruptInputError
 			switch {
+			case errors.As(err, &corrupt):
+				invalid()
+				return
 			case errors.As(err, &tooLarge), errors.Is(err, blob.ErrLimit):
 				fail(w, 413, "collection_upload_budget", "Reduce the collection artifact within the upload limit.")
 				return

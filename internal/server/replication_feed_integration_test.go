@@ -127,8 +127,8 @@ func TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites(t *testin
 	valid := store.ReplicationSettings{Source: feed, IntervalSeconds: 300, Deletion: "mirror"}
 	for name, repo := range map[string]store.Repository{
 		"proxy": {Name: "replica-proxy", Format: "generic", Mode: "proxy", Settings: store.RepositorySettings{Upstream: &feed, Replication: &valid}},
-		// Every implemented format is replicable; an unimplemented one is not.
-		"format":   {Name: "replica-ml", Format: "ml-repository", Mode: "hosted", Settings: store.RepositorySettings{Replication: &valid}},
+		// Every format is replicable; an unknown one is not.
+		"format":   {Name: "replica-unknown", Format: "unknown", Mode: "hosted", Settings: store.RepositorySettings{Replication: &valid}},
 		"interval": {Name: "replica-fast", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Source: feed, IntervalSeconds: 5, Deletion: "mirror"}}},
 		"deletion": {Name: "replica-del", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Source: feed, IntervalSeconds: 300, Deletion: "purge"}}},
 		"feed":     {Name: "replica-url", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Source: upstream.Config{URL: "https://source.invalid/r/x/", Networks: feed.Networks}, IntervalSeconds: 300, Deletion: "mirror"}}},

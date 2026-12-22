@@ -268,7 +268,7 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 		Metadata struct{ Dependencies map[string]string }
 	}
 	if err := json.Unmarshal(get(repo, "v3/collections/demo/greeter/versions/1.0.0/", 200).Body.Bytes(), &detail); err != nil ||
-		detail.DownloadURL != "/ansible/"+repo+"/"+pinned("greeter-1.0.0") || detail.Artifact.SHA256 != crypt.Digest(archives["greeter-1.0.0"]) ||
+		detail.DownloadURL != s.PublicURL+"/ansible/"+repo+"/"+pinned("greeter-1.0.0") || detail.Artifact.SHA256 != crypt.Digest(archives["greeter-1.0.0"]) ||
 		detail.Artifact.Size != len(archives["greeter-1.0.0"]) || detail.Metadata.Dependencies["demo.words"] != ">=1.0.0,<1.1.0" {
 		t.Fatal("proxy version detail", err, detail)
 	}

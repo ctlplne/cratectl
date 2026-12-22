@@ -73,10 +73,11 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 // Keep clients on IPv4, including clients reaching the replica from
 // containers. In a two-installation run the source has another loopback
 // address at the same project-owned port. Never fall back to another port.
-// Linux answers on all of 127.0.0.0/8, so the source is 127.0.0.2 there: git,
-// SwiftPM and OpenTofu do not accept an IPv6 address as a registry's host.
-// macOS has only 127.0.0.1 and ::1.
-func replicationListeners(t *testing.T, installations bool) (net.Listener, net.Listener) {
+// Linux answers on all of 127.0.0.0/8, so a source without TLS is 127.0.0.2
+// there: SwiftPM and OpenTofu do not accept an IPv6 address as a registry's
+// host. The test certificate names 127.0.0.1 and ::1 only, and macOS has no
+// other loopback address, so there the source is ::1.
+func replicationListeners(t *testing.T, installations, secure bool) (net.Listener, net.Listener) {
 	t.Helper()
 	owned, err := testnet.ListenOwned()
 	if err != nil {
@@ -87,7 +88,7 @@ func replicationListeners(t *testing.T, installations bool) (net.Listener, net.L
 		return owned, nil
 	}
 	network, address := "tcp6", "[::1]:38443"
-	if runtime.GOOS == "linux" {
+	if runtime.GOOS == "linux" && !secure {
 		network, address = "tcp4", "127.0.0.2:38443"
 	}
 	source, err := net.Listen(network, address)
@@ -177,7 +178,7 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	if p.replica, err = p.rs.DB.Authenticate(ctx, p.replicaAdmin); err != nil {
 		t.Fatal(err)
 	}
-	listener, replicaListener := replicationListeners(t, installations)
+	listener, replicaListener := replicationListeners(t, installations, secure)
 	if installations {
 		p.rs.PrivateUpstreamNetworks = []string{listenerNetwork(listener)}
 	}

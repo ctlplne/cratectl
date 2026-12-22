@@ -78,7 +78,7 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 		t.Cleanup(server.Close)
 		return in
 	}
-	source, replica := replicationListeners(t, true)
+	source, replica := replicationListeners(t, true, false)
 	a, b := install(source, "127.0.0.1/32"), install(replica, listenerNetwork(source))
 	if a.admin.Tenant != b.admin.Tenant || a.db == b.db {
 		t.Fatal("the installations must share a tenant name and nothing else")

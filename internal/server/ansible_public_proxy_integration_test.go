@@ -138,10 +138,10 @@ func TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy(t *testing.T) {
 	var advertised struct {
 		DownloadURL string `json:"download_url"`
 	}
-	if detail.Code != http.StatusOK || json.Unmarshal(detail.Body.Bytes(), &advertised) != nil || !strings.HasPrefix(advertised.DownloadURL, "/ansible/galaxy-unsourced/sha256/") {
+	if detail.Code != http.StatusOK || json.Unmarshal(detail.Body.Bytes(), &advertised) != nil || !strings.HasPrefix(advertised.DownloadURL, p.s.PublicURL+"/ansible/galaxy-unsourced/sha256/") {
 		t.Fatal("detail through the unsourced proxy", detail.Code, detail.Body.String())
 	}
-	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", advertised.DownloadURL, ""); w.Code != http.StatusBadGateway {
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", strings.TrimPrefix(advertised.DownloadURL, p.s.PublicURL), ""); w.Code != http.StatusBadGateway {
 		t.Fatal("a proxy followed Galaxy's storage redirect to an unconfigured source", w.Code, w.Body.String())
 	}
 

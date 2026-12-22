@@ -59,8 +59,8 @@ func (s *Server) ansibleGroup(w http.ResponseWriter, r *http.Request, i store.Id
 		default:
 			for _, v := range versions {
 				if v.Collection.Version == parts[5] {
-					detail := ansibleVersionJSON(base, v)
-					detail["download_url"] = base + galaxy.PinnedPath(namespace, name, v.Collection.Version, v.Digest)
+					detail := s.ansibleVersionJSON(base, v)
+					detail["download_url"] = s.url(base + galaxy.PinnedPath(namespace, name, v.Collection.Version, v.Digest))
 					writeJSON(w, http.StatusOK, detail)
 					return
 				}
