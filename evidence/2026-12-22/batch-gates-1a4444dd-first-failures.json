@@ -1,0 +1,39 @@
+{
+  "candidate": "1a4444ddff0f564e1c017b680697261637b0c69d",
+  "date": "2026-12-22",
+  "qualification": "first failures found before publishing the 95 commits after 9a26973",
+  "platforms": {
+    "mac": "macOS 27.2 arm64, Go 1.27.5, PostgreSQL 16.15",
+    "linux": "Ubuntu 24.04 arm64 container under Docker Desktop, PostgreSQL 16.16, Go test binaries cross-built from the same source"
+  },
+  "failures": [
+    {
+      "defect": "DEFECT.0243",
+      "gate": "python3 scripts/conformance_console.py",
+      "platform": "mac",
+      "observed": "Complete console suite: 24 browser tests passed and 1 failed, \"blank operator workflow, policy, isolation, recovery and accessibility\". The heading \"Create your first repository\" was not visible within 5 seconds, because agent-plugins.spec.mjs and jetbrains.spec.mjs had already created repositories in the same tenant. Each new workflow had passed alone.",
+      "also": "The campaign contract pinned 201 console assertions. The three gallery workflows add 10, so even a passing suite would have been refused."
+    },
+    {
+      "defect": "DEFECT.0244",
+      "gate": "TestReplicationAcrossTwoInstallationsWithStockClients",
+      "platform": "linux",
+      "observed": "npm publish to the source on [::1]:38443, named localhost, ended with npm error code E401. npm 11.12.1 looks names up with ADDRCONFIG, and the host has no IPv6 address except loopback, so localhost gave 127.0.0.1 only and npm reached the replica, which refused the source credential. The test passed on macOS."
+    },
+    {
+      "defect": "DEFECT.0245",
+      "gate": "scripts/ci/accept_campaign.py",
+      "platform": "source",
+      "observed": "Source() refused the candidate with native_build_constraint: three test files carry the vsce, jetbrains_ide and jf_agent build tags. No workflow installed their clients or ran them, so no accepted campaign could include them."
+    },
+    {
+      "defect": "DEFECT.0246",
+      "gate": "go test ./internal/server",
+      "platform": "mac",
+      "observed": "TestProxyFillsKeepTheStaleWindow failed from 438c3e04: vsix_proxy.go:43 discards the stale window of a catalog fill. The resolver never serves an editor catalog stale, so the source was right and the guard did not know the new file."
+    }
+  ],
+  "limits": [
+    "The full Go integration suite was not run at 1a4444dd. The Linux container holds no Keycloak, Maven, dotnet or Docker, so journeys needing those were not run there."
+  ]
+}

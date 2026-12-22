@@ -11,6 +11,35 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 197 are
 implementing, 18 are planned and 3 are implemented pending verification.
 
+- **The campaign at `7f7b1b9` is accepted on GitHub too.** The hosted
+  verifier passed [its nine runs](evidence/2026-12-22/github-7f7b1b9-exact-accepted.json)
+  (run 50972102072), including a scheduled upgrade qualification that ran
+  there since. It agrees with the earlier local acceptance on all 28 jobs
+  that one covered, and all 30 job logs match independent copies.
+- **The 95 commits after `9a26973` were checked before publication**, and
+  [four gates failed first](evidence/2026-12-22/batch-gates-1a4444dd-first-failures.json).
+  - The complete console suite failed (DEFECT.0243): gallery workflows that
+    passed alone filled the tenant whose blank state another one checks.
+    They now have their own tenant, and [all 27 browser tests with 211
+    checks pass](evidence/2026-12-22/console-0c5b804165.json).
+  - An npm replication journey published to the wrong installation on Linux
+    (DEFECT.0244), because npm never resolves `localhost` to `::1` on a host
+    without routable IPv6.
+  - No workflow ran the VSCodium, IntelliJ, vsce and JFrog CLI journeys, and
+    the campaign verifier refused any candidate that carried them
+    (DEFECT.0245). `.github/workflows/editor-clients.yml` now runs them on
+    Linux amd64 and arm64, and the verifier requires each by name.
+  - A unit guard did not know that VSIX catalogs are never served stale
+    (DEFECT.0246).
+- **[Linux arm64 replay at `7d87949`](evidence/2026-12-22/linux-replay-7d87949-local.json).**
+  139 journeys passed in an Ubuntu 24.04 container, among them all 14 editor
+  and agent plugin journeys, which had only run on macOS. 16 more stopped at
+  a client the container does not have and await Linux CI.
+- **Hex is committed scope.** Earlier entries call its seven rows
+  owner-gated. No owner decision says so, and GOAL.md section 6 names the
+  format, so they are open work like any other. The one recorded question,
+  anonymous reads of Hex.pm's key lists (ADR 0145), affects only clients
+  that do not pin a public key.
 - [Agent Plugins at `0dec84e9`](evidence/2026-12-22/agent-plugins-0dec84e9-local.json)
   passed 17 focused server cases and 134 unit cases per mode. JF CLI
   2.121.0 published and downloaded exact ZIPs. Group and replica reads

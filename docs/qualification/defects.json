@@ -2464,6 +2464,46 @@
       "repair": "Encode results first in an ordered response structure. Keep the file digest projection tied to the visible archive.",
       "replay": "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
       "limits": "Stock JF CLI 2.121.0 exact downloads on macOS. The evidence service and successful native installs remain unqualified."
+    },
+    {
+      "id": "DEFECT.0243",
+      "summary": "The complete console suite failed: two private gallery workflows created repositories in the tenant whose blank state the operator workflow checks, and the campaign contract still pinned the assertion count from before them.",
+      "state": "repaired and replayed locally",
+      "candidate": "7d87949b619dbde9cd345f8f72e02dc74e3bdc2a",
+      "first_failure": "evidence/2026-12-22/batch-gates-1a4444dd-first-failures.json",
+      "repair": "The three gallery workflows publish in a tenant of their own, so file order no longer matters, and the pinned count is 211 with a clean build. See a9130e53.",
+      "replay": "evidence/2026-12-22/console-0c5b804165.json",
+      "limits": "Chromium on macOS arm64. The complete suite runs on Linux amd64 in CI."
+    },
+    {
+      "id": "DEFECT.0244",
+      "summary": "The two-installation npm journey published to the replica on a Linux host without a routable IPv6 address, because npm resolves localhost with ADDRCONFIG and never gets ::1 there.",
+      "state": "repaired and replayed locally",
+      "candidate": "7d87949b619dbde9cd345f8f72e02dc74e3bdc2a",
+      "first_failure": "evidence/2026-12-22/batch-gates-1a4444dd-first-failures.json",
+      "repair": "On Linux the source listens on 127.0.0.2 at the same project-owned port and npm names it by address. macOS is unchanged. See d51d0eb1.",
+      "replay": "evidence/2026-12-22/linux-replay-7d87949-local.json",
+      "limits": "A test fixture defect; no product change. Native Linux CI replay is open."
+    },
+    {
+      "id": "DEFECT.0245",
+      "summary": "No workflow ran the VSCodium, vsce, IntelliJ and JFrog CLI journeys, and the campaign verifier refused every candidate that carried their build tags.",
+      "state": "repaired and replayed locally",
+      "candidate": "7d87949b619dbde9cd345f8f72e02dc74e3bdc2a",
+      "first_failure": "evidence/2026-12-22/batch-gates-1a4444dd-first-failures.json",
+      "repair": "The editor-clients workflow installs pinned clients and runs the journeys on both Linux architectures, plainly and under the race detector. The verifier requires each tagged journey by name in both steps, with the reviewed client releases. See 7d87949b.",
+      "replay": "evidence/2026-12-22/linux-replay-7d87949-local.json",
+      "limits": "The journeys and the client installation passed in a Linux arm64 container. The workflow itself and its verifier contract have not run on GitHub yet."
+    },
+    {
+      "id": "DEFECT.0246",
+      "summary": "The unit suite failed from 438c3e04: the stale window guard did not know that vsix_proxy.go fetches only catalogs, which are never served stale.",
+      "state": "repaired and replayed locally",
+      "candidate": "7d87949b619dbde9cd345f8f72e02dc74e3bdc2a",
+      "first_failure": "evidence/2026-12-22/batch-gates-1a4444dd-first-failures.json",
+      "repair": "The guard exempts vsix_proxy.go with its reason. The proxy is unchanged. See 1c45c5f0.",
+      "replay": "go test ./internal/server and make race passed on macOS arm64 at 7d87949b",
+      "limits": "A guard defect; the documented policy of the VSIX proxy did not change."
     }
   ]
 }
