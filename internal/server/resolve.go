@@ -50,6 +50,8 @@ type resolvedArtifact struct {
 	// gitLFSUnavailable names the Git LFS group's proxy members whose
 	// remotes failed during this transfer (ADR 0228).
 	gitLFSUnavailable []string
+	// ml repeats a machine learning file's selection at admission.
+	ml *mlSelection
 }
 
 // guardedBySelection reports whether the read's own selection is the check
@@ -773,6 +775,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if store.EditorProxyFormat(repo.Format) {
 		return s.fillEditorProxy(parent, i, repo, lease)
 	}
+	if repo.Format == store.MLFormat {
+		return s.fillMLProxy(parent, i, repo, lease)
+	}
 	if repo.Format == store.SkillsFormat {
 		return s.fillSkillsProxy(parent, i, repo, lease)
 	}
@@ -1040,6 +1045,13 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolvedArtifact) (store.Artifact, error) {
 	var current store.Artifact
 	var e error
+	if a.ml != nil {
+		current, source, err := s.DB.MLFile(ctx, i, a.ml.repo, a.ml.entity, a.ml.slot, a.ml.file)
+		if err == nil && (source.Name != a.source.Name || source.SourceRevision != a.source.SourceRevision) {
+			err = store.ErrSourceChanged
+		}
+		return current, err
+	}
 	if a.editorProxy != nil {
 		return s.DB.EditorProxyArtifact(ctx, i, a.source, a.artifact.Path, a.editorProxy, a.admissions)
 	}

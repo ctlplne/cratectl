@@ -125,7 +125,7 @@ func New(db *store.Store, b *blob.Local, public string) *Server {
 	s.InventoryLimits = store.InventoryLimits{MaxEntries: 1000000, DirectoryEntries: 1000000}
 	s.UploadLimit, s.UploadPartLimit, s.UploadMetadataBytes, s.UploadLease, s.UploadTTL = 32, 4096, 1<<20, 30*time.Second, 30*time.Minute
 	s.OCIDeliveryLimits = upstream.DefaultRegistryDeliveryLimits()
-	for _, a := range []adapter{{"generic", s.raw}, {"maven", s.raw}, {"npm", s.npm}, {"pypi", s.pypi}, {"oci", s.oci}, {"nuget", s.nuget}, {"go", s.goModule}, {"cargo", s.cargo}, {"apt", s.apt}, {"composer", s.composer}, {"conda", s.conda}, {"cran", s.cran}, {"helm-http", s.helm}, {"swift", s.swift}, {"rubygems", s.rubyGems}, {"terraform", s.terraform}, {"git-lfs", s.gitLFS}, {"pub", s.pub}, {"luarocks", s.luaRocks}, {"conan", s.conan}, {"ansible", s.ansible}, {"huggingface", s.huggingFace}, {"bazel", s.bazel}, {"puppet", s.puppet}, {"chef", s.chef}, {"cocoapods", s.cocoapods}, {"rpm", s.rpmRepository}, {"apk", s.apkRepository}, {"opkg", s.opkgRepository}, {"hex", s.hexRepository}, {"p2", s.p2Repository}, {"bower", s.bowerRepository}, {"jetbrains", s.jetBrains}, {store.VSIXFormat, s.vsixGallery}, {store.AgentPluginsFormat, s.agentPlugins}, {"skills", s.skillsRegistry}, {"vcs", s.vcsRepository}, {"vagrant", s.vagrantRepository}, {"nix", s.nixCache}} {
+	for _, a := range []adapter{{"generic", s.raw}, {"maven", s.raw}, {"npm", s.npm}, {"pypi", s.pypi}, {"oci", s.oci}, {"nuget", s.nuget}, {"go", s.goModule}, {"cargo", s.cargo}, {"apt", s.apt}, {"composer", s.composer}, {"conda", s.conda}, {"cran", s.cran}, {"helm-http", s.helm}, {"swift", s.swift}, {"rubygems", s.rubyGems}, {"terraform", s.terraform}, {"git-lfs", s.gitLFS}, {"pub", s.pub}, {"luarocks", s.luaRocks}, {"conan", s.conan}, {"ansible", s.ansible}, {"huggingface", s.huggingFace}, {"bazel", s.bazel}, {"puppet", s.puppet}, {"chef", s.chef}, {"cocoapods", s.cocoapods}, {"rpm", s.rpmRepository}, {"apk", s.apkRepository}, {"opkg", s.opkgRepository}, {"hex", s.hexRepository}, {"p2", s.p2Repository}, {"bower", s.bowerRepository}, {"jetbrains", s.jetBrains}, {store.VSIXFormat, s.vsixGallery}, {store.AgentPluginsFormat, s.agentPlugins}, {store.MLFormat, s.mlRepository}, {"skills", s.skillsRegistry}, {"vcs", s.vcsRepository}, {"vagrant", s.vagrantRepository}, {"nix", s.nixCache}} {
 		s.adapters[a.Format()] = a
 	}
 	secret, keyError := crypt.Token()
@@ -629,7 +629,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(parts) == 3 {
 		p = parts[2]
 	}
-	prefix := map[string]string{"generic": "r", "maven": "r", "npm": "npm", "pypi": "pypi", "oci": "v2", "nuget": "nuget", "go": "go", "cargo": "cargo", "apt": "apt", "composer": "composer", "conda": "conda", "cran": "cran", "helm-http": "helm", "swift": "swift", "rubygems": "rubygems", "terraform": "terraform", "git-lfs": "lfs", "pub": "pub", "luarocks": "luarocks", "conan": "conan", "ansible": "ansible", "huggingface": "huggingface", "bazel": "bazel", "puppet": "puppet", "chef": "chef", "cocoapods": "cocoapods", "rpm": "rpm", "apk": "apk", "opkg": "opkg", "hex": "hex", "p2": "p2", "bower": "bower", "jetbrains": "jetbrains", store.VSIXFormat: "vscode", store.AgentPluginsFormat: "artifactory", "skills": "skills", "vcs": "vcs", "vagrant": "vagrant", "nix": "nix"}[repo.Format]
+	prefix := map[string]string{"generic": "r", "maven": "r", "npm": "npm", "pypi": "pypi", "oci": "v2", "nuget": "nuget", "go": "go", "cargo": "cargo", "apt": "apt", "composer": "composer", "conda": "conda", "cran": "cran", "helm-http": "helm", "swift": "swift", "rubygems": "rubygems", "terraform": "terraform", "git-lfs": "lfs", "pub": "pub", "luarocks": "luarocks", "conan": "conan", "ansible": "ansible", "huggingface": "huggingface", "bazel": "bazel", "puppet": "puppet", "chef": "chef", "cocoapods": "cocoapods", "rpm": "rpm", "apk": "apk", "opkg": "opkg", "hex": "hex", "p2": "p2", "bower": "bower", "jetbrains": "jetbrains", store.VSIXFormat: "vscode", store.AgentPluginsFormat: "artifactory", store.MLFormat: "artifactory", "skills": "skills", "vcs": "vcs", "vagrant": "vagrant", "nix": "nix"}[repo.Format]
 	a := s.adapters[repo.Format]
 	if a == nil || parts[0] != prefix {
 		fail(w, 404, "format_mismatch", "Use the native endpoint for this repository format.")
@@ -695,7 +695,7 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 	}
 	parts := strings.SplitN(strings.TrimPrefix(urlPath, "/"), "/", 3)
 	if len(parts) == 3 && parts[0] == "artifactory" && parts[1] == "api" {
-		for _, api := range []string{"storage/", "agentplugins/"} {
+		for _, api := range []string{"storage/", "agentplugins/", "machinelearning/"} {
 			if rest, ok := strings.CutPrefix(parts[2], api); ok {
 				parts[1], parts[2], _ = strings.Cut(rest, "/")
 				break
@@ -897,7 +897,7 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 			return
 		}
 		formats := []string{}
-		for _, name := range []string{"generic", "maven", "npm", "pypi", "oci", "nuget", "go", "cargo", "apt", "composer", "conda", "cran", "helm-http", "swift", "rubygems", "terraform", "git-lfs", "pub", "luarocks", "conan", "ansible", "huggingface", "bazel", "puppet", "chef", "cocoapods", "rpm", "apk", "opkg", "hex", "p2", "bower", "jetbrains", store.VSIXFormat, store.AgentPluginsFormat, "skills", "vcs", "vagrant", "nix"} {
+		for _, name := range []string{"generic", "maven", "npm", "pypi", "oci", "nuget", "go", "cargo", "apt", "composer", "conda", "cran", "helm-http", "swift", "rubygems", "terraform", "git-lfs", "pub", "luarocks", "conan", "ansible", "huggingface", "bazel", "puppet", "chef", "cocoapods", "rpm", "apk", "opkg", "hex", "p2", "bower", "jetbrains", store.VSIXFormat, store.AgentPluginsFormat, store.MLFormat, "skills", "vcs", "vagrant", "nix"} {
 			if s.adapters[name] != nil {
 				formats = append(formats, name)
 			}

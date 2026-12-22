@@ -366,6 +366,14 @@ if test "$client_set" = all; then
   "$root/.cache/cratectl-uv-0.14.0/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: pip==26.2.2 uv==0.14.0
   python -m venv "$root/.cache/cratectl-poetry-2.5.3"
   "$root/.cache/cratectl-poetry-2.5.3/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: poetry==2.5.3
+  # Stock FrogML 3.0.9 for the machine learning journeys (ADR 0234), from
+  # wheels its lock pins by hash. It supports Python below 3.14, so uv
+  # installs a CPython 3.13 for it beside the environment.
+  (export UV_PYTHON_INSTALL_DIR="$root/.cache/cratectl-frogml-3.0.9/python" UV_NO_CONFIG=1 UV_NO_CACHE=1
+   uv="$root/.cache/cratectl-uv-0.14.0/bin/uv" venv="$root/.cache/cratectl-frogml-3.0.9/venv"
+   "$uv" python install --quiet 3.13
+   "$uv" venv --quiet --python 3.13 --managed-python "$venv"
+   "$uv" pip install --quiet --python "$venv/bin/python" --require-hashes --only-binary :all: -r scripts/ci/frogml/requirements.txt)
   # Stock PowerShell 7.7.1, with its bundled PSResourceGet, for the NuGet
   # PowerShell journey.
   case "$architecture" in

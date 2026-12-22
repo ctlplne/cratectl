@@ -329,8 +329,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		}
 		endpoint.Close()
 	}
-	if r.Format == AgentPluginsFormat && r.Name == "api" {
-		return errors.New("api is reserved for agent plugin discovery")
+	if (r.Format == AgentPluginsFormat || r.Format == MLFormat) && r.Name == "api" {
+		return errors.New("api is reserved for the discovery and upload API")
 	}
 	if !Name.MatchString(r.Name) {
 		return errors.New("invalid name")
@@ -386,7 +386,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == HexFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == P2Format && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == BowerFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
-		!(r.Format == AgentPluginsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!((r.Format == AgentPluginsFormat || r.Format == MLFormat) && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!((r.Format == VSIXFormat || r.Format == JetBrainsFormat) && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == SkillsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VCSFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
@@ -603,7 +603,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 // A proxy member there is refused when the group is configured, instead of
 // being accepted and failing every request.
 var hostedOnlyGroups = map[string]bool{"apt": true, APKFormat: true, HexFormat: true, NixFormat: true,
-	OPKGFormat: true, RPMFormat: true, VagrantFormat: true, JetBrainsFormat: true, VSIXFormat: true, AgentPluginsFormat: true}
+	OPKGFormat: true, RPMFormat: true, VagrantFormat: true, JetBrainsFormat: true, VSIXFormat: true, AgentPluginsFormat: true, MLFormat: true}
 
 func validGroupMember(group, member Repository) bool {
 	if group.Format != member.Format || member.Mode == "group" {

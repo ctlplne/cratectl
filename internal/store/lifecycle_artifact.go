@@ -170,6 +170,11 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 			return ValidateBowerProxyArtifact(a) == nil
 		}
 		return ValidateBowerArtifact(a) == nil
+	case MLFormat:
+		if r.Mode == "proxy" {
+			return ValidateMLProxyArtifact(a) == nil
+		}
+		return ValidateMLArtifact(a) == nil
 	case AgentPluginsFormat:
 		if _, ok := AgentPluginCatalogName(a.Path); r.Mode == "proxy" && ok {
 			_, err := decodeAgentPluginCatalog(a, 10000)

@@ -147,6 +147,13 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `a.metadata->>'id'`,
 		validated: `COALESCE((a.metadata->>'jetbrains_validated')='true',false)`,
 	},
+	// A model or dataset version is its manifest; the files it names may be
+	// shared with other versions and stay.
+	MLFormat: {
+		where:     `a.media_type='` + MLManifestMedia + `' AND a.metadata->>'name' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `(a.metadata->>'entity_type')||'/'||(a.metadata->>'name')`,
+		validated: `true`,
+	},
 	// A skill version is one ZIP.
 	SkillsFormat: {
 		where:     `a.media_type='` + SkillsPackageMedia + `' AND a.metadata->>'slug' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
