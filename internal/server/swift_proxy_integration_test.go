@@ -168,15 +168,21 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 		}
 		return out
 	}
+	mustRun := func(user, dir string) string {
+		t.Helper()
+		out, err := swiftBuildAndRun(t, func(args ...string) (string, error) { return runSwift(user, dir, args...) }, dir, global(user))
+		if err != nil {
+			t.Fatal("swift build and run", user, err, out)
+		}
+		return out
+	}
 	login := func(user, token, name string) {
 		t.Helper()
-		config, err := json.Marshal(map[string]any{"version": 1,
-			"registries":     map[string]any{"[default]": map[string]any{"url": registry(name), "supportsAvailability": false}},
-			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}})
-		if err != nil || os.MkdirAll(filepath.Join(home(user), "config"), 0700) != nil || os.MkdirAll(filepath.Join(private, "tmp"), 0700) != nil ||
+		config := swiftRegistryConfig(t, registry(name), false)
+		if os.MkdirAll(filepath.Join(home(user), "config"), 0700) != nil || os.MkdirAll(filepath.Join(private, "tmp"), 0700) != nil ||
 			os.WriteFile(filepath.Join(home(user), "config", "registries.json"), config, 0600) != nil ||
 			os.WriteFile(filepath.Join(home(user), ".netrc"), []byte("machine 127.0.0.1 login token password "+token+"\n"), 0600) != nil {
-			t.Fatal("registry credential configuration", err)
+			t.Fatal("registry credential configuration")
 		}
 	}
 	write := func(dir string, files map[string]string) string {
@@ -211,8 +217,9 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 			t.Fatal(err)
 		}
 		login("publisher", owner, name)
-		args := append([]string{"package-registry"}, global("publisher")...)
-		return runSwift("publisher", dir, append(args, "publish", id, version, "--url", registry(name), "--scratch-directory", scratch, "--allow-insecure-http")...)
+		return swiftPublishHTTP(t, func(args ...string) (string, error) {
+			return runSwift("publisher", dir, append(append([]string{"package-registry"}, global("publisher")...), args...)...)
+		}, filepath.Join(home("publisher"), "config", "registries.json"), registry(name), owner, dir, id, version, scratch)
 	}
 	mustPublish := func(id, version string, files map[string]string) []byte {
 		t.Helper()
@@ -323,7 +330,7 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 	t.Run("SwiftPM-proxy", func(t *testing.T) {
 		checkSwiftPins(t, filepath.Join(consumer, "Package.resolved"), wantPins)
 	})
-	if out := mustSwift("reader", consumer, append([]string{"run"}, append(global("reader"), "App")...)...); !strings.Contains(out, "Hello, registry!!") {
+	if out := mustRun("reader", consumer); !strings.Contains(out, "Hello, registry!!") {
 		t.Fatal("stock SwiftPM program", out)
 	}
 
@@ -369,7 +376,7 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 	// example.words.
 	grouped := app("group")
 	login("group-reader", reader, mixed)
-	if out := mustSwift("group-reader", grouped, append([]string{"run"}, append(global("group-reader"), "App")...)...); !strings.Contains(out, "Howdy, registry!!") {
+	if out := mustRun("group-reader", grouped); !strings.Contains(out, "Howdy, registry!!") {
 		t.Fatal("stock SwiftPM through a group with a proxy member", out)
 	}
 	// A namespace owner confines an identity to its member, even one that
@@ -541,7 +548,7 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 	login("offline", reader, proxy)
 	offlineApp := app("offline")
 	mustSwift("offline", offlineApp, append([]string{"package"}, append(global("offline"), "resolve")...)...)
-	if out := mustSwift("offline", offlineApp, append([]string{"run"}, append(global("offline"), "App")...)...); !strings.Contains(out, "Hi, registry!!") {
+	if out := mustRun("offline", offlineApp); !strings.Contains(out, "Hi, registry!!") {
 		t.Fatal("offline stock SwiftPM program", out)
 	}
 	if w := get(reader, proxy, "example/words/1.3.0"); w.Code == 200 {

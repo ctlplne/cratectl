@@ -69,13 +69,9 @@ func TestSwiftSurviveDaemonRestartAndInterruptedPublication(t *testing.T) {
 		err := cmd.Run()
 		return out.String(), err
 	}
-	// Stock login refuses a non-HTTPS registry URL, so write what login
-	// records for a token credential.
 	configure := func(user, registry, token string) {
 		t.Helper()
-		config, _ := json.Marshal(map[string]any{"version": 1,
-			"registries":     map[string]any{"[default]": map[string]any{"url": registry, "supportsAvailability": false}},
-			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}})
+		config := swiftRegistryConfig(t, registry, false)
 		if os.MkdirAll(filepath.Join(home(user), "config"), 0o700) != nil || os.MkdirAll(filepath.Join(private, "tmp"), 0o700) != nil ||
 			os.WriteFile(filepath.Join(home(user), "config", "registries.json"), config, 0o600) != nil ||
 			os.WriteFile(filepath.Join(home(user), ".netrc"), []byte("machine 127.0.0.1 login token password "+token+"\n"), 0o600) != nil {
@@ -110,8 +106,10 @@ func TestSwiftSurviveDaemonRestartAndInterruptedPublication(t *testing.T) {
 		if err := os.MkdirAll(scratch, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		args := append(append([]string{"package-registry"}, global("admin")...), "publish", "example.words", version, "--url", registry, "--scratch-directory", scratch, "--allow-insecure-http")
-		return runSwift("admin", words(version, greeting), args...)
+		dir := words(version, greeting)
+		return swiftPublishHTTP(t, func(args ...string) (string, error) {
+			return runSwift("admin", dir, append(append([]string{"package-registry"}, global("admin")...), args...)...)
+		}, filepath.Join(home("admin"), "config", "registries.json"), registry, f.admin, dir, "example.words", version, scratch)
 	}
 	if out, err := publish("1.0.0", "Hello from 1.0.0"); err != nil {
 		t.Fatal("publish 1.0.0", err, out)
@@ -193,7 +191,7 @@ func TestSwiftSurviveDaemonRestartAndInterruptedPublication(t *testing.T) {
 	t.Run("SwiftPM-hosted", func(t *testing.T) {
 		checkSwiftPins(t, filepath.Join(app, "Package.resolved"), want)
 	})
-	if out, err := runSwift("reader", app, append(append([]string{"run"}, global("reader")...), "App")...); err != nil || !strings.Contains(out, "Hello from 1.1.0") {
+	if out, err := swiftBuildAndRun(t, func(args ...string) (string, error) { return runSwift("reader", app, args...) }, app, global("reader")); err != nil || !strings.Contains(out, "Hello from 1.1.0") {
 		t.Fatal("run after restart", err, out)
 	}
 	resolveXcode("hosted", registry)
