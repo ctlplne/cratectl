@@ -19495,11 +19495,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Publish immutable archives, validate descriptors and select the latest compatible visible version per marketplace. See internal/agentplugins, internal/server/agent_plugins.go, internal/store/agent_plugins.go and docs/operator/agent-plugins.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Authenticated ZIP PUT and GET plus unified and harness marketplace JSON.",
+        "cli": "Stock jf agent plugins publish, jf rt dl and curl.",
+        "ui": "Restricted hosted creation and client configuration."
       },
       "core": true,
       "dependencies": [
@@ -19511,7 +19511,10 @@
       "clients": [
         "documented agent clients"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "JFrog CLI": "2.121.0 macOS arm64",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19527,11 +19530,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement agent-plugins hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+      "evidence": [
+        "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
+        "evidence/2026-12-22/console-60a7ba37cb.json",
+        "evidence/2026-12-22/agent-plugins-first-observations.json"
+      ],
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
+      "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
     },
     {
       "id": "FMT.AGENT-PLUGINS.PROXY",
@@ -19621,11 +19628,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Order hosted sources with ownership per name and recheck the member, review state and digest for downloads. See internal/agentplugins, internal/server/agent_plugins.go, internal/store/agent_plugins.go and docs/operator/agent-plugins.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Grouped marketplace, version folders and pinned archive reads.",
+        "cli": "Stock jf rt dl of the approved marketplace and ZIP.",
+        "ui": "Group creation, member order, access and reader configuration."
       },
       "core": true,
       "dependencies": [
@@ -19637,7 +19644,10 @@
       "clients": [
         "documented agent clients"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "JFrog CLI": "2.121.0 macOS arm64",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19653,11 +19663,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement agent-plugins group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+      "evidence": [
+        "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
+        "evidence/2026-12-22/console-60a7ba37cb.json",
+        "evidence/2026-12-22/agent-plugins-first-observations.json"
+      ],
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
+      "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
     },
     {
       "id": "FMT.AGENT-PLUGINS.REPLICATION",
@@ -19684,11 +19698,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Replicate validated archives, rederive descriptor metadata and honor source withdrawal and restoration. See internal/agentplugins, internal/server/agent_plugins.go, internal/store/agent_plugins.go and docs/operator/agent-plugins.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Push and pull replication plus native marketplace and ZIP readback.",
+        "cli": "Fresh stock JF CLI reader on the pull replica.",
+        "ui": "Shared repository and replication surfaces. No dedicated replica browser test."
       },
       "core": true,
       "dependencies": [
@@ -19700,7 +19714,10 @@
       "clients": [
         "documented agent clients"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "JFrog CLI": "2.121.0 macOS arm64",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19716,11 +19733,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement agent-plugins replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+      "evidence": [
+        "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
+        "evidence/2026-12-22/console-60a7ba37cb.json",
+        "evidence/2026-12-22/agent-plugins-first-observations.json"
+      ],
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
+      "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
     },
     {
       "id": "FMT.AGENT-PLUGINS.SEARCH",
@@ -19747,11 +19768,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Select exact name and version from validated plugin metadata, list visible versions and accept narrowly defined single-file projections. See internal/agentplugins, internal/server/agent_plugins.go, internal/store/agent_plugins.go and docs/operator/agent-plugins.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Management search, version folders, marketplace and exact items.find requests.",
+        "cli": "cratectl search and stock JF CLI lookup.",
+        "ui": "Shared search surface. No dedicated package search browser test."
       },
       "core": true,
       "dependencies": [
@@ -19763,7 +19784,10 @@
       "clients": [
         "documented agent clients"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "JFrog CLI": "2.121.0 macOS arm64",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19779,11 +19803,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement agent-plugins search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+      "evidence": [
+        "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
+        "evidence/2026-12-22/console-60a7ba37cb.json",
+        "evidence/2026-12-22/agent-plugins-first-observations.json"
+      ],
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
+      "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
     },
     {
       "id": "FMT.AGENT-PLUGINS.AUTHORIZATION",
@@ -19810,11 +19838,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Apply tenant isolation, reader and publisher grants, digest approval, denial, revocation and group checks. See internal/agentplugins, internal/server/agent_plugins.go, internal/store/agent_plugins.go and docs/operator/agent-plugins.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Common authorization and policy checks on discovery, lookup, publication and archive reads.",
+        "cli": "Separate scoped JF CLI reader and writer.",
+        "ui": "Reviewed defaults, approval and denial of a specific digest."
       },
       "core": true,
       "dependencies": [
@@ -19826,7 +19854,10 @@
       "clients": [
         "documented agent clients"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "JFrog CLI": "2.121.0 macOS arm64",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19842,11 +19873,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement agent-plugins authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+      "evidence": [
+        "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
+        "evidence/2026-12-22/console-60a7ba37cb.json",
+        "evidence/2026-12-22/agent-plugins-first-observations.json"
+      ],
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
+      "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
     },
     {
       "id": "FMT.AGENT-PLUGINS.LIFECYCLE",
@@ -19873,11 +19908,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Apply release promotion, retention, restore and collection to one immutable archive per version. See internal/agentplugins, internal/server/agent_plugins.go, internal/store/agent_plugins.go and docs/operator/agent-plugins.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Release, retention, restore, worker and native readback paths.",
+        "cli": "curl and cratectl with live daemon and worker.",
+        "ui": "Shared lifecycle surfaces. No dedicated retirement browser run."
       },
       "core": true,
       "dependencies": [
@@ -19889,7 +19924,10 @@
       "clients": [
         "documented agent clients"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "JFrog CLI": "2.121.0 macOS arm64",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19905,11 +19943,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement agent-plugins lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+      "evidence": [
+        "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
+        "evidence/2026-12-22/console-60a7ba37cb.json",
+        "evidence/2026-12-22/agent-plugins-first-observations.json"
+      ],
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
+      "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
     },
     {
       "id": "FMT.AI-EDITOR-EXTENSIONS.HOSTED",

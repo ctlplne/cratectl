@@ -2454,6 +2454,16 @@
       "repair": "Wait outside the transaction for a concurrent refresh. Recheck the source revision, successful retrieval, original digest and descriptor binding. Failed refresh, operator invalidation, withdrawal and policy changes still block the transfer.",
       "replay": "evidence/2026-12-22/vsix-proxy-438c3e04-local.json",
       "limits": "Local HTTPS proxy. Repeated reviewed VSCodium update and simultaneous archive and manifest reads. Independent hosts and large-scale operation remain open."
+    },
+    {
+      "id": "DEFECT.0242",
+      "summary": "Stock JF CLI reported no matching ZIP when the exact lookup serialized range before results.",
+      "state": "repaired and replayed locally",
+      "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+      "first_failure": "evidence/2026-12-22/agent-plugins-first-observations.json",
+      "repair": "Encode results first in an ordered response structure. Keep the file digest projection tied to the visible archive.",
+      "replay": "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
+      "limits": "Stock JF CLI 2.121.0 exact downloads on macOS. The evidence service and successful native installs remain unqualified."
     }
   ]
 }

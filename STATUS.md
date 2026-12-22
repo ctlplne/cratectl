@@ -8,8 +8,18 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-22 progress
 
-232 capabilities are verified at their recorded candidates, 191 are
-implementing, 24 are planned and 3 are implemented pending verification.
+232 capabilities are verified at their recorded candidates, 197 are
+implementing, 18 are planned and 3 are implemented pending verification.
+
+- [Agent Plugins at `0dec84e9`](evidence/2026-12-22/agent-plugins-0dec84e9-local.json)
+  passed 17 focused server cases and 134 unit cases per mode. JF CLI
+  2.121.0 published and downloaded exact ZIPs. Group and replica reads
+  reflected policy changes. Native CI installation refused missing
+  evidence. [DEFECT.0242](evidence/2026-12-22/agent-plugins-first-observations.json)
+  records a corrected lookup response order. [Chromium](evidence/2026-12-22/console-60a7ba37cb.json)
+  passed five axe states. The [operator guide](docs/operator/agent-plugins.md)
+  covers private hosted and group access. Proxying, successful signed
+  installation and updates remain open.
 
 - [Private VSIX proxy at `438c3e04`](evidence/2026-12-22/vsix-proxy-438c3e04-local.json)
   passed 32 integration cases per mode. VSCodium installed and updated

@@ -1,0 +1,138 @@
+{
+  "candidate": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+  "date": "2026-12-22",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "0dec84e951287104abe4d2bebf3cfe6a62f2200e",
+    "sha256": {
+      "cratectl": "e1aa414c0ed8bff70dfc3f2feb0f6340e8bfb3e228be22b941570c547d774428",
+      "cratectld": "5330b7b5d736be8513144909ef0522ab24421ca8f8034de58cc4ed4c9e5c285a"
+    }
+  },
+  "integration": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jf_agent -run '^(TestAgentPlugin.*|TestJFPlugin.*|TestConsoleSessionUses.*|TestVSIX(PublicationAndVisibility|GroupOwnerAndPins|ConcurrentPublication)|TestJetBrainsPublicationAndDiscovery|FuzzPluginLookup)$' ./internal/server",
+      "passed": [
+        "TestJFPluginMarketplace",
+        "TestJFPluginReplica",
+        "TestAgentPluginPublicationAndVisibility",
+        "TestAgentPluginConcurrentPublication",
+        "TestAgentPluginGroupOwnerAndPins",
+        "TestAgentPluginRepositoryLifecycle",
+        "TestAgentPluginReleasePromotion",
+        "TestAgentPluginLookupOnlyAcceptsExactFiles",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestAgentPluginReplicationPull",
+        "TestAgentPluginReplicationPush",
+        "TestAgentPluginReplicaRebuildsDescriptor",
+        "TestVSIXPublicationAndVisibility",
+        "TestVSIXConcurrentPublication",
+        "TestVSIXGroupOwnerAndPins",
+        "FuzzPluginLookup"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 18.188,
+      "sha256": "c56bd4fa9ca197c66d4138571730743420eb8667b1196c15e08d2337c0ce5d8f"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jf_agent -race -run '^(TestAgentPlugin.*|TestJFPlugin.*|TestConsoleSessionUses.*|TestVSIX(PublicationAndVisibility|GroupOwnerAndPins|ConcurrentPublication)|TestJetBrainsPublicationAndDiscovery|FuzzPluginLookup)$' ./internal/server",
+      "passed": [
+        "TestJFPluginMarketplace",
+        "TestJFPluginReplica",
+        "TestAgentPluginPublicationAndVisibility",
+        "TestAgentPluginConcurrentPublication",
+        "TestAgentPluginGroupOwnerAndPins",
+        "TestAgentPluginRepositoryLifecycle",
+        "TestAgentPluginReleasePromotion",
+        "TestAgentPluginLookupOnlyAcceptsExactFiles",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestAgentPluginReplicationPull",
+        "TestAgentPluginReplicationPush",
+        "TestAgentPluginReplicaRebuildsDescriptor",
+        "TestVSIXPublicationAndVisibility",
+        "TestVSIXConcurrentPublication",
+        "TestVSIXGroupOwnerAndPins",
+        "FuzzPluginLookup"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 21.92,
+      "sha256": "568c9210ea0ab9ca6146d216063102a9ae0f7cb513d655db0ce5c4f014d64ae6"
+    }
+  },
+  "gates": {
+    "make lint": {
+      "exit": 0,
+      "sha256": "9c85897c134fc9d5da7be70081bdbf18ff78bbbfef0a1f20eb73a21b3d4f2041"
+    },
+    "go vet -tags=integration,jf_agent ./internal/server ./internal/agentplugins ./internal/store ./internal/upstream": {
+      "exit": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "go test -v -count=1 -p=1 ./internal/agentplugins ./internal/store": {
+      "exit": 0,
+      "passed": 134,
+      "skipped": 0,
+      "sha256": "9893fd2483c50668b04981e90272fbf381abc2cce1e2e0036cd6241d057f7cc8"
+    },
+    "go test -v -count=1 -p=1 -race ./internal/agentplugins ./internal/store": {
+      "exit": 0,
+      "passed": 134,
+      "skipped": 0,
+      "sha256": "71aefc844d08977b4b79e596799389474798b9f6bdb4fe0fed18a2a1a99b8ce8"
+    }
+  },
+  "fuzz": {
+    "FuzzPluginArchive": {
+      "command": "go test -parallel 2 -run '^$' -fuzz '^FuzzPluginArchive$' -fuzztime=6s ./internal/agentplugins",
+      "executions": 222959,
+      "sha256": "251056535bbf3d623a7683398b357bb20f19dc438f0bbaed12c8afb5f581aac9"
+    },
+    "FuzzPluginCoordinates": {
+      "command": "go test -parallel 2 -run '^$' -fuzz '^FuzzPluginCoordinates$' -fuzztime=6s ./internal/agentplugins",
+      "executions": 29795,
+      "sha256": "ca67dc24a9b850befa73351a8c68de4f154399318dd10852581c07f448e9833b"
+    },
+    "FuzzPluginLookup": {
+      "command": "go test -parallel 2 -run '^$' -fuzz '^FuzzPluginLookup$' -fuzztime=6s ./internal/server",
+      "executions": 69097,
+      "sha256": "69cbac2c470284f7acd62025ec223c9db01712f0cf10bd52f739525db80b640d"
+    }
+  },
+  "client": {
+    "name": "JFrog CLI",
+    "version": "2.121.0",
+    "url": "https://releases.jfrog.io/artifactory/jfrog-cli/v2-jf/2.121.0/jfrog-cli-mac-arm64/jf",
+    "sha256": "a48984a9d43227678e55e9e1c9b312a954d04910be75158e4adee021a539ebaa",
+    "bytes": 68296976,
+    "signature": "codesign --verify --strict passed on the host. Developer ID Application JFrog Ltd. (227RZS9P7J). Sandboxed recheck failed. Recheck with system trust access passed with identical SHA-256.",
+    "fixture": "Disposable client homes and tokens supplied through stdin. Metadata and documentation only. No agent registration or package execution.",
+    "curl": "8.7.1"
+  },
+  "console": "evidence/2026-12-22/console-60a7ba37cb.json",
+  "first_observations": "evidence/2026-12-22/agent-plugins-first-observations.json",
+  "operator": "docs/operator/agent-plugins.md",
+  "results": [
+    "The stock publisher wrote 1.9.0 and 1.10.0 with a restricted writer. A separate reader resolved 1.10.0 by directory and claude-marketplace.json. CI refused the unsigned installation attempts. Stock rt dl returned the exact published ZIP by SHA-256.",
+    "The group marketplace was empty before approval. The stock reader downloaded the approved archive, then observed an empty catalog after denial. Tests also exercised first ownership, explicit namespace ownership, tenant separation, member grants, revocation, concurrency, idempotency, search, byte ranges, stale pins and bounded discovery.",
+    "Push and pull used separate TLS listeners on [::1]:38443 and 127.0.0.1:38443, databases and stores on one Mac. Metadata was rederived from the ZIP. Stock replica reads followed withdrawal and restoration across 1.10.0, 1.9.0 and 1.10.0 in fresh client homes.",
+    "Authenticated curl, daemon, CLI and worker exercised two releases each of two plugins, retention, restore, restart, scheduled retirement and collection. Promotion preserved the approved bytes and conflicting promotion published no partial set.",
+    "The development-loopback Chromium workflow exercised hosted and group configuration, approval and denial. Five axe states had zero reported violations. Separate TLS client checks used ephemeral credentials.",
+    "Each integration mode lists 16 tests and one fuzz seed test. Additional fuzzing targeted coordinates, ZIP handling and the two exact query projections. These are short runs."
+  ],
+  "limits": [
+    "JF CLI failed closed on missing evidence. Successful installation, update, signed evidence interoperability and native agent registration remain unverified. The CLI binary signature is distinct from plugin evidence.",
+    "Only exact single-file query projections. Private hosted repositories and ordered hosted groups only. Proxying, upstream outage, interrupted client recovery and dependency packages remain open.",
+    "Local macOS arm64, inert fixtures, two installations on one machine. Full test, race, integration, conformance, security, packaging, performance, other OS and independent-host qualification remain open."
+  ]
+}
