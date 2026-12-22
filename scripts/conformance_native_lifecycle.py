@@ -27,6 +27,7 @@ import urllib.request
 import uuid
 import zipfile
 
+from maven_mirror import maven_mirror_arguments
 from qualification_contract import CURRENT_SCHEMA, candidate_binary_directory
 
 parser = argparse.ArgumentParser(description=__doc__)
@@ -330,7 +331,7 @@ def prepare_inputs(fmt):
 
 
 def maven(argv, label, cache, ok=True, settings=None):
-    return run([MAVEN, '-B', '-s', settings or PRIVATE / 'maven-settings.xml', '-Dmaven.repo.local=' + str(cache), *argv], label,
+    return run([MAVEN, '-B', *maven_mirror_arguments(PRIVATE), '-s', settings or PRIVATE / 'maven-settings.xml', '-Dmaven.repo.local=' + str(cache), *argv], label,
                extra={'JAVA_HOME': str(ROOT / '.cache/jdk-21.0.13+9/Contents/Home'), 'MAVEN_OPTS': '-Xmx256m'}, ok=ok)
 
 

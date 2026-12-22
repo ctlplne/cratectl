@@ -439,7 +439,8 @@ func sampleMaliciousPackages(t *testing.T, archive []byte, ecosystem string, val
 	seen := map[string]bool{}
 	var samples []maliciousSample
 	for start := 0; start < len(names) && len(samples) < n; start++ {
-		// Even spacing, moving on to the next record when one is unusable;
+		// Even spacing, moving on to the next record when one is unusable,
+		// as a withdrawn one is: OSV no longer calls its package malicious;
 		// an ecosystem with no more records than the sample takes them all.
 		name := names[start]
 		if len(names) > n {
@@ -456,8 +457,8 @@ func sampleMaliciousPackages(t *testing.T, archive []byte, ecosystem string, val
 		raw, _ := io.ReadAll(io.LimitReader(r, 1<<20))
 		r.Close()
 		var record struct {
-			ID       string
-			Affected []struct {
+			ID, Withdrawn string
+			Affected      []struct {
 				Package  struct{ Name, Ecosystem string }
 				Versions []string
 				Ranges   []struct {
@@ -465,7 +466,7 @@ func sampleMaliciousPackages(t *testing.T, archive []byte, ecosystem string, val
 				}
 			}
 		}
-		if json.Unmarshal(raw, &record) != nil || len(record.Affected) == 0 || record.Affected[0].Package.Ecosystem != ecosystem || !valid.MatchString(record.Affected[0].Package.Name) {
+		if json.Unmarshal(raw, &record) != nil || record.Withdrawn != "" || len(record.Affected) == 0 || record.Affected[0].Package.Ecosystem != ecosystem || !valid.MatchString(record.Affected[0].Package.Name) {
 			continue
 		}
 		affected := record.Affected[0]

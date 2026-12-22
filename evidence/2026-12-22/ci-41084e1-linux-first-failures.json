@@ -1,0 +1,91 @@
+{
+  "candidate": "41084e1e162f41ccbe6560a0a55afaeb8a74b63b",
+  "date": "2026-12-22",
+  "run_id": 50981463279,
+  "result": "failed",
+  "whole_accepted": false,
+  "failures": [
+    {
+      "test": "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+      "phases": [
+        "plain",
+        "race"
+      ],
+      "message": "git push http://[::1]:38443/...: could not read Username",
+      "cause": "The fixture wrote git's credential for 127.0.0.1 only, and the source installation has another address."
+    },
+    {
+      "test": "TestReplicationAcrossInstallationsSwiftPackagesWithStockSwiftPM",
+      "phases": [
+        "plain",
+        "race"
+      ],
+      "message": "failed publishing: NSURLErrorDomain -1000 for http://[::1]:38443",
+      "cause": "SwiftPM does not accept an IPv6 address as a registry host, and the fixture named credentials for 127.0.0.1 only."
+    },
+    {
+      "test": "TestReplicationAcrossInstallationsTerraformModulesWithStockTofu",
+      "phases": [
+        "plain",
+        "race"
+      ],
+      "message": "The host \"[::1]:38443\" block has an invalid hostname",
+      "cause": "OpenTofu does not accept an IPv6 address as a registry host."
+    },
+    {
+      "test": "TestMaliciousPackageFeedDetectionWithStockScanners/npm",
+      "phases": [
+        "plain",
+        "race"
+      ],
+      "message": "99 of 100 sampled records detected; missed MAL-2026-18204 @factiii/runner 0.28.0",
+      "cause": "OSV withdrew that record on 2026-11-01. The scanner was right to ignore it. The sampler took withdrawn records."
+    },
+    {
+      "step": "Stock client compatibility on real registry",
+      "message": "HTTP 429 from repo.maven.apache.org for maven-deploy-plugin 3.1.4",
+      "cause": "Maven Central limited the shared runner. The integration steps use a mirror, and this step did not."
+    },
+    {
+      "step": "Native lifecycle with curl, npm, pip, twine and Maven",
+      "message": "publish native-maven dep1.0.0",
+      "cause": "The same unmirrored step."
+    }
+  ],
+  "product_defects": 0,
+  "jobs": {
+    "amd64": {
+      "name": "Real PostgreSQL and stock clients (amd64)",
+      "job_id": 157390490986,
+      "log_sha256": "d43419769b089c07ca26a35806df5fc16a066f4e7b7e117ecf15b6a6dcb5bd5e",
+      "packages": {
+        "store": "327 passed in each phase",
+        "server": "766 passed and 4 failed in each phase",
+        "conformance": "3 passed in each phase",
+        "observability": "13 passed in each phase"
+      }
+    },
+    "arm64": {
+      "name": "Real PostgreSQL and stock clients (arm64)",
+      "job_id": 157390490965,
+      "log_sha256": "60508735687fc71993b81b6be7b26c8fc47509797a51e256d96f761552cb51be",
+      "packages": {
+        "store": "327 passed in each phase",
+        "server": "757 passed and the same 4 failed in each phase",
+        "conformance": "3 passed in each phase",
+        "observability": "13 passed in each phase"
+      },
+      "conformance_steps": "passed"
+    }
+  },
+  "container_replay": {
+    "platform": "Ubuntu 24.04 arm64 container, unprivileged user, PostgreSQL 16",
+    "note": "Test binary built from the repairs before they were committed.",
+    "passed": [
+      "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+      "TestReplicationAcrossInstallationsSwiftPackagesWithStockSwiftPM",
+      "TestReplicationAcrossInstallationsTerraformModulesWithStockTofu"
+    ],
+    "clients": "git 2.43.0, SwiftPM 6.4.4, OpenTofu 1.13.9"
+  }
+}

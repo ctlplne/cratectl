@@ -95,10 +95,14 @@ func replicationSwiftJourney(t *testing.T, installations bool) {
 	}
 	// Stock login refuses a non-HTTPS registry, so each user gets what login
 	// records for a token credential.
+	authentication := map[string]any{}
+	for _, host := range p.hosts() {
+		authentication[host] = map[string]any{"type": "token"}
+	}
 	for user, token := range tokens {
 		settings := map[string]any{"version": 1,
 			"registries":     map[string]any{"[default]": map[string]any{"url": registryOf(user), "supportsAvailability": false}},
-			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}}
+			"authentication": authentication}
 		if user == "consumer" {
 			settings["security"] = map[string]any{"default": map[string]any{"signing": map[string]any{
 				"onUnsigned": "error", "onUntrustedCertificate": "error", "trustedRootCertificatesPath": filepath.Join(keys, "trust"), "includeDefaultTrustedRootCertificates": false,
@@ -108,7 +112,7 @@ func replicationSwiftJourney(t *testing.T, installations bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(home(user), map[string]string{"config/registries.json": string(config), ".netrc": "machine 127.0.0.1 login token password " + token + "\n"})
+		write(home(user), map[string]string{"config/registries.json": string(config), ".netrc": p.netrc("token", token)})
 	}
 	version, _ := run("publisher", private, "--version")
 	t.Logf("stock %s", strings.SplitN(version, "\n", 2)[0])

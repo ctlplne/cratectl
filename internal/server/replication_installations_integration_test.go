@@ -13,7 +13,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -34,27 +33,6 @@ import (
 // withdraws the artifact at B on the next pass, a cycle across the two
 // installations is refused as a loop, and A pushes a repository to a push
 // replica on B with B's administrator credential.
-// npmReplicationListeners puts the source where stock npm can name it. npm
-// looks names up with ADDRCONFIG, so on a host without a routable IPv6
-// address localhost never means ::1 and a publication would reach the
-// replica instead. Linux answers on all of 127.0.0.0/8, so the source there
-// has its own IPv4 loopback address at the same project-owned port. macOS has
-// only 127.0.0.1 and ::1.
-func npmReplicationListeners(t *testing.T) (net.Listener, net.Listener, string) {
-	t.Helper()
-	if runtime.GOOS != "linux" {
-		source, replica := replicationListeners(t, true)
-		return source, replica, "::1/128"
-	}
-	replica, _ := replicationListeners(t, false)
-	source, err := net.Listen("tcp4", "127.0.0.2:38443")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = source.Close() })
-	return source, replica, "127.0.0.2/32"
-}
-
 func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
@@ -100,8 +78,8 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 		t.Cleanup(server.Close)
 		return in
 	}
-	source, replica, sourceNetwork := npmReplicationListeners(t)
-	a, b := install(source, "127.0.0.1/32"), install(replica, sourceNetwork)
+	source, replica := replicationListeners(t, true)
+	a, b := install(source, "127.0.0.1/32"), install(replica, listenerNetwork(source))
 	if a.admin.Tenant != b.admin.Tenant || a.db == b.db {
 		t.Fatal("the installations must share a tenant name and nothing else")
 	}

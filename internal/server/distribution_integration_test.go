@@ -429,7 +429,7 @@ func TestReleaseDistributionCarriesVCSTagsWithStockGit(t *testing.T) {
 	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "site-vcs", Format: store.VCSFormat, Mode: "hosted", Access: "tenant"})
 	home := func(token string) string {
 		h := t.TempDir()
-		os.WriteFile(filepath.Join(h, ".netrc"), []byte("machine 127.0.0.1 login git password "+token+"\n"), 0600)
+		os.WriteFile(filepath.Join(h, ".netrc"), []byte(p.netrc("git", token)), 0600)
 		return h
 	}
 	run := func(home, dir string, want bool, args ...string) string {

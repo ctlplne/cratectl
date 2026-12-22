@@ -300,9 +300,13 @@ jobs:
         run: make integration-race INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
       - name: Stock client compatibility on real registry
         if: ${{ !cancelled() }}
+        env:
+          CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: python scripts/conformance.py all --require-clean-build
       - name: Native lifecycle with curl, npm, pip, twine and Maven
         if: ${{ !cancelled() }}
+        env:
+          CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: python scripts/conformance_native_lifecycle.py --require-clean-build
       - name: Blank database initialization and trusted TLS client journey
         if: ${{ !cancelled() }}

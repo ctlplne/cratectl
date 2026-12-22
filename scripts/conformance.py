@@ -6,6 +6,7 @@ import xml.etree.ElementTree as XML
 from pathlib import Path
 from qualification_contract import candidate_binary_directory, candidate_artifact_names
 from bounded_client import run_owned_client
+from maven_mirror import maven_mirror_arguments
 parser=argparse.ArgumentParser(description='Baseline format campaign or an explicitly selected extended stock-client profile.')
 parser.add_argument('profile',nargs='?',default='all',choices=['all','generic','npm','npmproxy','pypi','pypiproxy','oci','ociproxy','maven','proxy','sourceconfig','nuget','nugetproxy','nugetgroup','nugetsource','nugetpublic','gradle','ivy','sbt1','sbt2'])
 parser.add_argument('--require-clean-build',action='store_true')
@@ -701,7 +702,7 @@ def maven():
  repository('java','maven');work=PRIVATE/'maven';work.mkdir();(work/'cache').mkdir()
  settings=work/'settings.xml';settings.write_text('<settings><servers><server><id>cratectl</id><username>token</username><password>'+tokens['admin']+'</password></server></servers></settings>');settings.chmod(0o600)
  def mvn(args):
-  return run_maven([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B','-s',settings,'-Dmaven.repo.local='+str(work/'cache')]+args,work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
+  return run_maven([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B',*maven_mirror_arguments(work),'-s',settings,'-Dmaven.repo.local='+str(work/'cache')]+args,work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
  observed_version=mvn(['--version']);commands.append({'version':observed_version})
  observed=re.search(r'^Apache Maven (\d{1,2}\.\d{1,3}\.\d{1,3})(?:\s|$)',re.sub(r'\x1b\[[0-9;]*m','',observed_version),re.M)
  warm['version']=observed[1]if observed else None
@@ -989,7 +990,7 @@ def sourceconfig():
  maven_settings=work/'maven-settings.xml';maven_settings.write_text('<settings><servers><server><id>cratectl</id><username>token</username><password>'+tokens['reader']+'</password></server></servers></settings>');maven_settings.chmod(0o600)
  def maven_install(label,side):
   cache=work/('maven-consumer-'+label)
-  run_maven([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B','-s',maven_settings,'-Dmaven.repo.local='+str(cache),'org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get','-Dartifact=dev.cratectl.source:config-app:1.0.0','-DremoteRepositories=cratectl::default::'+BASE+'/r/config-java/','-Dtransitive=true'],work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
+  run_maven([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B',*maven_mirror_arguments(maven_settings.parent),'-s',maven_settings,'-Dmaven.repo.local='+str(cache),'org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get','-Dartifact=dev.cratectl.source:config-app:1.0.0','-DremoteRepositories=cratectl::default::'+BASE+'/r/config-java/','-Dtransitive=true'],work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
   check('stock Maven resolves exact source and dependency after '+label,all((cache/group/name/'1.0.0'/(name+'-1.0.0.jar')).read_bytes()==expected[side,name]for name in ['config-app','config-dep']))
  maven_install('initial','a');change('java','b',0);maven_install('replacement','b');change('java','a',1);maven_install('rollback','a')
  # Static private-provider values rotate during controlled suspension/restart.

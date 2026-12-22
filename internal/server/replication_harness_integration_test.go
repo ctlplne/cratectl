@@ -10,9 +10,12 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"sync/atomic"
 	"testing"
@@ -68,8 +71,11 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 }
 
 // Keep clients on IPv4, including clients reaching the replica from
-// containers. In a two-installation run the source listens on the IPv6
-// loopback at the same project-owned port. Never fall back to another port.
+// containers. In a two-installation run the source has another loopback
+// address at the same project-owned port. Never fall back to another port.
+// Linux answers on all of 127.0.0.0/8, so the source is 127.0.0.2 there: git,
+// SwiftPM and OpenTofu do not accept an IPv6 address as a registry's host.
+// macOS has only 127.0.0.1 and ::1.
 func replicationListeners(t *testing.T, installations bool) (net.Listener, net.Listener) {
 	t.Helper()
 	owned, err := testnet.ListenOwned()
@@ -80,12 +86,47 @@ func replicationListeners(t *testing.T, installations bool) (net.Listener, net.L
 	if !installations {
 		return owned, nil
 	}
-	source, err := net.Listen("tcp6", "[::1]:38443")
+	network, address := "tcp6", "[::1]:38443"
+	if runtime.GOOS == "linux" {
+		network, address = "tcp4", "127.0.0.2:38443"
+	}
+	source, err := net.Listen(network, address)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = source.Close() })
 	return source, owned
+}
+
+// listenerNetwork is the one address a listener has, as an upstream network.
+func listenerNetwork(l net.Listener) string {
+	ip := l.Addr().(*net.TCPAddr).AddrPort().Addr().Unmap()
+	return netip.PrefixFrom(ip, ip.BitLen()).String()
+}
+
+// hosts are the names of both installations' addresses, without the port.
+func (p *replicationPair) hosts() []string {
+	p.t.Helper()
+	var out []string
+	for _, base := range []string{p.base, p.rbase} {
+		u, err := url.Parse(base)
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		if !slices.Contains(out, u.Hostname()) {
+			out = append(out, u.Hostname())
+		}
+	}
+	return out
+}
+
+// netrc is a .netrc file with one credential for both installations.
+func (p *replicationPair) netrc(login, token string) string {
+	out := ""
+	for _, host := range p.hosts() {
+		out += "machine " + host + " login " + login + " password " + token + "\n"
+	}
+	return out
 }
 
 // newReplicationPairOn puts the replica tenant on a second installation
@@ -126,7 +167,6 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	replicaDSN := database.OwnerDSN
 	if installations {
 		rs, replicaDatabase, _, _ := schemaServer(t)
-		rs.PrivateUpstreamNetworks = []string{"::1/128"}
 		p.rs, replicaDSN = rs, replicaDatabase.OwnerDSN
 		p.replicaDSN = replicaDSN
 	}
@@ -138,6 +178,9 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 		t.Fatal(err)
 	}
 	listener, replicaListener := replicationListeners(t, installations)
+	if installations {
+		p.rs.PrivateUpstreamNetworks = []string{listenerNetwork(listener)}
+	}
 	scheme := "http://"
 	if secure {
 		scheme = "https://"
