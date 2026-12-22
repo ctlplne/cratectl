@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -28,7 +27,8 @@ import (
 // An administrator gives actors path-selected access to a restricted
 // repository. With stock curl a selected reader reads only matching paths and
 // a selected writer uploads only below its writable selector. Selected access
-// never reveals the repository through listings or search, path tricks and
+// never reveals the repository through listings, and search shows only the
+// selected paths. Path tricks and
 // other repositories are refused, owners can manage selectors, an invalid
 // selector is rejected, and revoking the selectors removes access.
 func TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl(t *testing.T) {
@@ -127,15 +127,17 @@ func TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl(t *testing.T) {
 	if _, body := call(reader, "GET", "/r/vault/com/acme/app/1.0/app.jar", ""); body != "acme app\n" {
 		t.Fatal("selected bytes", body)
 	}
-	// Selected access reveals nothing through listings, pages or search.
+	// Selected access reveals nothing through listings or pages, and search
+	// finds selected paths only.
 	if code, body := call(reader, "GET", "/api/v1/repositories", ""); code != 200 || strings.Contains(body, `"vault"`) {
 		t.Fatal("listing revealed a selected repository", code, body)
 	}
 	if code, _ := call(reader, "GET", "/api/v1/repositories/vault/artifacts", ""); code == 200 {
 		t.Fatal("artifact pages served to a selected reader")
 	}
-	if code, body := call(reader, "GET", "/api/v1/search?q="+url.QueryEscape("acme"), ""); code != 200 || strings.Contains(body, "vault") {
-		t.Fatal("search revealed a selected repository", code, body)
+	if code, body := call(reader, "GET", "/api/v1/search?q=jar", ""); code != 200 || !strings.Contains(body, `"com/acme/app/1.0/app.jar"`) || !strings.Contains(body, `"com/acme/lib/1.0/lib.jar"`) ||
+		strings.Contains(body, "secret") || strings.Contains(body, `"other"`) {
+		t.Fatal("search did not follow the selectors", code, body)
 	}
 	// The reader cannot upload; the writer uploads only below its writable selector.
 	if code, _ := call(reader, "PUT", "/r/vault/com/acme/app/2.0/app.jar", "", "reader app\n"); code < 400 {

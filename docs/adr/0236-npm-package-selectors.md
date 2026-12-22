@@ -34,5 +34,5 @@ actor's selected packages only.
 A selector already stored on a restricted npm repository granted nothing
 before this change and now grants what it says. Review those before upgrading.
 
-Other native protocols still ignore selectors. Search stays hidden from an
-actor that has only selectors. No schema change is needed.
+Other native protocols still ignore selectors. ADR 0237 later
+opened tenant search to selected paths. No schema change is needed.

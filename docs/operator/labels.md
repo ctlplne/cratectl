@@ -108,9 +108,10 @@ curl --header @/private/admin.header --request PUT \
 A selector ending in `/` matches every path below that directory; any other
 selector matches one exact path. Selected access only applies to
 path-addressed `/r/` requests and to npm requests that name one package.
-Listings, artifact pages, search and other protocols keep the repository
-hidden from a selected actor, so a selected actor fetches exact coordinates.
-Writing also needs a writer credential.
+Listings, artifact pages and other protocols keep the repository hidden from
+a selected actor. `/api/v1/search` finds the paths that its path selectors
+name, but not those of expression selectors
+([ADR 0237](../adr/0237-search-within-selectors.md)). Writing also needs a writer credential.
 Repository owners may manage selectors, and an empty list revokes them.
 
 An actor's access is its repository grant together with its selectors.

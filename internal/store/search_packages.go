@@ -88,6 +88,10 @@ func (s *Store) SearchPackages(ctx context.Context, i Identity, name, version, f
 	afterRepo, afterPath, _ := strings.Cut(after, "\x00")
 	next := ""
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		access, err := searchAccessInTx(ctx, tx, i)
+		if err != nil {
+			return err
+		}
 		var candidates []Artifact
 		for _, f := range formats {
 			field, units := packageSearchFields[f], retentionUnitsByFormat[f]
@@ -100,7 +104,7 @@ func (s *Store) SearchPackages(ctx context.Context, i Identity, name, version, f
 			}
 			rows, err := tx.Query(ctx, `SELECT a.repository,a.path,a.digest,a.size,a.media_type,COALESCE(d.decision,a.decision),a.created_at FROM cratectl.artifacts a
  JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository) `+decisionJoin+nativeLifecycleJoin+`
- WHERE ($1 OR r.access='tenant' OR EXISTS(SELECT 1 FROM cratectl.repository_grants g WHERE (g.tenant,g.repository,g.actor)=(r.tenant,r.name,$2) AND g.can_read))
+ WHERE (`+access+`)
  AND r.format=$3 AND r.mode IN ('hosted','proxy') AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
  AND (NOT r.require_review OR COALESCE(d.decision,a.decision)='allowed') AND (r.mode<>'proxy' OR a.source_revision=r.source_revision)
  AND (a.repository COLLATE "C",a.path COLLATE "C") > ($4 COLLATE "C",$5 COLLATE "C")
@@ -129,7 +133,6 @@ func (s *Store) SearchPackages(ctx context.Context, i Identity, name, version, f
 			candidates = candidates[:limit]
 			next = SearchKey(candidates[len(candidates)-1])
 		}
-		var err error
 		out, err = admitSearchResults(ctx, tx, i, candidates)
 		return err
 	})
@@ -138,7 +141,8 @@ func (s *Store) SearchPackages(ctx context.Context, i Identity, name, version, f
 
 // admitSearchResults admits each candidate's repository once more with its
 // full read rules, so suspended or removed repositories and revoked grants
-// hide results, and checks an OCI manifest's graph.
+// hide results, and checks an OCI manifest's graph. Where only a path
+// selector admits the caller, each path is admitted by itself.
 func admitSearchResults(ctx context.Context, tx pgx.Tx, i Identity, candidates []Artifact) ([]Artifact, error) {
 	out := []Artifact{}
 	admitted := map[string]*Repository{}
@@ -146,6 +150,17 @@ func admitSearchResults(ctx context.Context, tx pgx.Tx, i Identity, candidates [
 		r, seen := admitted[a.Repository]
 		if !seen {
 			repo, err := repositoryInTx(ctx, tx, i, a.Repository, "read")
+			if errors.Is(err, ErrDenied) {
+				selected := i
+				selected.Path = a.Path
+				if repo, err = repositoryInTx(ctx, tx, selected, a.Repository, "read"); err == nil {
+					a.MetadataOmitted = true
+					out = append(out, a)
+				}
+				if err == nil || errors.Is(err, ErrDenied) {
+					continue
+				}
+			}
 			switch {
 			case err == nil:
 				r = &repo

@@ -16,8 +16,8 @@ import (
 )
 
 // Stock npm with only a selected scope of a restricted repository: it
-// installs and publishes inside the scope and nothing outside it, sees no
-// search result, reaches the scope through a group, and loses it when the
+// installs and publishes inside the scope and nothing outside it, finds only
+// the scope by search, reaches the scope through a group, and loses it when the
 // selector is revoked.
 func TestSelectorsScopeNPMPackagesWithStockNPM(t *testing.T) {
 	npm, err := exec.LookPath("npm")
@@ -113,8 +113,10 @@ func TestSelectorsScopeNPMPackagesWithStockNPM(t *testing.T) {
 	if code := get(reader, "/npm/npm-vault/-/package/@acme/words/dist-tags"); code != 200 {
 		t.Fatal("dist-tags inside the scope", code)
 	}
-	if w := galleryRequest(p.s, reader, "GET", "/api/v1/search?format=npm", nil); strings.Contains(w.Body.String(), "npm-vault") {
-		t.Fatal("search revealed the repository", w.Body.String())
+	for query, want := range map[string]int{"q=words": 1, "q=secret": 0, "q=npm-vault": 1, "package=@acme/words&format=npm": 1, "package=@acmeish/words": 0, "package=secret": 0} {
+		if w := galleryRequest(p.s, reader, "GET", "/api/v1/search?"+query, nil); w.Code != 200 || strings.Count(w.Body.String(), `"repository":"npm-vault"`) != want {
+			t.Fatal("search did not follow the selector", query, want, w.Code, w.Body.String())
+		}
 	}
 
 	if out, err := publish(writer, "@acme/tools", "1.0.0"); err == nil {
@@ -140,6 +142,9 @@ func TestSelectorsScopeNPMPackagesWithStockNPM(t *testing.T) {
 	selectors("scope-reader", store.PathSelector{Selector: `csel:format == "npm" and path =~ "/@acme/words/.*"`})
 	install("an expression", reader, "npm-vault", "@acme/words", true)
 	install("outside the expression", reader, "npm-vault", "@acme/tools", false)
+	if w := galleryRequest(p.s, reader, "GET", "/api/v1/search?q=words", nil); w.Code != 200 || strings.Contains(w.Body.String(), "npm-vault") {
+		t.Fatal("an expression selector reached search", w.Code, w.Body.String())
+	}
 	selectors("scope-reader")
 	install("after revocation", reader, "npm-vault", "@acme/words", false)
 }
