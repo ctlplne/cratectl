@@ -2491,7 +2491,7 @@
       "state": "repaired and replayed locally",
       "candidate": "7d87949b619dbde9cd345f8f72e02dc74e3bdc2a",
       "first_failure": "evidence/2026-12-22/batch-gates-1a4444dd-first-failures.json",
-      "repair": "The editor-clients workflow installs pinned clients and runs the journeys on both Linux architectures, plainly and under the race detector. The verifier requires each tagged journey by name in both steps, with the reviewed client releases. See 7d87949b.",
+      "repair": "The editor-clients workflow installs pinned clients and runs the journeys on both Linux architectures, plainly and under the race detector. The verifier requires each tagged journey by name in both steps, with the reviewed client releases. See 7d87949b. The candidate assurance workflow had no contract either, so any campaign it ran in was refused as unsupported_workflow; it has one now, and a test requires a contract for every workflow file.",
       "replay": "evidence/2026-12-22/linux-replay-7d87949-local.json",
       "limits": "The journeys and the client installation passed in a Linux arm64 container. The workflow itself and its verifier contract have not run on GitHub yet."
     },

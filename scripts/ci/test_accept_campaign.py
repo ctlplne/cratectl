@@ -392,8 +392,8 @@ class CampaignAcceptance(unittest.TestCase):
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
-                    'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2}
-        self.assertEqual(sum(expected.values()), 74)
+                    'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2, 'assurance': 2}
+        self.assertEqual(sum(expected.values()), 76)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -401,6 +401,24 @@ class CampaignAcceptance(unittest.TestCase):
             expanded = [re.escape(re.sub(r'\$\{\{[^}]+\}\}', 'OWNED_MATRIX', value)).replace('OWNED_MATRIX', '.+') for value in patterns]
             for name in specs:
                 self.assertTrue(any(re.fullmatch(p, name) for p in expanded), (filename, name))
+
+    def test_every_workflow_that_can_run_at_a_candidate_has_a_contract(self):
+        # A push run outside the catalog makes discover() refuse the campaign.
+        files = {path.name for path in (ROOT / '.github/workflows').iterdir()}
+        self.assertEqual(files, set(WORKFLOWS) | {'qualification-acceptance.yml'})
+
+    def test_assurance_log_requires_a_clean_scan_and_verified_provenance_once(self):
+        stamp = '2026-12-22T05:00:00.0Z '
+        lines = ['{"archives": 2, "findings": 0, "provenance_verified": true}',
+                 'PASS: candidate scan clean with positive control; provenance attested and verified; tampered archives refused']
+        log = ''.join(stamp + line + '\n' for line in lines)
+        for spec in jobs('assurance').values():
+            acceptance.check_log(log.encode(), spec, Source())
+            for bad in (log.replace('"findings": 0', '"findings": 1'), log.replace('"archives": 2', '"archives": 1'),
+                        log.replace('true', 'false'), stamp + lines[0] + '\n', stamp + lines[1] + '\n', log + log,
+                        log + stamp + 'finding cratectl_linux_amd64.tar.gz GO-2026-0001 stdlib 1.27.5 7.5\n'):
+                with self.subTest(bad=bad[-90:]), self.assertRaises(EvidenceError):
+                    acceptance.check_log(bad.encode(), spec, Source())
 
     def test_campaign_binds_each_catalog_workflow_and_evidence_validator_once(self):
         paths = [*COMPATIBLE_FILES, *(path for group in OPTIONAL_CONTRACTS for path in group)]
@@ -412,7 +430,7 @@ class CampaignAcceptance(unittest.TestCase):
             'scripts/ci/oci_repository_catalog_evidence.py', 'scripts/ci/maven_index_evidence.py',
             'scripts/ci/nuget_proxy_evidence.py', 'scripts/ci/nuget_public_evidence.py', 'scripts/ci/debian_apt_evidence.py',
             'scripts/ci/composer_hosted_evidence.py', 'scripts/ci/conda_hosted_evidence.py', 'scripts/ci/cran_hosted_evidence.py',
-            'scripts/ci/conda_proxy_evidence.py', 'scripts/ci/editor_clients.sh',
+            'scripts/ci/conda_proxy_evidence.py', 'scripts/ci/editor_clients.sh', 'scripts/ci/candidate_assurance.sh',
             'scripts/ci/vsce/package.json', 'scripts/ci/vsce/package-lock.json',
             'scripts/ci/evidence_summary.py', 'scripts/conformance_go.py'}
         self.assertEqual(set(paths), expected)

@@ -440,6 +440,12 @@ def check_log(raw, spec, source):
         step_outcomes(text, source.editor_cases, 'editor-clients')
         clients = re.findall(r'(?m)^\S+ PASS: ((?:VSCodium|vsce|IntelliJ|jf version) .+)$', text)
         require(Counter(clients) == EDITOR_CLIENTS[spec['arch']], 'editor_client_release')
+    if kind == 'assurance':
+        # Both Linux archives scanned clean beside a positive control, and
+        # their provenance verified while altered archives were refused.
+        require(len(re.findall(r'(?m)^\S+ \{"archives": 2, "findings": 0, "provenance_verified": true\}$', text)) == 1
+                and len(re.findall(r'(?m)^\S+ PASS: candidate scan clean with positive control; provenance attested and verified; tampered archives refused$', text)) == 1
+                and not re.search(r'(?m)^\S+ finding ', text), 'candidate_assurance_result')
     if kind == 'cocoapods-macos':
         # The macOS workflow reports two invocations. Require every Xcode
         # and SwiftPM subtest, including both sides of the daemon restart.
