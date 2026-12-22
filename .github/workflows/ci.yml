@@ -111,12 +111,8 @@ jobs:
         run: npm audit --prefix web --audit-level=high --ignore-scripts
 
   fuzz:
-    # GitHub has few macOS arm64 runners and drops a job that finds none, so
-    # the two macOS jobs ask one after the other. A dispatched run is a
-    # campaign, which a dropped or failed unit job has already lost: it stops
-    # there. A push still runs everything for its own evidence.
-    needs: [changes, source]
-    if: ${{ !cancelled() && needs.changes.outputs.runtime == 'true' && (github.event_name != 'workflow_dispatch' || needs.source.result == 'success') }}
+    needs: changes
+    if: ${{ needs.changes.outputs.runtime == 'true' }}
     concurrency:
       group: cratectl-ci-fuzz-${{ github.ref }}-${{ matrix.arch }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
       # Bind main jobs to their source so newer pushes cannot replace pending work.
@@ -200,9 +196,12 @@ jobs:
           retention-days: 30
 
   native:
-    needs: [changes, source]
-    # As for the fuzz jobs above.
-    if: ${{ !cancelled() && needs.changes.outputs.runtime == 'true' && (github.event_name != 'workflow_dispatch' || needs.source.result == 'success') }}
+    # GitHub drops a macOS arm64 job when no runner is free, and one dropped
+    # job loses a campaign. A dispatched run is a campaign, so its hours of
+    # native work begin only after the unit and fuzz jobs of every host have
+    # passed. A push runs everything for its own evidence.
+    needs: [changes, source, fuzz]
+    if: ${{ !cancelled() && needs.changes.outputs.runtime == 'true' && (github.event_name != 'workflow_dispatch' || needs.source.result == 'success' && needs.fuzz.result == 'success') }}
     concurrency:
       group: cratectl-ci-native-${{ github.ref }}-${{ matrix.arch }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
       # Bind main jobs to their source so newer pushes cannot replace pending work.
