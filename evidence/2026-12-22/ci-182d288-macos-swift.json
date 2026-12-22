@@ -1,0 +1,15 @@
+{
+  "candidate": "182d2886f8d18f3aadefa629fb1b30640124e21e",
+  "date": "2026-12-22",
+  "run_id": 51126829061,
+  "job_id": 157886755352,
+  "log_sha256": "182115717d71363c5f446e211e9cc2f47d7c5d89c97841742ae428d1a9ee1d37",
+  "platform": "macos-15, Xcode 16.4, SwiftPM 6.1.2",
+  "cocoapods": "passed",
+  "swift": "failed",
+  "progress": "The repaired fixture published and authenticated with SwiftPM 6.1.2, which the first run could not (DEFECT.0248).",
+  "message": "failed fetching example.words version 1.1.0 release information: Expected date string to be ISO8601-formatted.",
+  "cause": "cratectl wrote publishedAt with a fraction of a second. SwiftPM decodes it with Foundation's iso8601 strategy, which refuses a fraction on macOS 15. Linux and macOS 27 accept it.",
+  "effect": "Stock SwiftPM and Xcode on such a Mac could not resolve any package from a cratectl Swift registry.",
+  "main_workflow": "Its darwin-arm64 source and unit job was cancelled after 18 minutes: GitHub reported that no hosted runner acquired it."
+}

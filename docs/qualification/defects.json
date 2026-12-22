@@ -2575,6 +2575,17 @@
       "repair": "HTTPS pairs keep ::1, and only plain HTTP pairs use 127.0.0.2 on Linux. The two tests name an unknown format. The Dart journey keeps ::1 as well.",
       "replay": "evidence/2026-12-22/ci-38eca4b-first-failure.json",
       "limits": "Fixture defects introduced by the repair of DEFECT.0249 and by ADR 0234."
+    },
+    {
+      "id": "DEFECT.0254",
+      "summary": "SwiftPM and Xcode on macOS 15 could not resolve a package: cratectl gave a release's publishedAt a fraction of a second, which their date decoder refuses.",
+      "state": "repaired, macOS 15 replay pending",
+      "candidate": "182d2886f8d18f3aadefa629fb1b30640124e21e",
+      "first_failure": "evidence/2026-12-22/ci-182d288-macos-swift.json",
+      "repair": "publishedAt has whole seconds, and the registry journey checks its form.",
+      "replay": null,
+      "next_action": "Pass the macOS workflow.",
+      "limits": "Earlier Linux and macOS 27 evidence for Swift did not show this."
     }
   ]
 }

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -217,7 +218,7 @@ func TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants(t *testing
 	}
 	if err := json.Unmarshal(get(reader, repo, "example/greeter/1.1.0", 200).Body.Bytes(), &metadata); err != nil || metadata.ID != "example.greeter" ||
 		metadata.Version != "1.1.0" || len(metadata.Resources) != 1 || metadata.Resources[0].Checksum != crypt.Digest(greeter) ||
-		metadata.Resources[0].Name != "source-archive" || metadata.Metadata.Description != "Owned greeter" || metadata.PublishedAt == "" {
+		metadata.Resources[0].Name != "source-archive" || metadata.Metadata.Description != "Owned greeter" || !regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$`).MatchString(metadata.PublishedAt) {
 		t.Fatalf("release metadata %v %#v", err, metadata)
 	}
 	if w := get(reader, repo, "EXAMPLE/Greeter/1.1.0.zip", 200); !bytes.Equal(w.Body.Bytes(), greeter) || w.Header().Get("Digest") == "" {

@@ -278,8 +278,10 @@ func (s *Server) swiftReleaseMetadata(w http.ResponseWriter, r *http.Request, i 
 	}
 	s.writeSwiftJSON(w, r, map[string]any{
 		"id": release.ID, "version": release.Version, "metadata": metadata,
-		"resources":   []map[string]any{archive},
-		"publishedAt": resolved.artifact.Created.UTC().Format(time.RFC3339Nano),
+		"resources": []map[string]any{archive},
+		// Whole seconds: SwiftPM reads this with Foundation's iso8601
+		// strategy, which refuses a fraction on macOS 15 and earlier.
+		"publishedAt": resolved.artifact.Created.UTC().Format(time.RFC3339),
 	})
 }
 
