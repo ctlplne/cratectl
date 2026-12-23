@@ -2528,51 +2528,51 @@
     {
       "id": "DEFECT.0249",
       "summary": "Three journeys across two installations failed on Linux: the harness gave the source an IPv6 address that SwiftPM and OpenTofu refuse as a registry host, and two fixtures wrote credentials for 127.0.0.1 only.",
-      "state": "repaired locally, Linux CI replay pending",
+      "state": "repaired and replayed on both native Linux architectures at e092eee",
       "candidate": "41084e1e162f41ccbe6560a0a55afaeb8a74b63b",
       "first_failure": "evidence/2026-12-22/ci-41084e1-linux-first-failures.json",
       "repair": "On Linux the source listens on 127.0.0.2 at the project port, and the fixtures name both installations' hosts.",
-      "replay": "evidence/2026-12-22/ci-repairs-3fafef5-local.json",
+      "replay": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
       "limits": "Fixture defects since 83afd86. macOS has no second IPv4 loopback address."
     },
     {
       "id": "DEFECT.0250",
       "summary": "The malicious-package feed journey sampled a record that OSV had withdrawn and required the scanner to report it.",
-      "state": "repaired locally, Linux CI replay pending",
+      "state": "repaired and replayed on both native Linux architectures at e092eee",
       "candidate": "41084e1e162f41ccbe6560a0a55afaeb8a74b63b",
       "first_failure": "evidence/2026-12-22/ci-41084e1-linux-first-failures.json",
       "repair": "The sampler skips withdrawn records.",
-      "replay": "evidence/2026-12-22/ci-repairs-3fafef5-local.json",
+      "replay": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
       "limits": "A fixture defect. The scanner's answer was correct."
     },
     {
       "id": "DEFECT.0251",
       "summary": "Two conformance steps fetched Maven's plugins from Maven Central, which limited the shared runner (HTTP 429).",
-      "state": "repaired locally, Linux CI replay pending",
+      "state": "repaired and replayed on both native Linux architectures at e092eee",
       "candidate": "41084e1e162f41ccbe6560a0a55afaeb8a74b63b",
       "first_failure": "evidence/2026-12-22/ci-41084e1-linux-first-failures.json",
       "repair": "The conformance scripts take the same mirror as the integration journeys, and CI names it in both steps.",
-      "replay": "evidence/2026-12-22/ci-repairs-3fafef5-local.json",
+      "replay": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
       "limits": "A CI defect. Local runs use Maven Central unless the variable is set."
     },
     {
       "id": "DEFECT.0252",
       "summary": "ansible-core 2.18 could neither publish nor install collections: cratectl ignored a part's base64 transfer encoding, and gave download_url as a path without a host.",
-      "state": "repaired and replayed locally on Linux arm64",
+      "state": "repaired and replayed on both native Linux architectures at e092eee",
       "candidate": "677c1f1f906a08e2fc8da52e95090e4a06b05ab6",
       "first_failure": "evidence/2026-12-22/ansible-older-client-linux-local.json",
       "repair": "The upload is decoded as its part header says and refused when it cannot be. download_url is a complete URL, as public Galaxy gives it.",
-      "replay": "evidence/2026-12-22/ansible-older-client-linux-local.json",
+      "replay": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
       "limits": "Found with 2.18.6. Other releases between it and the pinned 2.22.1 were not run. Native Linux CI has not replayed it."
     },
     {
       "id": "DEFECT.0253",
       "summary": "The campaign at 677c1f1 failed in the test harness: HTTPS pairs on Linux used an address their certificate does not name, and two tests expected ml-repository replicas to be refused. At 38eca4b1 one more journey failed: Dart refuses to send a token to 127.0.0.2 over HTTP.",
-      "state": "repaired locally, Linux CI replay pending",
+      "state": "repaired and replayed on both native Linux architectures at e092eee",
       "candidate": "677c1f1f906a08e2fc8da52e95090e4a06b05ab6",
       "first_failure": "evidence/2026-12-22/ci-677c1f1-first-failures.json",
       "repair": "HTTPS pairs keep ::1, and only plain HTTP pairs use 127.0.0.2 on Linux. The two tests name an unknown format. The Dart journey keeps ::1 as well.",
-      "replay": "evidence/2026-12-22/ci-38eca4b-first-failure.json",
+      "replay": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
       "limits": "Fixture defects introduced by the repair of DEFECT.0249 and by ADR 0234."
     },
     {
@@ -2588,11 +2588,11 @@
     {
       "id": "DEFECT.0255",
       "summary": "The public Galaxy journey failed on one 502 without recording its cause, and its redirect check accepted any 502 as a refusal.",
-      "state": "repaired locally, Linux CI replay pending",
+      "state": "repaired and replayed on both native Linux architectures at e092eee",
       "candidate": "20c102d21e99f8d54e35945364f600f83465e9c7",
       "first_failure": "evidence/2026-12-23/ci-20c102d-public-galaxy.json",
       "repair": "The request is made again, at most twice, only while the recorded cause is a transient upstream failure, and each time is logged. The redirect check requires the recorded authority failure.",
-      "replay": null,
+      "replay": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
       "limits": "A fixture defect. The original cause is not known."
     }
   ]

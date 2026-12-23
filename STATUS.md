@@ -8,11 +8,15 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-22 progress
 
-233 capabilities are verified at their recorded candidates, 211 are
+255 capabilities are verified at their recorded candidates, 189 are
 implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Campaign accepted at `e092eee`](evidence/2026-12-23/github-e092eee-exact-accepted.json).** The hosted verifier
+  accepted 53 jobs in 20 runs, all on their first attempt. Reviews against
+  it verified 22 capabilities, among them all of Hex and the machine
+  learning repositories. npm, PyPI and SAML each lack one named item.
 - **[NVIDIA NIM at `c356fc7`](evidence/2026-12-22/nvidia-nim-c356fc7-local.json).** Repositories answer NVIDIA's
   documented model download listing. Seven journeys passed plain and under
   race with curl and a controlled NGC. No NIM container has run, because it

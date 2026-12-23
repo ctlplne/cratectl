@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+  "observed_at": "2026-12-23T05:15:05+00:00",
+  "state": "accepted",
+  "source_schema": 22,
+  "runs": {
+    "assurance": [
+      51210681633
+    ],
+    "cargo": [
+      51210688349
+    ],
+    "ci-identity": [
+      51210694393
+    ],
+    "composer-hosted": [
+      51210700363
+    ],
+    "conda-hosted": [
+      51210706101
+    ],
+    "conda-proxy": [
+      51210675808
+    ],
+    "cran-hosted": [
+      51210711421
+    ],
+    "editors": [
+      51210716682
+    ],
+    "go": [
+      51210646446
+    ],
+    "jvm": [
+      51210652200
+    ],
+    "library": [
+      51210733559
+    ],
+    "linux-install": [
+      51210722498
+    ],
+    "main": [
+      51202365518,
+      51203180784
+    ],
+    "npm-search": [
+      51210728591
+    ],
+    "nuget-proxy": [
+      51210739893
+    ],
+    "oci": [
+      51210657987
+    ],
+    "portable": [
+      51210670045
+    ],
+    "terraform-provider": [
+      51210745812
+    ],
+    "upgrades": [
+      51210664155
+    ]
+  },
+  "job_count": 53,
+  "source_inventory": {
+    "integration_functions": 859,
+    "named_go_functions": 121,
+    "fuzz_targets": 78,
+    "inventory_sha256": "5876d2709e4a28ffa42ba3ca48f28d39854f24400c38f288c2bbf761f8782590"
+  },
+  "acceptance": {
+    "run_id": 51253781930,
+    "verifier": "edcc35580768ec25794511c90961547a7159f83e",
+    "url": "https://github.com/ctlplne/cratectl/actions/runs/51253781930",
+    "github_artifact_id": 17630105825,
+    "github_artifact_digest": "sha256:a83f3d8f99fc824c32ef851e069984c72d6e7a170407d4c4a6469ab62f1847eb",
+    "original_verdict": {
+      "path": "evidence/2026-12-23/ci-campaign-verdict-e092eee-edcc355.json",
+      "sha256": "cccb5d2cb34a834b60a47ec4dcc24556a1b1ae11dff253246a17fc935ce98054"
+    }
+  },
+  "independent_check": "A local run of the same verifier gave the same verdict apart from the verifier run ID. Both native integration logs were downloaded again and match its SHA-256.",
+  "unselected_runtime": [
+    {
+      "run_id": 51202365518,
+      "scope": "runtime",
+      "jobs": 3
+    }
+  ],
+  "unselected_workflows": [
+    "browser",
+    "cargo-public",
+    "cocoapods-macos",
+    "compose",
+    "debian-apt",
+    "maven-index",
+    "nuget-public",
+    "oci-catalog",
+    "offline-media",
+    "python-search",
+    "strict",
+    "windows"
+  ],
+  "whole_accepted": true,
+  "limits": [
+    "Workflows listed as unselected did not run at this commit, macOS CocoaPods and Swift among them.",
+    "The verifier's request bound was raised from 200 to 466 at edcc3558, the number its own limits on runs and jobs imply. Its conditions are unchanged."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

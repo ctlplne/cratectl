@@ -4349,6 +4349,666 @@
         "TestCargoGitIndexWithStockCargo",
         "TestCargoSurviveDaemonRestartInterruptedAndConcurrentPublish"
       ]
+    },
+    {
+      "id": "FMT.HEX.HOSTED",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock mix with Hex 2.8.0 built, signed and resolved packages from a hosted repository over TLS.",
+        "A reader could not publish, a wrong key and an untrusted CA failed, another tenant saw nothing, a denied release stopped mix, and a restart and an interrupted upload left exact releases.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestClientConfigurationHexTemplateWorksWithStockMix",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestHexGovernanceWithStockMix",
+        "TestHexGroupFailsClosedWithStockMix",
+        "TestHexProxyOfRepoHexPmWithStockMix",
+        "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+        "TestHexProxyWithStockMix",
+        "TestHexRepositoriesWithStockMix",
+        "TestHexSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsHexPackagesWithStockMix"
+      ]
+    },
+    {
+      "id": "FMT.HEX.PROXY",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock mix with Hex 2.8.0 resolved through a proxy of a cratectl origin and of repo.hex.pm.",
+        "A wrong upstream key, a denial and a publication were refused. Cached releases served an outage, and nothing stale was served once the origin required revalidation (DEFECT.0247, repaired before the candidate).",
+        "Every test named here passed in both phases on both Linux architectures, except TestVagrantBoxesWithStockVagrant or TestVagrantProxyWithStockVagrant, cited by a shared run, which are declared not native to arm64. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestClientConfigurationHexTemplateWorksWithStockMix",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestHexGovernanceWithStockMix",
+        "TestHexGroupFailsClosedWithStockMix",
+        "TestHexProxyOfRepoHexPmWithStockMix",
+        "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+        "TestHexProxyWithStockMix",
+        "TestHexRepositoriesWithStockMix",
+        "TestHexSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsHexPackagesWithStockMix"
+      ]
+    },
+    {
+      "id": "FMT.HEX.GROUP",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock mix with Hex 2.8.0 resolved packages of two members through one group under the group's signed index.",
+        "A denial or a lost grant at the owning member failed closed, and unsigned or foreign indexes were refused.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAPKProxyWithStockApk",
+        "TestAPKRepositoriesWithStockApk",
+        "TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants",
+        "TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel",
+        "TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy",
+        "TestCargoGroupRechecksProxyAbsenceBeforeLowerDelivery",
+        "TestClientConfigurationHexTemplateWorksWithStockMix",
+        "TestHexGovernanceWithStockMix",
+        "TestHexGroupFailsClosedWithStockMix",
+        "TestHexProxyOfRepoHexPmWithStockMix",
+        "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+        "TestHexProxyWithStockMix",
+        "TestHexRepositoriesWithStockMix",
+        "TestHexSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsHexPackagesWithStockMix"
+      ]
+    },
+    {
+      "id": "FMT.HEX.REPLICATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock mix with Hex 2.8.0 resolved from a replica in a second installation with its own database.",
+        "A denial at the source withdrew the package and its reversal restored it. Restart and lease recovery are shown by the shared replication machinery.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestClientConfigurationHexTemplateWorksWithStockMix",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestHexGovernanceWithStockMix",
+        "TestHexGroupFailsClosedWithStockMix",
+        "TestHexProxyOfRepoHexPmWithStockMix",
+        "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+        "TestHexProxyWithStockMix",
+        "TestHexRepositoriesWithStockMix",
+        "TestHexSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsHexPackagesWithStockMix"
+      ]
+    },
+    {
+      "id": "FMT.HEX.SEARCH",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Tenant and package search returned the published releases by name and version.",
+        "Grants, decisions and tenants are filtered by the one search query every format shares.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationHexTemplateWorksWithStockMix",
+        "TestHexGovernanceWithStockMix",
+        "TestHexGroupFailsClosedWithStockMix",
+        "TestHexProxyOfRepoHexPmWithStockMix",
+        "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+        "TestHexProxyWithStockMix",
+        "TestHexRepositoriesWithStockMix",
+        "TestHexSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsHexPackagesWithStockMix"
+      ]
+    },
+    {
+      "id": "FMT.HEX.AUTHORIZATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock mix with Hex 2.8.0 used reader and publisher credentials.",
+        "An ungranted reader, a revoked credential, a writer publishing the group key and another tenant were refused.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestClientConfigurationHexTemplateWorksWithStockMix",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestHexGovernanceWithStockMix",
+        "TestHexGroupFailsClosedWithStockMix",
+        "TestHexProxyOfRepoHexPmWithStockMix",
+        "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+        "TestHexProxyWithStockMix",
+        "TestHexRepositoriesWithStockMix",
+        "TestHexSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsHexPackagesWithStockMix"
+      ]
+    },
+    {
+      "id": "FMT.HEX.LIFECYCLE",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Retention withdrew older releases from stock mix.",
+        "A retired release stopped resolving, the kept one resolved, and restoring it returned exact bytes.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationHexTemplateWorksWithStockMix",
+        "TestHexGovernanceWithStockMix",
+        "TestHexGroupFailsClosedWithStockMix",
+        "TestHexProxyOfRepoHexPmWithStockMix",
+        "TestHexProxyServesCachedReleasesThroughAnOutageWithStockMix",
+        "TestHexProxyWithStockMix",
+        "TestHexRepositoriesWithStockMix",
+        "TestHexSurviveDaemonRestartAndInterruptedPublication",
+        "TestReplicationAcrossInstallationsHexPackagesWithStockMix"
+      ]
+    },
+    {
+      "id": "FMT.ML-REPOSITORY.HOSTED",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock FrogML 3.0.9 published and loaded models with dependencies, a namespaced model and a dataset with exact bytes.",
+        "A manifest could not name bytes sent to another model, a published version never changed, and a killed daemon and an interrupted upload left only whole versions.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLReplicationEntriesKeepTheirCoordinates",
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestValidReplicationEntryAppliesFormatRules"
+      ]
+    },
+    {
+      "id": "FMT.ML-REPOSITORY.PROXY",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock FrogML 3.0.9 loaded through a proxy of a second installation.",
+        "Altered bytes were refused, an outage was served from cache, and a local denial withheld the version.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLReplicationEntriesKeepTheirCoordinates",
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestValidReplicationEntryAppliesFormatRules"
+      ]
+    },
+    {
+      "id": "FMT.ML-REPOSITORY.GROUP",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock FrogML 3.0.9 loaded each model from the member that owns it.",
+        "A denial or a missing grant at the owner never released another member's copy, and the group refused publication.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLReplicationEntriesKeepTheirCoordinates",
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestValidReplicationEntryAppliesFormatRules"
+      ]
+    },
+    {
+      "id": "FMT.ML-REPOSITORY.REPLICATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock FrogML 3.0.9 loaded from a replica in a second installation.",
+        "A denied file at the source withdrew the version and its reversal restored it. The replica refused publication.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLReplicationEntriesKeepTheirCoordinates",
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestValidReplicationEntryAppliesFormatRules"
+      ]
+    },
+    {
+      "id": "FMT.ML-REPOSITORY.SEARCH",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Package search found one model version by namespace, name and version.",
+        "Grants, decisions and tenants are filtered by the one search query every format shares.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLReplicationEntriesKeepTheirCoordinates",
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestValidReplicationEntryAppliesFormatRules"
+      ]
+    },
+    {
+      "id": "FMT.ML-REPOSITORY.AUTHORIZATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock FrogML 3.0.9 acted as reader, writer and another tenant.",
+        "An ungranted and a revoked reader loaded nothing, a reader could not publish, and neither a manifest nor a checksum deploy revealed bytes held elsewhere.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLReplicationEntriesKeepTheirCoordinates",
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestValidReplicationEntryAppliesFormatRules"
+      ]
+    },
+    {
+      "id": "FMT.ML-REPOSITORY.LIFECYCLE",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock FrogML 3.0.9 saw denial, retention, restore and promotion.",
+        "One denied file withheld its whole version, a retired version came back with exact bytes, and a release carried every file.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestClientConfigurationMLTemplateWorksWithStockFrogML",
+        "TestMLGroupFailsClosedWithStockFrogML",
+        "TestMLReplicationAndProxyAcrossInstallationsWithStockFrogML",
+        "TestMLReplicationEntriesKeepTheirCoordinates",
+        "TestMLRepositoryWithStockFrogML",
+        "TestMLSurviveDaemonRestartAndInterruptedPublication",
+        "TestReleasesPromoteMLVersionsWithStockFrogML",
+        "TestValidReplicationEntryAppliesFormatRules"
+      ]
+    },
+    {
+      "id": "FMT.CARGO.HOSTED",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Cargo 1.100.0 published and resolved over the sparse and the git index.",
+        "The gap named at 7f7b1b9 is closed: both cargo.yml jobs passed 99 checks, among them the 32 on grants, ownership, yank, holds and deletion.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestCargoGitIndexWithStockCargo",
+        "TestCargoSurviveDaemonRestartInterruptedAndConcurrentPublish",
+        "TestReadUploadPackWants"
+      ]
+    },
+    {
+      "id": "FMT.CONAN.PROXY",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Conan 2.35.0 and 1.66.0 installed verified revisions through the proxy.",
+        "The gap named at 7f7b1b9 is closed: TestConanProxyServesCachedRevisionAcrossOfflineRestart deployed from a populated proxy after a restart with its origin offline.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants",
+        "TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart",
+        "TestAppliedMigrationDefinitionsStayImmutable",
+        "TestBlankBootstrapAtomicReplayAndRLS",
+        "TestBootstrapCatalogInspectionIsBounded",
+        "TestConanGroupWithStockClientOwnsRecipeNamesAcrossPolicyAndTenants",
+        "TestConanMetadataAndSignaturesWithStockClient",
+        "TestConanOneWithStockClient",
+        "TestConanProxyServesCachedRevisionAcrossOfflineRestart",
+        "TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage",
+        "TestConanSearchPagesBeyondTheNativeLimit",
+        "TestConanSurviveDaemonRestartAndInterruptedUpload",
+        "TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy",
+        "TestReplicationPullsConanGroupRevisionsWithStockConan",
+        "TestReplicationPullsConanProxyPackagesWithStockConan"
+      ]
+    },
+    {
+      "id": "FMT.CONAN.GROUP",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Conan 2.35.0 resolved a two-recipe graph through ordered groups.",
+        "The gap named at 7f7b1b9 is closed: TestReplicationPullsConanGroupRevisionsWithStockConan deployed the owning members' packages from a replica of the group.",
+        "Every test named here passed in both phases on both Linux architectures, except TestVagrantBoxesWithStockVagrant or TestVagrantProxyWithStockVagrant, cited by a shared run, which are declared not native to arm64. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAPKRepositoriesWithStockApk",
+        "TestAPTGovernanceWithStockAPT",
+        "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants",
+        "TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart",
+        "TestAppliedMigrationDefinitionsStayImmutable",
+        "TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel",
+        "TestBazelGroupWithProxyMemberWithStockBazel",
+        "TestBazelRegistryAuthorizationWithStockBazel",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestChefProxyWithStockBerkshelf",
+        "TestChefRepositoryAuthorizationWithStockBerkshelf",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestConanGroupWithStockClientOwnsRecipeNamesAcrossPolicyAndTenants",
+        "TestConanOneWithStockClient",
+        "TestConanProxyServesCachedRevisionAcrossOfflineRestart",
+        "TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage",
+        "TestConanSearchPagesBeyondTheNativeLimit",
+        "TestConanSurviveDaemonRestartAndInterruptedUpload",
+        "TestLuaRocksSurviveDaemonRestartAndInterruptedUpload",
+        "TestOPKGFeedsWithStockOpkg",
+        "TestP2RepositoriesWithStockTycho",
+        "TestPuppetRepositoryAuthorizationWithStockPuppet",
+        "TestPuppetRepositoryLifecycleWithStockPuppet",
+        "TestRPMRepositoriesWithStockDNF",
+        "TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf",
+        "TestReplicationAcrossInstallationsPuppetModulesWithStockPuppet",
+        "TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy",
+        "TestReplicationPullsChefCookbooksWithStockBerkshelf",
+        "TestReplicationPullsConanGroupRevisionsWithStockConan",
+        "TestReplicationPullsPuppetModulesWithStockPuppet",
+        "TestTerraformSurviveDaemonRestartAndInterruptedPublication",
+        "TestWorkerExpiryIsRecheckedAfterTenantLockWait"
+      ]
+    },
+    {
+      "id": "FMT.P2.AUTHORIZATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Tycho 5.0.4 built with reader credentials.",
+        "The gap named at 7f7b1b9 is closed: a reader's upload of a valid bundle answered 403 and left nothing. Revocation, grants and another tenant were already shown.",
+        "Every test named here passed in both phases on both Linux architectures, except TestVagrantBoxesWithStockVagrant or TestVagrantProxyWithStockVagrant, cited by a shared run, which are declared not native to arm64. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAPKRepositoriesWithStockApk",
+        "TestAPTGovernanceWithStockAPT",
+        "TestBazelRegistryAuthorizationWithStockBazel",
+        "TestBazelRegistryLifecycleWithStockBazel",
+        "TestBowerRepositoriesWithStockBower",
+        "TestChefProxyWithStockBerkshelf",
+        "TestChefRepositoryAuthorizationWithStockBerkshelf",
+        "TestChefRepositoryLifecycleWithStockBerkshelf",
+        "TestConanSurviveDaemonRestartAndInterruptedUpload",
+        "TestLuaRocksSurviveDaemonRestartAndInterruptedUpload",
+        "TestOPKGFeedsWithStockOpkg",
+        "TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho",
+        "TestP2RepositoriesWithStockTycho",
+        "TestPuppetRepositoryAuthorizationWithStockPuppet",
+        "TestPuppetRepositoryLifecycleWithStockPuppet",
+        "TestRPMRepositoriesWithStockDNF",
+        "TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf",
+        "TestReplicationAcrossInstallationsPuppetModulesWithStockPuppet",
+        "TestReplicationPullsChefCookbooksWithStockBerkshelf",
+        "TestReplicationPullsPuppetModulesWithStockPuppet",
+        "TestTerraformSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "FMT.BOWER.AUTHORIZATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Bower 1.8.14 installed with reader credentials.",
+        "The gap named at 7f7b1b9 is closed: a reader's upload of a valid archive answered 403 and left nothing. Revocation, grants and another tenant were already shown.",
+        "Every test named here passed in both phases on both Linux architectures, except TestVagrantBoxesWithStockVagrant or TestVagrantProxyWithStockVagrant, cited by a shared run, which are declared not native to arm64. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestAPKRepositoriesWithStockApk",
+        "TestAPTGovernanceWithStockAPT",
+        "TestBowerRepositoriesWithStockBower",
+        "TestBowerSurviveDaemonRestartAndInterruptedPublication",
+        "TestNixCachesWithStockNix",
+        "TestOPKGFeedsWithStockOpkg",
+        "TestP2RepositoriesWithStockTycho",
+        "TestRPMRepositoriesWithStockDNF",
+        "TestSkillsGroupWithProxyMembersWithStockClawHub",
+        "TestSkillsProxyWithStockClawHub",
+        "TestVCSRepositoriesWithStockGit",
+        "TestVCSSurviveDaemonRestartAndInterruptedPush"
+      ]
+    },
+    {
+      "id": "FMT.COMPOSER.PROXY",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Composer installed through proxies of a cratectl origin and of packagist.org.",
+        "A regenerated archive failed its pin, a denied digest was withheld, and an exact lock installed after a restart with the origin offline.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestComposerAuthorizationWithStockComposer",
+        "TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs",
+        "TestComposerHostedBindsArchiveAndCurrentTenantPolicy",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestComposerHostedSearchAndListFollowCurrentPolicy",
+        "TestComposerHostedSeparatesDevelopmentMetadataFromTaggedVersions",
+        "TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority",
+        "TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer",
+        "TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch",
+        "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges",
+        "TestNuGetProxyCatalogRefreshesWithoutFreshness",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials",
+        "TestReplicationAcrossInstallationsComposerPackagesWithStockComposer",
+        "TestReplicationPullsComposerPackagesWithStockComposer"
+      ]
+    },
+    {
+      "id": "FMT.COMPOSER.GROUP",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Composer resolved a graph across a proxy and a hosted member.",
+        "The owning member fenced lower collisions and superseded download URLs, and a denied digest exposed nothing below it.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestComposerAuthorizationWithStockComposer",
+        "TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs",
+        "TestComposerHostedBindsArchiveAndCurrentTenantPolicy",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestComposerHostedSearchAndListFollowCurrentPolicy",
+        "TestComposerHostedSeparatesDevelopmentMetadataFromTaggedVersions",
+        "TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority",
+        "TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer",
+        "TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch",
+        "TestReplicationAcrossInstallationsComposerPackagesWithStockComposer",
+        "TestReplicationPullsComposerPackagesWithStockComposer"
+      ]
+    },
+    {
+      "id": "FMT.COMPOSER.SEARCH",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Composer searched and listed hosted packages, cached proxies and mixed groups.",
+        "Results followed current grants, ownership, review and freshness, checked again after a restart.",
+        "Every test named here passed in both phases on both Linux architectures. The row's candidate is an ancestor of the campaign's, and no open defect affects it."
+      ],
+      "server_tests": [
+        "TestComposerAuthorizationWithStockComposer",
+        "TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs",
+        "TestComposerHostedBindsArchiveAndCurrentTenantPolicy",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestComposerHostedSearchAndListFollowCurrentPolicy",
+        "TestComposerHostedSeparatesDevelopmentMetadataFromTaggedVersions",
+        "TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority",
+        "TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch",
+        "TestReplicationAcrossInstallationsComposerPackagesWithStockComposer",
+        "TestReplicationPullsComposerPackagesWithStockComposer"
+      ]
+    },
+    {
+      "id": "AUTH.SAML",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "Both restart journeys and both sign-in journeys passed, which closes the cross-tenant and restart gaps named at 7f7b1b9.",
+        "The proof that every server refuses a used sign-in was written after this commit, so the campaign did not run it."
+      ],
+      "server_tests": [
+        "TestSAMLRoleMappingsSurviveDaemonRestartWithKeycloak",
+        "TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp",
+        "TestSAMLSignInWithStockKeycloak",
+        "TestSAMLSignInWithStockSimpleSAMLphp"
+      ]
+    },
+    {
+      "id": "FMT.NPM.HOSTED",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
+    },
+    {
+      "id": "FMT.NPM.PROXY",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
+    },
+    {
+      "id": "FMT.NPM.GROUP",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
+    },
+    {
+      "id": "FMT.NPM.AUTHORIZATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
+    },
+    {
+      "id": "FMT.PYPI.HOSTED",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
+    },
+    {
+      "id": "FMT.PYPI.PROXY",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
+    },
+    {
+      "id": "FMT.PYPI.GROUP",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
+    },
+    {
+      "id": "FMT.PYPI.AUTHORIZATION",
+      "candidate": "e092eeedfc7e78dbe9907d7080c7f39e3e85641b",
+      "campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The extended client journey passed in both phases on both architectures.",
+        "The row still names repair, transfer faults and production recovery as remaining, and no evidence is cited for them (criterion 1)."
+      ],
+      "server_tests": []
     }
   ],
   "amendments": [
@@ -4359,5 +5019,5 @@
       "reason": "The conformance suite drives the campaign's production binary as a separate process, as an operator runs it, so it never runs under the race detector; the campaign runs it once per architecture and its verifier requires exactly one conformance report each. Race coverage of the server paths comes from the Go journeys. Decisions logged before this amendment stand on the reasons recorded with them."
     }
   ],
-  "latest_campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json"
+  "latest_campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json"
 }
