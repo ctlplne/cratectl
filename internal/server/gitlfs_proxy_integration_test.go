@@ -161,9 +161,13 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 		store.Repository{Name: proxy, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", Settings: settings},
 		store.Repository{Name: review, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", RequireReview: true, Settings: settings})
 	const group, local, mirror = "cratectl-lfs-group", "cratectl-lfs-local", "cratectl-lfs-mirror"
+	// Group searches need the mirror's copy to be current, however slow the
+	// host is.
+	lasting := settings
+	lasting.Cache.FreshSeconds = 600
 	mavenRepositories(t, s, admin,
 		store.Repository{Name: local, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"},
-		store.Repository{Name: mirror, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", Settings: settings},
+		store.Repository{Name: mirror, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", Settings: lasting},
 		store.Repository{Name: group, Format: store.GitLFSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{local, mirror}}})
 	for _, refused := range []store.Repository{
 		{Name: "cratectl-lfs-nested", Format: store.GitLFSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{group}}},

@@ -1,0 +1,22 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this file",
+  "platform": "Linux arm64 container (Ubuntu 24.04), PostgreSQL 16, two cratectld servers and two workers as separate processes on one database",
+  "passed_plain_three_times": [
+    "TestJournalAndQueuesHoldAcrossKilledServersAndWorkers"
+  ],
+  "results": [
+    "With queues of 40 jobs and no worker, 72 publications through two servers left 39 stored and 33 refused with durable_queue_full. The refused ones left no artifact.",
+    "Six publishers went on while a worker and both servers were killed. A worker was frozen while it held a job and then killed. The other worker took over 1 to 4 jobs in each run.",
+    "In the three runs 654, 605 and 384 publications ended stored. Each reads back exactly. No publication was stored without its client learning of it after a repeat.",
+    "All 1309, 1211 and 769 jobs succeeded. The journals of 3278, 3033 and 1931 records had no gap, and each record carried the digest of the one before it. Each publication's record had one event job and one integrity job."
+  ],
+  "first_failures": [
+    "The test first read the publication record as an object; it is a list. No product defect was found."
+  ],
+  "limits": [
+    "Not yet run on macOS, under the race detector or by native Linux CI.",
+    "All processes ran on one host.",
+    "No external effect handler took part."
+  ]
+}
