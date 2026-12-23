@@ -127,6 +127,23 @@ func TestOCIPathAndAccept(t *testing.T) {
 	}
 }
 
+// Every request a selector can admit names one image, and its path begins with
+// that image; everything else carries no path and stays denied.
+func TestOCIRequestPathNamesOneImage(t *testing.T) {
+	const digest = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	for p, want := range map[string]string{
+		"acme/web/manifests/1.0.0": "acme/web/manifests/1.0.0", "acme/web/blobs/" + digest: "acme/web/blobs/" + digest, "acme/web/tags/list": "acme/web/tags/list",
+		"acme/web/referrers/" + digest: "acme/web/referrers/" + digest, "acme/web/blobs/uploads/": "acme/web/blobs/uploads", "acme/web/blobs/uploads/session": "acme/web/blobs/uploads/session",
+		"acme/manifests/x/manifests/1.0.0": "acme/manifests/x/manifests/1.0.0",
+		"":                                 "", "acme/web": "", "_catalog": "", "manifests/1.0.0": "", "acme/web/tags": "", "acme/web/manifests/": "", "acme/web/manifests/..": "", "acme/../secret/manifests/1.0.0": "",
+		"acme/web/../../secret/manifests/1.0.0": "", "/secret/manifests/1.0.0": "", "acme//manifests/1.0.0": "", "ACME/web/manifests/1.0.0": "",
+	} {
+		if got := ociRequestPath(p); got != want {
+			t.Errorf("%q: %q, want %q", p, got, want)
+		}
+	}
+}
+
 func TestOCIAcceptFieldLines(t *testing.T) {
 	for _, test := range []struct {
 		name   string

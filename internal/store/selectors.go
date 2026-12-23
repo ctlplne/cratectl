@@ -18,7 +18,7 @@ const MaxPathSelectors = 32
 // paths of a restricted repository that a selector matches: a selector ending
 // in "/" matches every path below that directory, any other selector matches
 // one exact path. Selected access works only through path-addressed requests
-// and npm requests for one package; listings, search and the other formats'
+// and npm or OCI requests for one package or image; listings, search and the other formats'
 // package indexes stay hidden.
 type PathSelector struct {
 	Selector string `json:"selector"`

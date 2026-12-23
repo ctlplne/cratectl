@@ -47,6 +47,9 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[Selectors for OCI images](evidence/2026-12-24/oci-selectors-local.json).** A selector such as `acme/` now grants
+  part of a restricted container registry, to read or to write (ADR 0242).
+  Passed locally with stock ORAS; Linux remains.
 - **[DEFECT.0260](evidence/2026-12-24/foundation-restart-local.json).** While its registry was down, a proxy served
   each cached container image only once. Repaired. New journeys found it:
   stock Maven and ORAS now go through killed servers, cut transfers and a

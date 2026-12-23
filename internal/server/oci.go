@@ -16,6 +16,25 @@ import (
 var ociDigest = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 var ociTag = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
 
+// ociRequestPath is the path selectors match for a request that names one
+// image: IMAGE/manifests/REFERENCE, IMAGE/blobs/DIGEST, IMAGE/tags/list,
+// IMAGE/referrers/DIGEST or IMAGE/blobs/uploads, with the session's name if
+// it has one (ADR 0242). The names are those that oci itself reads.
+func ociRequestPath(p string) string {
+	image, operation, ref := parseOCIPath(p)
+	if !store.ValidOCIImage(image) || ref == "" && operation != "tags/list" && operation != "blobs/uploads" {
+		return ""
+	}
+	selected := image + "/" + operation
+	if ref != "" {
+		selected += "/" + ref
+	}
+	if !ValidPath(selected) {
+		return ""
+	}
+	return selected
+}
+
 func (s *Server) oci(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
 	w.Header().Set("Docker-Distribution-Api-Version", "registry/2.0")
 	image, operation, ref := parseOCIPath(p)

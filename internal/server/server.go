@@ -722,7 +722,7 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 
 // repositoryPath is the path a request reads or writes, so that a
 // path-selector grant can admit it: a generic or Maven path, or the one
-// package an npm request names. Every other route carries none.
+// package or image an npm or OCI request names. Every other route carries none.
 func repositoryPath(parts []string) string {
 	switch {
 	case len(parts) != 3:
@@ -730,6 +730,8 @@ func repositoryPath(parts []string) string {
 		return parts[2]
 	case parts[0] == "npm":
 		return npmRequestPath(parts[2])
+	case parts[0] == "v2":
+		return ociRequestPath(parts[2])
 	}
 	return ""
 }
