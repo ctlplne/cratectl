@@ -70,6 +70,8 @@ served again during an outage. A client can demand a recheck with
 `Cache-Control: max-age=0` or `no-cache`, as pip does. If the source fails for a
 transient reason, the 404 stands until its original time ends. After that, or
 when the source refuses the request, the proxy and its groups stop with an error.
+NuGet, Composer, CRAN, Conda and editor catalogs are stricter: they never rest
+on an earlier answer, so a failed recheck stops them at once.
 
 The default freshness/negative/stale values are zero when omitted, so specify the
 windows you want. Current validation allows freshness through one day, negative

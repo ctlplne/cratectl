@@ -13,11 +13,22 @@
     "A file the origin had served and then removed was served again with 200 when a client demanded a recheck during an outage, within the remaining time of the 404. The tested proxy had a stale window. The code shows the same without one, because the 404 itself set the time.",
     "A PyPI group answered 404 for a package that its hosted member had."
   ],
-  "repair": "A 404 ends the stale window. A demanded recheck that fails for a transient reason within the time of a 404 leaves the 404 and its time as they were. Any other failure, or the end of the time, still fails closed.",
+  "repair": "A 404 ends the stale window. A demanded recheck that fails for a transient reason within the time of a 404 leaves the 404 and its time as they were. Any other failure, or the end of the time, still fails closed. Catalogs of NuGet, Composer, CRAN, Conda and the editors keep their stricter rule: a failed recheck stops them at once.",
   "regression_test": "TestRememberedAbsenceSurvivesAFailedRecheck (generic, Maven, npm and PyPI): fails on the previous code with the removed bytes, passes 3 of 3 times under the race detector.",
   "limits": [
     "Passed once in a Linux arm64 container on 2026-12-23, plain only. Native Linux CI has not run it.",
     "A row stored by an earlier release keeps its window for at most the hour that negative_seconds allows.",
     "Other formats share this code but have no journey of their own for it."
-  ]
+  ],
+  "regression_run": {
+    "where": "macOS, clean worktree at 8a843792, plain",
+    "store": "330 passed",
+    "server": "235 of 240 selected tests passed",
+    "failures": [
+      "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges: caused by the first repair, which also kept a NuGet catalog's 404 after a failed recheck. The rule above restores it, and the test passed on Linux arm64.",
+      "TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage: a group search outlived a copy that is current for one second on a busy host. The fixture now keeps that copy longer.",
+      "TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer: the run did not name micromamba.",
+      "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage and TestSwiftSurviveDaemonRestartAndInterruptedPublication: only their Xcode steps, which cannot run on this Mac."
+    ]
+  }
 }

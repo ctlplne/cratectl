@@ -172,8 +172,7 @@ func (b *pollBudget) next(now time.Time) bool {
 func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
 	result := resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
-	editorCatalog := store.EditorProxyFormat(repo.Format) && strings.HasPrefix(p, repo.Format+"-catalog/")
-	needsFreshCatalog := editorCatalog || repo.Format == "composer" || repo.Format == "cran" || repo.Format == "conda"
+	needsFreshCatalog := !nugetCatalog && store.NeedsCurrentAnswer(repo.Format, p)
 	// A proxy whose downloads bind to an admitted catalog (ADR 0081) admits
 	// the catalog and file generations a request observed, so one that is
 	// never fresh, as after an origin's no-cache, or that turns stale during
@@ -181,7 +180,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 	catalogBound := store.EditorProxyFormat(repo.Format) || repo.Format == store.HelmFormat || repo.Format == store.PubFormat || repo.Format == store.RubyGemsFormat || repo.Format == store.AnsibleFormat
 	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog || catalogBound
 	allowStale := func(entry store.Retrieval) bool {
-		return !nugetCatalog && !needsFreshCatalog && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
+		return !store.NeedsCurrentAnswer(repo.Format, p) && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
 	}
 	waits := 0
 	// A live retrieval lease is renewed by its holder while the fill makes

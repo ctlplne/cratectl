@@ -230,6 +230,16 @@ type RetrievalResult struct {
 	VCS               *VCSMirror
 }
 
+// NeedsCurrentAnswer reports the proxied paths that never rest on an earlier
+// answer once their source fails: neither old bytes nor a remembered 404. Their
+// groups give a name to the first member that has it, so a failed recheck stops
+// them.
+func NeedsCurrentAnswer(format, path string) bool {
+	return format == "composer" || format == "cran" || format == "conda" ||
+		format == "nuget" && strings.HasPrefix(path, "nuget-catalog/") ||
+		EditorProxyFormat(format) && strings.HasPrefix(path, format+"-catalog/")
+}
+
 // keepAbsence returns a retrieval to its remembered 404 when a recheck that a
 // client demanded failed for a transient reason within that 404's own time.
 // The row still holds the 404 while its lease is live. Failing it instead
@@ -617,7 +627,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			if result.Failure == "" {
 				return errors.New("failure classification required")
 			}
-			if result.Failure == "transient_upstream_failure" {
+			if result.Failure == "transient_upstream_failure" && !NeedsCurrentAnswer(repo.Format, lease.Path) {
 				if remembered, e = keepAbsence(ctx, tx, repo, lease, sequence); e != nil {
 					return e
 				}
