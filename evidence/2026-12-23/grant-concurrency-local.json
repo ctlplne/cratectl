@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15, two servers in one process on one database",
+  "passed_race_three_times": [
+    "TestOwnerRemovedDuringItsRequestChangesNothing",
+    "TestCompetingGrantChangesAcrossServers"
+  ],
+  "product_defect": "A repository owner's authority over grants and the review policy was checked before the request body was read, and not again when the change was made. An owner removed while its request was under way still gave itself write access and lifted required review. On the previous code the test shows both. A repeated request was also answered from its record after the owner was removed.",
+  "repair": "Ownership is checked in the change's own transaction, under the tenant's write lock and before a repeated request is answered.",
+  "results": [
+    "Eight administrators replaced one actor's path selectors at the same moment through two servers, ten times. One submitted set remained each time, never a mixture, it was the one the journal records last, and reads followed it.",
+    "A writer's grant was withdrawn while eight publishers used it, 15 times in each run. In the three runs 85 to 98 publications landed and 262 to 275 were refused. The journal shows none after a withdrawal.",
+    "Eight contested grants and withdrawals, ten times: publication followed the journal's last one."
+  ],
+  "first_failures": [
+    "The first version of the test withdrew the grant before any publication could land, so it proved nothing. It now waits for some to land."
+  ],
+  "limits": [
+    "Not yet run on Linux.",
+    "Two servers in one process, not two hosts. Owner teams use the same check but were not raced."
+  ],
+  "also_repaired": "Owners and owner teams were replaced in two changes. A request with a refused team list failed after it had already replaced the owners. Both now change in one transaction, or neither does."
+}

@@ -1154,7 +1154,13 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 			return
 		}
 	}
-	result, e := s.DB.Mutate(ctx, i, key, fp, kind, fn)
+	var result store.Result
+	if i.Role == "admin" {
+		result, e = s.DB.Mutate(ctx, i, key, fp, kind, fn)
+	} else {
+		// ownerMayManage admitted the request before its body was read.
+		result, e = s.DB.MutateOwnedRepository(ctx, i, strings.Split(p, "/")[1], key, fp, kind, fn)
+	}
 	if e != nil {
 		respondErr(w, e)
 		return

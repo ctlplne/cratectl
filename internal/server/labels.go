@@ -101,15 +101,9 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			fail(w, 400, "invalid_owners", "Send {\"owners\": [\"actor\"], \"teams\": [\"SCIM group\"]} with at most 32 of each.")
 			return true
 		}
-		if err := s.DB.SetRepositoryOwners(r.Context(), i, repo, body.Owners); err != nil {
+		if err := s.DB.SetRepositoryOwners(r.Context(), i, repo, body.Owners, body.Teams); err != nil {
 			respondErr(w, err)
 			return true
-		}
-		if body.Teams != nil {
-			if err := s.DB.SetRepositoryOwnerTeams(r.Context(), i, repo, *body.Teams); err != nil {
-				respondErr(w, err)
-				return true
-			}
 		}
 		teams, err := s.DB.RepositoryOwnerTeams(r.Context(), i, repo)
 		if err != nil {

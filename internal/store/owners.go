@@ -41,41 +41,6 @@ func (s *Store) RepositoryOwnerTeams(ctx context.Context, i Identity, repo strin
 	return teams, err
 }
 
-// SetRepositoryOwnerTeams replaces a repository's owner teams;
-// administrators only.
-func (s *Store) SetRepositoryOwnerTeams(ctx context.Context, i Identity, repo string, teams []string) error {
-	if i.Role != "admin" {
-		return ErrDenied
-	}
-	if len(teams) > MaxOwners {
-		return ErrConflict
-	}
-	unique := make([]string, 0, len(teams))
-	for _, team := range teams {
-		if !validTeam(team) {
-			return ErrConflict
-		}
-		unique = append(unique, strings.ToLower(team))
-	}
-	slices.Sort(unique)
-	unique = slices.Compact(unique)
-	_, err := s.Mutate(ctx, i, "", "", "repository.owner_teams.changed", func(tx pgx.Tx) (any, int, error) {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "read"); err != nil {
-			return nil, 0, err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM cratectl.repository_owner_teams WHERE repository=$1`, repo); err != nil {
-			return nil, 0, err
-		}
-		for _, team := range unique {
-			if _, err := tx.Exec(ctx, `INSERT INTO cratectl.repository_owner_teams(tenant,repository,team_key) VALUES($1,$2,$3)`, i.Tenant, repo, team); err != nil {
-				return nil, 0, err
-			}
-		}
-		return map[string]any{"repository": repo, "teams": unique}, 200, nil
-	})
-	return err
-}
-
 // RepositoryOwners lists a repository's owners for a reader of it.
 func (s *Store) RepositoryOwners(ctx context.Context, i Identity, repo string) ([]string, error) {
 	owners := []string{}
@@ -100,12 +65,13 @@ func (s *Store) RepositoryOwners(ctx context.Context, i Identity, repo string) (
 	return owners, err
 }
 
-// SetRepositoryOwners replaces a repository's owners; administrators only.
-func (s *Store) SetRepositoryOwners(ctx context.Context, i Identity, repo string, owners []string) error {
+// SetRepositoryOwners replaces a repository's owners and, unless teams is nil,
+// its owner teams, in one change; administrators only.
+func (s *Store) SetRepositoryOwners(ctx context.Context, i Identity, repo string, owners []string, teams *[]string) error {
 	if i.Role != "admin" {
 		return ErrDenied
 	}
-	if len(owners) > MaxOwners {
+	if len(owners) > MaxOwners || teams != nil && len(*teams) > MaxOwners {
 		return ErrConflict
 	}
 	for _, actor := range owners {
@@ -116,6 +82,17 @@ func (s *Store) SetRepositoryOwners(ctx context.Context, i Identity, repo string
 	unique := slices.Clone(owners)
 	slices.Sort(unique)
 	unique = slices.Compact(unique)
+	keys := []string{}
+	if teams != nil {
+		for _, team := range *teams {
+			if !validTeam(team) {
+				return ErrConflict
+			}
+			keys = append(keys, strings.ToLower(team))
+		}
+		slices.Sort(keys)
+		keys = slices.Compact(keys)
+	}
 	_, err := s.Mutate(ctx, i, "", "", "repository.owners.changed", func(tx pgx.Tx) (any, int, error) {
 		if _, err := repositoryInTx(ctx, tx, i, repo, "read"); err != nil {
 			return nil, 0, err
@@ -125,6 +102,19 @@ func (s *Store) SetRepositoryOwners(ctx context.Context, i Identity, repo string
 		}
 		for _, actor := range unique {
 			if _, err := tx.Exec(ctx, `INSERT INTO cratectl.repository_owners(tenant,repository,actor) VALUES($1,$2,$3)`, i.Tenant, repo, actor); err != nil {
+				return nil, 0, err
+			}
+		}
+		if teams != nil {
+			if _, err := tx.Exec(ctx, `DELETE FROM cratectl.repository_owner_teams WHERE repository=$1`, repo); err != nil {
+				return nil, 0, err
+			}
+			for _, team := range keys {
+				if _, err := tx.Exec(ctx, `INSERT INTO cratectl.repository_owner_teams(tenant,repository,team_key) VALUES($1,$2,$3)`, i.Tenant, repo, team); err != nil {
+					return nil, 0, err
+				}
+			}
+			if err := appendEvent(ctx, tx, i, "repository.owner_teams.changed", map[string]any{"repository": repo, "teams": keys}); err != nil {
 				return nil, 0, err
 			}
 		}

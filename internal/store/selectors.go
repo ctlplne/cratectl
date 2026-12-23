@@ -170,6 +170,20 @@ func (s *Store) SetPathGrants(ctx context.Context, i Identity, repo, actor strin
 	return err
 }
 
+// MutateOwnedRepository is Mutate for a change that a repository's owner may
+// make as well as an administrator. Ownership is checked in the change's own
+// transaction, before a repeated request is answered: an owner removed since
+// the request began changes nothing.
+func (s *Store) MutateOwnedRepository(ctx context.Context, i Identity, repo, key, fingerprint, kind string, fn func(pgx.Tx) (any, int, error)) (Result, error) {
+	return s.mutateIntentChecked(ctx, i, key, fingerprint, kind, true, func(tx pgx.Tx) error {
+		owner, err := ownsRepositoryInTx(ctx, tx, i, repo)
+		if err == nil && !owner {
+			err = ErrDenied
+		}
+		return err
+	}, fn)
+}
+
 func mayManageGrantsInTx(ctx context.Context, tx pgx.Tx, i Identity, repo string) error {
 	if i.Role == "admin" {
 		_, err := repositoryRecordInTx(ctx, tx, i, repo, "read")
