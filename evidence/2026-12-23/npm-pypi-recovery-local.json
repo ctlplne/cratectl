@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds these tests",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15, a real cratectld process",
+  "passed_plain_and_race": [
+    "TestNPMSurviveDaemonRestartAndInterruptedTransfers",
+    "TestPyPISurviveDaemonRestartAndInterruptedTransfers"
+  ],
+  "results": [
+    "A publication cut off midway left no version, and the same version was published later.",
+    "An archive the origin broke off was refused and not kept, and installed once the origin recovered.",
+    "After a kill and restart with the origin down, stock clients installed hosted and cached packages through a group with exact bytes.",
+    "A published version could not be replaced after the restart.",
+    "A group that does not reserve the hosted name stopped the lookup while the origin was down, as ADR 0003 states. The operator guides now say so."
+  ],
+  "related": "The conformance suite also restarts the daemon and reinstalls from npm hosted, npm proxy and PyPI proxy lockfiles. It passed at e092eee.",
+  "limits": [
+    "Not yet run on Linux."
+  ]
+}
