@@ -72,8 +72,9 @@ CONTRACTS = {'maven_cache_contract': safe_maven_cache_contract, 'gradle_contract
 # proofs of the console work of 2026-12-15 to 2026-12-18 add 15 checks and
 # drop 2 (183 before). Retired Go exports add one presentation check and
 # four checks against the live registry (196 before). The private gallery
-# proofs add 4 for JetBrains, 3 for VSIX and 3 for Agent Plugins.
-CONSOLE_CHECKS = 211
+# proofs add 4 for JetBrains, 3 for VSIX and 3 for Agent Plugins. Ending
+# sign-in sessions adds one (f58e73f9).
+CONSOLE_CHECKS = 212
 BROWSER_TEST = re.compile(rb'^test\(', re.M)
 
 
