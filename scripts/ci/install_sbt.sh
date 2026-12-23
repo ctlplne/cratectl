@@ -24,7 +24,7 @@ test "${#cratectl_sbt_pins[@]}" -eq 3
 cratectl_sbt_archive=".cache/sbt-${cratectl_sbt_pins[0]}.tgz"
 cratectl_sbt_directory=".cache/sbt-${cratectl_sbt_pins[0]}"
 test ! -e "$cratectl_sbt_directory"
-curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error --max-time 300 --max-filesize 67108864 --output "$cratectl_sbt_archive" "${cratectl_sbt_pins[1]}"
+curl --retry 4 --proto '=https' --tlsv1.2 --fail --location --silent --show-error --max-time 300 --max-filesize 67108864 --output "$cratectl_sbt_archive" "${cratectl_sbt_pins[1]}"
 printf '%s  %s\n' "${cratectl_sbt_pins[2]}" "$cratectl_sbt_archive" | sha256sum --check --status
 mkdir "$cratectl_sbt_directory"
 tar -xzf "$cratectl_sbt_archive" --strip-components=1 -C "$cratectl_sbt_directory"

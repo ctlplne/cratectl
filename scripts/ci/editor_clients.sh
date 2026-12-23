@@ -45,7 +45,7 @@ mkdir -p "$root/.cache"
 mkdir "$clients"
 
 fetch() { # file, URL, SHA-256, largest size in bytes
-  curl --disable --fail --silent --show-error --location --max-redirs 5 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-redirs 5 \
     --connect-timeout 15 --max-time 900 --max-filesize "$4" --retry 2 \
     --proto '=https' --proto-redir '=https' --output "$1" "$2"
   printf '%s  %s\n' "$3" "$1" | sha256sum --check --status

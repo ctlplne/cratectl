@@ -60,7 +60,7 @@ if test "$client_set" = all; then
     arm64) mamba_package=linux-aarch64; mamba_sha=9f93b974adcb4d166996af969b6cd371287d1a3e52733704727884d9b74cb7a7 ;;
   esac
   mkdir -p .cache/cratectl-conda-tools
-  curl --disable --fail --silent --show-error --location --max-time 90 --max-filesize 30000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 90 --max-filesize 30000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-conda-tools/micromamba \
     "https://github.com/mamba-org/micromamba-releases/releases/download/2.9.0-0/micromamba-$mamba_package"
   printf '%s  %s\n' "$mamba_sha" .cache/cratectl-conda-tools/micromamba | sha256sum --check --status
@@ -73,7 +73,7 @@ if test "$client_set" = all && ! command -v bazelisk >/dev/null; then
     amd64) bazelisk_sha=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1 ;;
     arm64) bazelisk_sha=202bd85dfd6b427187ffa0cf4892dbae7796ddd37a66f69c75519260492c4aaf ;;
   esac
-  curl --disable --fail --silent --show-error --location --max-time 120 --max-filesize 16000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 120 --max-filesize 16000000 \
     --proto '=https' --proto-redir '=https' --output .cache/bin/bazelisk \
     "https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-linux-$architecture"
   printf '%s  %s\n' "$bazelisk_sha" .cache/bin/bazelisk | sha256sum --check --status
@@ -86,7 +86,7 @@ if test "$client_set" = all && ! command -v cosign >/dev/null; then
     amd64) cosign_sha=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
     arm64) cosign_sha=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
   esac
-  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
     --proto '=https' --proto-redir '=https' --output .cache/bin/cosign \
     "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-$architecture"
   printf '%s  %s\n' "$cosign_sha" .cache/bin/cosign | sha256sum --check --status
@@ -101,7 +101,7 @@ if test "$client_set" = all && ! test -x .cache/cratectl-cosign-2.6.6/cosign; th
     arm64) cosign2_sha=542d347f063b024a68bdf6f84927f5093b9684c843021a04b0ecdf2fef9e39d7 ;;
   esac
   mkdir -p .cache/cratectl-cosign-2.6.6
-  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-cosign-2.6.6/cosign \
     "https://github.com/sigstore/cosign/releases/download/v2.6.6/cosign-linux-$architecture"
   printf '%s  %s\n' "$cosign2_sha" .cache/cratectl-cosign-2.6.6/cosign | sha256sum --check --status
@@ -113,7 +113,7 @@ if test "$client_set" = all && ! command -v notation >/dev/null; then
     arm64) notation_sha=34143c7b816a50104824278080a5cf12bbf855488e003f62e6acf27ed25c423c ;;
   esac
   mkdir -p .cache/cratectl-notation-download
-  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 100000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 180 --max-filesize 100000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-notation-download/notation.tar.gz \
     "https://github.com/notaryproject/notation/releases/download/v1.3.2/notation_1.3.2_linux_$architecture.tar.gz"
   printf '%s  %s\n' "$notation_sha" .cache/cratectl-notation-download/notation.tar.gz | sha256sum --check --status
@@ -128,7 +128,7 @@ if test "$client_set" = all && ! command -v syft >/dev/null; then
     arm64) syft_sha=8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6 ;;
   esac
   mkdir -p .cache/cratectl-syft-download
-  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-syft-download/syft.tar.gz \
     "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_$architecture.tar.gz"
   printf '%s  %s\n' "$syft_sha" .cache/cratectl-syft-download/syft.tar.gz | sha256sum --check --status
@@ -142,7 +142,7 @@ if test "$client_set" = all && ! command -v osv-scanner >/dev/null; then
     amd64) osv_sha=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 ;;
     arm64) osv_sha=983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81 ;;
   esac
-  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
     --proto '=https' --proto-redir '=https' --output .cache/bin/osv-scanner \
     "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_$architecture"
   printf '%s  %s\n' "$osv_sha" .cache/bin/osv-scanner | sha256sum --check --status
@@ -161,7 +161,7 @@ if test "$client_set" = all && ! test -f ".cache/helm-plugins/helm-push/.helm$he
     arm64) helm_push_sha=984d0f2030a369d361f6e126424ce56ced7d29233504ca4966d03767793e71ee ;;
   esac
   mkdir -p .cache/cratectl-helm-push-download .cache/helm-plugins/helm-push/bin
-  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 50000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 180 --max-filesize 50000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-helm-push-download/helm-push.tar.gz \
     "https://github.com/chartmuseum/helm-push/releases/download/v0.11.1/helm-push_0.11.1_linux_$architecture.tar.gz"
   printf '%s  %s\n' "$helm_push_sha" .cache/cratectl-helm-push-download/helm-push.tar.gz | sha256sum --check --status
@@ -180,7 +180,7 @@ if test "$client_set" = all && ! test -x .cache/bin/gitleaks; then
     arm64) gitleaks_arch=arm64; gitleaks_sha=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;;
   esac
   mkdir -p .cache/cratectl-gitleaks-download
-  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 100000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 180 --max-filesize 100000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-gitleaks-download/gitleaks.tar.gz \
     "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_$gitleaks_arch.tar.gz"
   printf '%s  %s\n' "$gitleaks_sha" .cache/cratectl-gitleaks-download/gitleaks.tar.gz | sha256sum --check --status
@@ -200,7 +200,7 @@ if test "$client_set" = all; then
   # Vagrant box journeys install stock Vagrant (amd64 only) into a client
   # container from HashiCorp's published package.
   mkdir -p .cache/cratectl-vagrant-2.4.9
-  curl --disable --fail --silent --show-error --location --max-time 300 --max-filesize 200000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 300 --max-filesize 200000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-vagrant-2.4.9/vagrant_2.4.9-1_amd64.deb \
     https://releases.hashicorp.com/vagrant/2.4.9/vagrant_2.4.9-1_amd64.deb
   printf '%s  %s\n' 42d830d05e6e9e647f8a5c854d9f5295e319dac74edd37d54b97b4f29cbbd70d .cache/cratectl-vagrant-2.4.9/vagrant_2.4.9-1_amd64.deb | sha256sum --check --status
@@ -211,7 +211,7 @@ if test "$client_set" = all; then
     arm64) vgw_asset=versitygw_v1.12.0_Linux_arm64.tar.gz vgw_sha=3d7f2cf798db0d50029af945a713cf0377b67a50d314b0ad3f4b0fe47970d7b6 ;;
   esac
   mkdir -p .cache/cratectl-versitygw-download .cache/cratectl-versitygw-1.12.0
-  curl --disable --fail --silent --show-error --location --max-time 300 --max-filesize 100000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 300 --max-filesize 100000000 \
     --proto '=https' --proto-redir '=https' --output ".cache/cratectl-versitygw-download/$vgw_asset" \
     "https://github.com/versity/versitygw/releases/download/v1.12.0/$vgw_asset"
   printf '%s  %s\n' "$vgw_sha" ".cache/cratectl-versitygw-download/$vgw_asset" | sha256sum --check --status
@@ -225,7 +225,7 @@ if test "$client_set" = all; then
   "$root/.cache/cratectl-awscli-1.46.3/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: awscli==1.46.3
   # SAML journeys run stock Keycloak 26.8.3 on the runner's Java 21.
   mkdir -p .cache/cratectl-keycloak-dl .cache/cratectl-keycloak-26.8.3
-  curl --disable --fail --silent --show-error --location --max-time 900 --max-filesize 250000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 900 --max-filesize 250000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz \
     https://github.com/keycloak/keycloak/releases/download/26.8.3/keycloak-26.8.3.tar.gz
   printf '%s  %s\n' 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641 .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz | sha256sum --check --status
@@ -234,7 +234,7 @@ if test "$client_set" = all; then
   # The second SAML identity provider journey runs stock SimpleSAMLphp 2.5.6
   # under PHP's built-in server; its checksum is the one the release publishes.
   mkdir -p .cache/cratectl-simplesamlphp-dl .cache/cratectl-simplesamlphp-2.5.6
-  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-simplesamlphp-dl/simplesamlphp-2.5.6-slim.tar.gz \
     https://github.com/simplesamlphp/simplesamlphp/releases/download/v2.5.6/simplesamlphp-2.5.6-slim.tar.gz
   printf '%s  %s\n' c367b833ec0a3a50c20e596f23b9a5510f4531c114326c9fa22d6ed44a7d1dae .cache/cratectl-simplesamlphp-dl/simplesamlphp-2.5.6-slim.tar.gz | sha256sum --check --status
@@ -244,7 +244,7 @@ if test "$client_set" = all; then
   case "$(uname -m)" in x86_64) trivy_asset=Linux-64bit trivy_sum=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
     aarch64) trivy_asset=Linux-ARM64 trivy_sum=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 ;; esac
   mkdir -p .cache/cratectl-trivy-dl .cache/cratectl-trivy-0.77.0
-  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-trivy-dl/trivy.tar.gz \
     "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_${trivy_asset}.tar.gz"
   printf '%s  %s\n' "$trivy_sum" .cache/cratectl-trivy-dl/trivy.tar.gz | sha256sum --check --status
@@ -261,7 +261,7 @@ if test "$client_set" = all; then
   # The JVM code-analysis journey runs SpotBugs 4.10.5 with find-sec-bugs
   # 1.14.0 on the pinned JDK (ADR 0194).
   mkdir -p .cache/cratectl-spotbugs-dl .cache/cratectl-findsecbugs-1.14.0
-  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 50000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 600 --max-filesize 50000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-spotbugs-dl/spotbugs-4.10.5.zip \
     https://github.com/spotbugs/spotbugs/releases/download/4.10.5/spotbugs-4.10.5.zip
   printf '%s  %s\n' f8eb9cf4ac8e1b29b3e29567541eef3f30b3bf49ff3880670a7963092cd8a859 .cache/cratectl-spotbugs-dl/spotbugs-4.10.5.zip | sha256sum --check --status
@@ -274,7 +274,7 @@ if test "$client_set" = all; then
   findsecbugs_jar=.cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar
   findsecbugs_downloaded=false
   for central in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
-    if curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 10000000 \
+    if curl --disable --retry 4 --fail --silent --show-error --location --max-time 600 --max-filesize 10000000 \
       --proto '=https' --proto-redir '=https' --output "$findsecbugs_jar" \
       "$central/com/h3xstream/findsecbugs/findsecbugs-plugin/1.14.0/findsecbugs-plugin-1.14.0.jar"; then
       printf '%s  %s\n' 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8 "$findsecbugs_jar" | sha256sum --check --status
@@ -291,7 +291,7 @@ if test "$client_set" = all; then
     arm64) gosec_sha=0867994920453070a5d6a713e35921a3058473e5c3bf777fdd5a2d6f95313fda ;;
   esac
   mkdir -p .cache/cratectl-gosec-dl .cache/cratectl-gosec-2.30.0
-  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-gosec-dl/gosec.tar.gz \
     "https://github.com/securego/gosec/releases/download/v2.30.0/gosec_2.30.0_linux_${architecture}.tar.gz"
   printf '%s  %s\n' "$gosec_sha" .cache/cratectl-gosec-dl/gosec.tar.gz | sha256sum --check --status
@@ -303,7 +303,7 @@ if test "$client_set" = all; then
   # Single sign-on journeys run stock Dex 2.46.1, built from its release
   # source tarball (Dex publishes no binaries).
   mkdir -p .cache/cratectl-dex-src .cache/cratectl-dex-2.46.1
-  curl --disable --fail --silent --show-error --location --max-time 300 --max-filesize 50000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 300 --max-filesize 50000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-dex-src/dex-2.46.1.tar.gz \
     https://github.com/dexidp/dex/archive/refs/tags/v2.46.1.tar.gz
   printf '%s  %s\n' 05e2e149b53f9876269362fefa9061b4b1abd3d5437f23247d79e44a77ac487d .cache/cratectl-dex-src/dex-2.46.1.tar.gz | sha256sum --check --status
@@ -381,7 +381,7 @@ if test "$client_set" = all; then
     arm64) pwsh_asset=linux-arm64 pwsh_sha=e406d329edfec0a7c14b97acfce69c58365a4c709c8b682f1b4f71c0988d8ea1 ;;
   esac
   mkdir -p .cache/cratectl-powershell-dl .cache/cratectl-powershell-7.7.1
-  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+  curl --disable --retry 4 --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-powershell-dl/powershell.tar.gz \
     "https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/powershell-7.7.1-$pwsh_asset.tar.gz"
   printf '%s  %s\n' "$pwsh_sha" .cache/cratectl-powershell-dl/powershell.tar.gz | sha256sum --check --status

@@ -19,7 +19,7 @@ PY
 )
 test "${#cratectl_gradle_pin[@]}" -eq 3
 cratectl_gradle_archive=".cache/gradle-${cratectl_gradle_pin[0]}-bin.zip"
-curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error --max-time 300 --max-filesize 201326592 --output "$cratectl_gradle_archive" "${cratectl_gradle_pin[2]}"
+curl --retry 4 --proto '=https' --tlsv1.2 --fail --location --silent --show-error --max-time 300 --max-filesize 201326592 --output "$cratectl_gradle_archive" "${cratectl_gradle_pin[2]}"
 printf '%s  %s\n' "${cratectl_gradle_pin[1]}" "$cratectl_gradle_archive" | sha256sum --check --status
 unzip -q "$cratectl_gradle_archive" -d .cache
 chmod 755 ".cache/gradle-${cratectl_gradle_pin[0]}/bin/gradle"

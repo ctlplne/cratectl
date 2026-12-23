@@ -55,7 +55,7 @@ jobs:
         run: |
           mkdir -p .cache/cratectl-composer-tools
           command -v php
-          curl --fail --silent --show-error --proto '=https' --max-filesize 10000000 --max-time 45 \
+          curl --retry 4 --fail --silent --show-error --proto '=https' --max-filesize 10000000 --max-time 45 \
             --output .cache/cratectl-composer-tools/composer.phar https://getcomposer.org/download/2.11.2/composer.phar
           printf '%s  %s\n' 'dd158c0afd41d15fac89e1b4e47b5d42911fe316c3687cd5edac98319b25d028' \
             .cache/cratectl-composer-tools/composer.phar | sha256sum --check -

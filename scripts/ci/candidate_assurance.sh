@@ -14,7 +14,7 @@ tools="$root/.cache/assurance-tools"
 mkdir -p "$tools"
 fetch() { # name url amd64-sha arm64-sha
   local sha="$3"; test "$arch" = arm64 && sha="$4"
-  curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 268435456 --output "$tools/$1" "$2"
+  curl --retry 4 --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 268435456 --output "$tools/$1" "$2"
   printf '%s  %s\n' "$sha" "$tools/$1" | sha256sum --check --status
   chmod 755 "$tools/$1"
 }
@@ -26,7 +26,7 @@ fetch syft.tar.gz "https://github.com/anchore/syft/releases/download/v1.57.2/syf
   ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b 8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6
 tar -xzf "$tools/syft.tar.gz" -C "$tools" syft
 # The OSV Go database changes daily; its digest is recorded in the report.
-curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 268435456 \
+curl --retry 4 --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 268435456 \
   --output "$tools/osv-go.zip" https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip
 python3 scripts/package_linux.py
 candidate="$(git rev-parse HEAD)"

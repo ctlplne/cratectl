@@ -13,6 +13,7 @@ cmd/cratectl/eslint's lockfile without package scripts.
 Usage: python3 scripts/ci/sandbox_tools.py ARCH DEST
 """
 import hashlib
+import http.client
 import io
 import lzma
 import os
@@ -21,6 +22,8 @@ import stat
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -75,13 +78,43 @@ PINS = {
 }
 
 
+# Maven Central refuses shared CI runners with HTTP 429. Google's mirror, which
+# the rest of CI uses too, holds the same files.
+CENTRAL = 'https://repo1.maven.org/maven2/'
+CENTRAL_MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+PAUSES = (5, 20)
+
+
+def _download(url, opener):
+    """Try the publisher, then the mirror if there is one, three times with
+    pauses. Only a refusal or a broken transfer is tried again; bytes that
+    arrive are judged by their digest, never fetched anew."""
+    sources = [url]
+    if url.startswith(CENTRAL):
+        sources.append(CENTRAL_MIRROR + url.removeprefix(CENTRAL))
+    for pause in (*PAUSES, None):
+        for source in sources:
+            try:
+                with opener(source, timeout=300) as response:
+                    return response.read(MAX_DOWNLOAD + 1)
+            except urllib.error.HTTPError as error:
+                if error.code != 429 and error.code < 500:
+                    raise
+                failure = error
+            except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead) as error:
+                failure = error
+            print('%s: %s' % (source, failure), file=sys.stderr)
+        if pause is not None:
+            time.sleep(pause)
+    raise failure
+
+
 def fetch(url, sha256, opener=urllib.request.urlopen):
     """Download url within MAX_DOWNLOAD bytes and return it only when its
     SHA-256 is the pinned one."""
     if not url.startswith('https://'):
         raise ValueError('only HTTPS downloads are pinned: ' + url)
-    with opener(url, timeout=300) as response:
-        data = response.read(MAX_DOWNLOAD + 1)
+    data = _download(url, opener)
     if len(data) > MAX_DOWNLOAD:
         raise ValueError('download exceeds its budget: ' + url)
     got = hashlib.sha256(data).hexdigest()

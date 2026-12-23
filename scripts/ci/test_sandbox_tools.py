@@ -8,7 +8,9 @@ import sys
 import tarfile
 import tempfile
 import unittest
+import urllib.error
 import zipfile
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sandbox_tools  # noqa: E402
@@ -52,6 +54,41 @@ class SandboxToolsTest(unittest.TestCase):
             sandbox_tools.fetch('https://example.test/a', '0' * 64, opener)
         with self.assertRaisesRegex(ValueError, 'HTTPS'):
             sandbox_tools.fetch('http://example.test/a', good, opener)
+
+    def test_a_refused_download_is_tried_again_and_at_the_mirror_of_central(self):
+        data = b'analyzer'
+        good = hashlib.sha256(data).hexdigest()
+        asked = []
+
+        def answers(*codes):
+            replies = iter(codes)
+
+            def opener(url, timeout):
+                asked.append(url)
+                code = next(replies)
+                if code != 200:
+                    raise urllib.error.HTTPError(url, code, 'refused', {}, None)
+                return io.BytesIO(data)
+            return opener
+
+        central, mirror = sandbox_tools.CENTRAL + 'a.jar', sandbox_tools.CENTRAL_MIRROR + 'a.jar'
+        for url, codes, want in ((central, (429, 200), [central, mirror]), (central, (429, 503, 200), [central, mirror, central]),
+                                 ('https://example.test/a', (500, 200), ['https://example.test/a'] * 2)):
+            with self.subTest(url=url, codes=codes), mock.patch.object(sandbox_tools.time, 'sleep'):
+                asked.clear()
+                self.assertEqual(sandbox_tools.fetch(url, good, answers(*codes)), data)
+                self.assertEqual(asked, want)
+        # A wrong digest and a definite refusal end it at once.
+        with mock.patch.object(sandbox_tools.time, 'sleep'):
+            for digest, codes, error in (('0' * 64, (200,), ValueError), (good, (404,), urllib.error.HTTPError)):
+                asked.clear()
+                with self.assertRaises(error):
+                    sandbox_tools.fetch(central, digest, answers(*codes))
+                self.assertEqual(asked, [central])
+            asked.clear()
+            with self.assertRaises(urllib.error.HTTPError):
+                sandbox_tools.fetch(central, good, answers(*[429] * 6))
+            self.assertEqual(asked, [central, mirror] * 3)
 
     def test_binary_members_are_extracted_as_executables(self):
         archive = tar_bytes([('node-v1/bin/node', b'#!node', 'file', None), ('node-v1/README', b'x', 'file', None)])
