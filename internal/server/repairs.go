@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 )
 
 func (s *Server) repairManagement(w http.ResponseWriter, r *http.Request, i store.Identity, path string) bool {
@@ -107,13 +108,11 @@ func (s *Server) repairManagement(w http.ResponseWriter, r *http.Request, i stor
 		respondErr(w, store.ErrRepairInput)
 		return true
 	}
-	select {
-	case s.fillSlots <- struct{}{}:
-		defer func() { <-s.fillSlots }()
-	default:
+	if !s.fillSlots.acquire(i.Tenant, time.Now()) {
 		fail(w, 503, "repair_upload_saturated", "Retry after another bounded fill or repair source upload finishes.")
 		return true
 	}
+	defer s.fillSlots.release(i.Tenant)
 	receipt, e := s.Blobs.StageRepair(r.Context(), i.Tenant, target.Root, target.Target.Digest, target.Target.Size, r.Body)
 	if e != nil {
 		respondErr(w, e)

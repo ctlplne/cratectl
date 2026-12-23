@@ -17,7 +17,7 @@
     "The first version of the test withdrew the grant before any publication could land, so it proved nothing. It now waits for some to land."
   ],
   "limits": [
-    "Not yet run on Linux.",
+    "Passed once in a Linux arm64 container on 2026-12-23, plain only. Native Linux CI has not run it.",
     "Two servers in one process, not two hosts. Owner teams use the same check but were not raced."
   ],
   "also_repaired": "Owners and owner teams were replaced in two changes. A request with a refused team list failed after it had already replaced the owners. Both now change in one transaction, or neither does."

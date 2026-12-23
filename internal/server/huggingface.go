@@ -717,6 +717,9 @@ func (s *Server) serveHFGrant(w http.ResponseWriter, r *http.Request, rest strin
 		return
 	}
 	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	if !s.admitTenant(w, r, i.Tenant) {
+		return
+	}
 	object := hfLFSObject{OID: fields[7], Size: size}
 	repo, err := s.DB.Repository(r.Context(), i, fields[4])
 	if err == nil && (repo.Format != store.HuggingFaceFormat || repo.Mode != "hosted") {

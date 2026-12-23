@@ -70,8 +70,8 @@ func (s *Server) ConfigureConcurrency(transfers, fills, tenantFills int) error {
 	if transfers < 2 || fills <= 0 || fills >= transfers || tenantFills <= 0 {
 		return errors.New("positive concurrency budgets must reserve at least one non-fill request slot")
 	}
-	s.slots = make(chan struct{}, transfers)
-	s.fillSlots = make(chan struct{}, fills)
+	s.entry, s.transfers = make(chan struct{}, transfers), newTenantPool(transfers)
+	s.fillSlots = newTenantPool(fills)
 	s.TenantProxyLimit = tenantFills
 	return nil
 }

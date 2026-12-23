@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15, one server and one worker over loopback HTTP",
+  "passed": [
+    "TestTenantPoolSharesSlots",
+    "TestTransferAdmissionCountsRejectedRequests",
+    "TestBusyTenantLeavesRoomForOthers (once under the race detector, three times plain)",
+    "TestWorkerServesTenantsInTurn (twice under the race detector)"
+  ],
+  "gap_closed": "Request and fetch slots were one count for all tenants. One tenant with slow uploads, or with fetches from a source that did not answer, stopped every other tenant.",
+  "results": [
+    "A busy tenant started 24 uploads that never ended, 8 of them through signed Git LFS links. It got 12 of the 16 slots, and its other requests were refused with a time to retry. Another tenant published, read and fetched ten times meanwhile, and a third tenant that arrived later once, without a refusal. After the uploads ended, the 12 accepted ones were complete.",
+    "Six fetches of the busy tenant from a source that did not answer held 3 of the 4 fetch slots. The other tenants' fetches were served.",
+    "With 100 jobs of one tenant waiting in each of two queues, the worker finished another tenant's 5 jobs after 5 of the first one's."
+  ],
+  "negative_checks": [
+    "Without the shares the busy tenant held all 16 slots and the test failed.",
+    "With signed links left out of the shares the test failed too."
+  ],
+  "limits": [
+    "Not yet run on Linux.",
+    "Shares are kept per server process, not across a cluster.",
+    "No mixed load at the declared profile has run with this rule yet."
+  ]
+}

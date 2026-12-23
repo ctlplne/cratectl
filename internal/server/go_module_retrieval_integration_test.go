@@ -64,7 +64,7 @@ func goCallerCounts(t *testing.T, s *Server, i store.Identity, want int, intents
 	}); e != nil {
 		t.Fatal(e)
 	}
-	if len(s.fillSlots) != 0 {
+	if s.fillSlots.inUse() != 0 {
 		t.Fatal("caller leaked a process transfer slot")
 	}
 }
@@ -168,19 +168,19 @@ func TestGoModuleProxyFillOutlivesCancelledCaller(t *testing.T) {
 		t.Fatal("a cancelled caller was not released", e)
 	}
 	<-held
-	if len(s.fillSlots) != 1 {
-		t.Fatal("the fill did not keep its transfer slot after its caller left", len(s.fillSlots))
+	if s.fillSlots.inUse() != 1 {
+		t.Fatal("the fill did not keep its transfer slot after its caller left", s.fillSlots.inUse())
 	}
 	release <- struct{}{}
 	var state store.Retrieval
 	for deadline := time.Now().Add(10 * time.Second); ; {
 		var e error
 		state, e = s.DB.Retrieval(context.Background(), i, "source", c.Prefix()+".zip")
-		if e == nil && state.State == "ready" && len(s.fillSlots) == 0 {
+		if e == nil && state.State == "ready" && s.fillSlots.inUse() == 0 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the fill did not complete after its caller left", state.State, e, len(s.fillSlots))
+			t.Fatal("the fill did not complete after its caller left", state.State, e, s.fillSlots.inUse())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

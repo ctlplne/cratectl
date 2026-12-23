@@ -152,7 +152,7 @@ func TestGoModuleChecksumCapturedForkBlocksSiblingAndSurvivesSaturatedQueues(t *
 	if _, err := s.resolve(ctx, i, sibling, store.GoModuleCatalogPath(c.Module), true); !errors.Is(err, store.ErrGoChecksumAuthorityBlocked) {
 		t.Fatal("blocked key contacted a metadata source", err)
 	}
-	if calls.Load() != before || len(s.fillSlots) != 0 {
+	if calls.Load() != before || s.fillSlots.inUse() != 0 {
 		t.Fatal("blocked key contacted an upstream or leaked a fill slot")
 	}
 }

@@ -481,7 +481,7 @@ func TestGoModuleChecksumControllerRenewsLeaseWhileProofTransferIsBlocked(t *tes
 			break
 		}
 	}
-	if len(s.fillSlots) != 1 {
+	if s.fillSlots.inUse() != 1 {
 		t.Fatal("blocked proof did not retain exactly one common fill slot")
 	}
 	if err = s.DB.Tx(ctx, i, false, func(tx pgx.Tx) error {
@@ -671,17 +671,17 @@ func TestGoModuleChecksumControllerFillOutlivesCancelledCaller(t *testing.T) {
 		t.Fatal("a cancelled caller was not released", err)
 	}
 	<-held
-	if len(s.fillSlots) != 1 {
-		t.Fatal("the proof fill did not keep its transfer slot after its caller left", len(s.fillSlots))
+	if s.fillSlots.inUse() != 1 {
+		t.Fatal("the proof fill did not keep its transfer slot after its caller left", s.fillSlots.inUse())
 	}
 	release <- struct{}{}
 	for deadline := time.Now().Add(10 * time.Second); ; {
 		state, err := s.DB.Retrieval(context.Background(), i, "source", c.Prefix()+".zip")
-		if err == nil && state.State == "ready" && len(s.fillSlots) == 0 {
+		if err == nil && state.State == "ready" && s.fillSlots.inUse() == 0 {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("the proof fill did not complete after its caller left", state.State, err, len(s.fillSlots))
+			t.Fatal("the proof fill did not complete after its caller left", state.State, err, s.fillSlots.inUse())
 		}
 		time.Sleep(20 * time.Millisecond)
 	}

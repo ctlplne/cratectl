@@ -116,7 +116,7 @@ OTLP carries the projection gauges as `cratectl.projection.pending` and
 `cratectl.go.heap.objects`, `cratectl.go.heap.free`,
 `cratectl.go.heap.released`, `cratectl.go.memory` and
 `cratectl.go.goroutines`. These are deployment-level
-metrics. Queue fairness, cache diagnostics, feed health and replication lag
+metrics. Queue fairness per tenant, cache diagnostics, feed health and replication lag
 remain separate observability work.
 
 ## Request traces

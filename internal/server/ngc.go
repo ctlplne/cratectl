@@ -194,6 +194,9 @@ func (s *Server) serveNGCGrant(w http.ResponseWriter, r *http.Request, token str
 		return
 	}
 	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	if !s.admitTenant(w, r, i.Tenant) {
+		return
+	}
 	repo, err := s.DB.Repository(r.Context(), i, fields[4])
 	if err == nil && repo.Format != store.NGCFormat {
 		err = store.ErrNotFound

@@ -306,9 +306,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			}
 			continue
 		}
-		select {
-		case s.fillSlots <- struct{}{}:
-		default:
+		if !s.fillSlots.acquire(i.Tenant, time.Now()) {
 			// Contenders may observe the miss before its owner commits the lease.
 			// Recheck boundedly so they can join that fill instead of consuming
 			// another slot or failing merely because its SQL transaction waited.
@@ -327,7 +325,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		}
 		token, e := crypt.Token()
 		if e != nil {
-			<-s.fillSlots
+			s.fillSlots.release(i.Tenant)
 			return result, e
 		}
 		if proofRefresh != nil {
@@ -338,7 +336,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		}
 		if errors.Is(e, store.ErrFetchLimit) {
 			// Tenant-wide saturation: no holder is filling this path for us.
-			<-s.fillSlots
+			s.fillSlots.release(i.Tenant)
 			force = false
 			if waits >= 40 || !saturation.next(time.Now()) {
 				return result, store.ErrBusy
@@ -355,7 +353,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		}
 		if errors.Is(e, store.ErrBusy) {
 			// Another holder owns a live lease; join it on the next read.
-			<-s.fillSlots
+			s.fillSlots.release(i.Tenant)
 			force = false
 			if e = waitLease(); e != nil {
 				return result, e
@@ -363,11 +361,11 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			continue
 		}
 		if e != nil {
-			<-s.fillSlots
+			s.fillSlots.release(i.Tenant)
 			return result, e
 		}
 		if !lease.Acquired {
-			<-s.fillSlots
+			s.fillSlots.release(i.Tenant)
 			force = false
 			continue
 		}
@@ -709,7 +707,7 @@ func (s *Server) fillOutlivingReader(ctx context.Context, i store.Identity, repo
 		fill, cancel := context.WithTimeout(context.WithoutCancel(ctx), proxyFillLimit)
 		defer cancel()
 		e := s.fillProxy(fill, i, repo, lease)
-		<-s.fillSlots
+		s.fillSlots.release(i.Tenant)
 		ended <- e
 	}()
 	select {

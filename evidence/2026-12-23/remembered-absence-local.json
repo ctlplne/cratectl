@@ -16,7 +16,7 @@
   "repair": "A 404 ends the stale window. A demanded recheck that fails for a transient reason within the time of a 404 leaves the 404 and its time as they were. Any other failure, or the end of the time, still fails closed.",
   "regression_test": "TestRememberedAbsenceSurvivesAFailedRecheck (generic, Maven, npm and PyPI): fails on the previous code with the removed bytes, passes 3 of 3 times under the race detector.",
   "limits": [
-    "Not yet run on Linux.",
+    "Passed once in a Linux arm64 container on 2026-12-23, plain only. Native Linux CI has not run it.",
     "A row stored by an earlier release keeps its window for at most the hour that negative_seconds allows.",
     "Other formats share this code but have no journey of their own for it."
   ]

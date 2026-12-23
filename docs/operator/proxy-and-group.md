@@ -77,7 +77,13 @@ caching through one hour and stale windows through seven days. These are initial
 safety bounds, not license/edition controls; broader operator configuration remains
 required. Admission budgets are configured with `--transfer-concurrency` (16),
 `--proxy-concurrency` (4) and `--tenant-proxy-concurrency` (32). Keep a request slot
-outside proxy work. Fair scheduling across tenants is not yet qualified.
+outside proxy work.
+
+Tenants share the first two budgets (ADR 0239). A tenant that is alone may use
+them all. While others are active, the last quarter goes only to tenants that
+hold less than an equal share. A tenant over its share gets 503
+`transfer_saturated` with `Retry-After: 1`; the others are still served. Each
+server process keeps its own shares.
 
 Maven intake checks SHA-256 or SHA-1 source sidecars. A mismatch publishes no
 reference. If `require_checksum` is false, missing source sidecars are recorded as

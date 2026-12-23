@@ -100,14 +100,14 @@ type Server struct {
 	SweepTargetBudget            int
 	InventoryLimits              store.InventoryLimits
 	UploadLease, UploadTTL       time.Duration
-	fillSlots                    chan struct{}
-	slots                        chan struct{}
+	fillSlots, transfers         *tenantPool
+	entry                        chan struct{}
 	transferSaturated            atomic.Uint64
 	adapters                     map[string]Adapter
 }
 
 func New(db *store.Store, b *blob.Local, public string) *Server {
-	s := &Server{DB: db, Blobs: b, PublicURL: strings.TrimRight(public, "/"), slots: make(chan struct{}, 16), fillSlots: make(chan struct{}, 4), TenantProxyLimit: 32, NativeVersionLimit: 10000, NativeTagLimit: 128, NativeMetadataBytes: 8 << 20, UpstreamCredentials: map[string]UpstreamCredential{}, adapters: map[string]Adapter{}}
+	s := &Server{DB: db, Blobs: b, PublicURL: strings.TrimRight(public, "/"), entry: make(chan struct{}, 16), transfers: newTenantPool(16), fillSlots: newTenantPool(4), TenantProxyLimit: 32, NativeVersionLimit: 10000, NativeTagLimit: 128, NativeMetadataBytes: 8 << 20, UpstreamCredentials: map[string]UpstreamCredential{}, adapters: map[string]Adapter{}}
 	s.ManagementMetadataBytes = 8 << 20
 	s.ExportSessionLimit = 1024
 	s.NPMPublishBytes, s.NPMExpandedBytes, s.NPMFileLimit, s.NPMPackageJSONBytes = 24<<20, 64<<20, 10000, 1<<20
@@ -499,15 +499,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 405, "method_not_allowed", "Use a documented protocol method.")
 		return
 	}
-	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
-	default:
-		s.transferSaturated.Add(1)
-		w.Header().Set("Retry-After", "1")
-		fail(w, 503, "transfer_saturated", "Retry after the admission queue has capacity.")
+	r, place := s.enter(w, r)
+	if place == nil {
 		return
 	}
+	defer place.leave()
 	if rest, signIn := strings.CutPrefix(r.URL.Path, "/auth/saml/"); signIn {
 		s.serveSAML(w, r, rest)
 		return
@@ -587,6 +583,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("WWW-Authenticate", `Basic realm="cratectl"`)
 		fail(w, 401, "unauthenticated", "Configure an unexpired tenant service token.")
+		return
+	}
+	if !s.admitTenant(w, r, i.Tenant) {
 		return
 	}
 	if rest, ok := strings.CutPrefix(r.URL.Path, "/scim/v2"); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
@@ -731,9 +730,6 @@ func repositoryPath(parts []string) string {
 	return ""
 }
 
-func (s *Server) TransferAdmission() (inUse, capacity int, rejected uint64) {
-	return len(s.slots), cap(s.slots), s.transferSaturated.Load()
-}
 func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	d := json.NewDecoder(r.Body)

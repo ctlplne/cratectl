@@ -207,7 +207,7 @@ func TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStal
 			} else if (scenario == "max-age-expired" || scenario == "max-age-concurrent") && (packageCalls != 6 || checksumCalls != 4) {
 				t.Fatal("expired proof refresh duplicated package or authority transfers", packageCalls, checksumCalls)
 			}
-			if len(s.fillSlots) != 0 {
+			if s.fillSlots.inUse() != 0 {
 				t.Fatal("proof age refresh leaked a transfer slot")
 			}
 		})

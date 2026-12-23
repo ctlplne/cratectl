@@ -168,6 +168,9 @@ func (s *Server) serveTerraformMirrorGrant(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	if !s.admitTenant(w, r, i.Tenant) {
+		return
+	}
 	repo, err := s.DB.Repository(r.Context(), i, fields[4])
 	if err != nil {
 		respondErr(w, err)

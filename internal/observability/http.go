@@ -436,7 +436,7 @@ func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 	inUse, capacity, rejected := m.admission()
 	fmt.Fprintf(body, "# HELP cratectl_transfer_admitted Current admitted registry requests.\n# TYPE cratectl_transfer_admitted gauge\ncratectl_transfer_admitted %d\n", inUse)
 	fmt.Fprintf(body, "# HELP cratectl_transfer_capacity Configured registry admission slots.\n# TYPE cratectl_transfer_capacity gauge\ncratectl_transfer_capacity %d\n", capacity)
-	fmt.Fprintf(body, "# HELP cratectl_transfer_rejected_total Registry requests refused because all admission slots were in use.\n# TYPE cratectl_transfer_rejected_total counter\ncratectl_transfer_rejected_total %d\n", rejected)
+	fmt.Fprintf(body, "# HELP cratectl_transfer_rejected_total Registry requests refused because no admission slot was free for their tenant.\n# TYPE cratectl_transfer_rejected_total counter\ncratectl_transfer_rejected_total %d\n", rejected)
 	for _, g := range runtimeGauges() {
 		fmt.Fprintf(body, "# HELP cratectl_%s %s\n# TYPE cratectl_%s gauge\ncratectl_%s %.0f\n", g.name, g.help, g.name, g.name, g.value)
 	}

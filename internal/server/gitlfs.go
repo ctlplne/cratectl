@@ -298,6 +298,9 @@ func (s *Server) serveGitLFSGrant(w http.ResponseWriter, r *http.Request, rest s
 		return
 	}
 	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	if !s.admitTenant(w, r, i.Tenant) {
+		return
+	}
 	object := gitLFSObject{OID: fields[5], Size: size}
 	repo, err := s.DB.Repository(r.Context(), i, fields[4])
 	if err == nil && (repo.Format != store.GitLFSFormat || repo.Mode != "hosted" && (repo.Mode != "proxy" && repo.Mode != "group" || operation != "download")) {

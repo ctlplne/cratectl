@@ -41,6 +41,9 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[Tenant shares](evidence/2026-12-23/tenant-fairness-local.json).** A busy tenant can no longer take every
+  request or fetch slot of a server (ADR 0239). Workers take one job per
+  tenant in turn. Passed locally; Linux and the mixed load profile remain.
 - **[DEFECT.0258](evidence/2026-12-23/grant-concurrency-local.json).** A repository owner removed while its own
   request was under way could still give itself write access or lift
   required review. Repaired and passed locally; Linux remains.
