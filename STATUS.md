@@ -41,6 +41,9 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[Source rules](evidence/2026-12-23/source-rules-local.json).** Remembered 404s, stale windows, member order
+  and reserved names held through an outage and two daemon kills. Passed
+  locally with stock curl; Linux remains.
 - **[Tenant isolation](evidence/2026-12-23/tenant-isolation-every-table-local.json).** The runtime login attacked another
   tenant's rows in all 99 tables and at every schema version since the
   second, and reached none. Passed locally; Linux remains.

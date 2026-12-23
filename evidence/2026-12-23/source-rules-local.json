@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this test",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15, a real cratectld process, stock curl and the cratectl CLI",
+  "passed_plain_and_race": [
+    "TestSourceRulesHoldAcrossOutagesAndDaemonRestarts"
+  ],
+  "results": [
+    "Negative cache: a remembered 404 asked the origin once, also over a kill and restart, and lapsed after its time. Another tenant's proxy of the same source asked for itself. An outage was never answered as 404.",
+    "Stale policy: during an outage and after a restart, bytes were served as stale only inside a configured window. Without a window, after it and for a file never fetched, the request failed. A denial beat the window, also after another restart.",
+    "Precedence: members answered in order, only a 404 passed to the next, and a failing member stopped the group without asking the next. The order was changed while four readers read: no answer came from anywhere but the two sources, and later answers came from the new first member.",
+    "Namespace ownership: a reserved name was served only by its owner, before and after publication and during the outage. The origin counted no request for it from either source.",
+    "A reader without a grant on a consulted member got nothing past it, got the file with the grant, and lost it when the grant was revoked."
+  ],
+  "first_failures": [
+    "The first test expected a fetch at once after the source returned. A failed attempt holds off the next one for two seconds, so the test now waits."
+  ],
+  "limits": [
+    "Not yet run on Linux.",
+    "The generic format was used. Native metadata has its own journeys.",
+    "During the change of order a reader may also get 503, which the test accepts."
+  ]
+}
