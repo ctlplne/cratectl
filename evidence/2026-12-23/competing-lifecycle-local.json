@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this test",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15, two real cratectld processes",
+  "passed_plain_and_race": [
+    "TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts"
+  ],
+  "results": [
+    "In 8 rounds, two deletions, two restores and a deletion against a hold reached two processes together with the same expected revision. One took effect, the other got 409, and both processes agreed. In the plain run the deletion won 3 times and the hold 5 times.",
+    "A group did not serve another member's file at the deleted path.",
+    "After both processes were killed the deletion held. A revoked writer was refused, and the administrator's restore returned the exact bytes.",
+    "A reader and another tenant's administrator could neither delete nor restore. A restore did not lift a denial."
+  ],
+  "earlier_coverage": {
+    "campaign": "e092eee, both Linux architectures, plain and race",
+    "tests": [
+      "TestBazelRegistryLifecycleWithStockBazel",
+      "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+      "TestCRANRetirementRestoreAndCollectionWithStockR",
+      "TestCondaRetirementRestoreAndCollectionWithStockMicromamba",
+      "TestGoModuleHostedLifecycleWithStockGo",
+      "TestChefRepositoryLifecycleWithStockBerkshelf",
+      "TestPuppetRepositoryLifecycleWithStockPuppet",
+      "TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants",
+      "TestPubWithStockDartAcrossPolicyLifecycleAndTenants",
+      "TestRubyGemsWithStockGemAndBundlerAcrossPolicyLifecycleAndTenants",
+      "TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants",
+      "TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants",
+      "TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants",
+      "TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants",
+      "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants",
+      "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+      "TestLifecycleHTTPRestoreVerifiesBytesAndPreservesRetargets",
+      "TestLifecycleHTTPDeletedGroupCollisionNeverFallsThrough",
+      "TestLifecycleHTTPProxyRefreshCannotRestoreLocalTombstone",
+      "TestMaterializedNativeHTTPMetadataRetirementAndVerifiedRestore",
+      "TestPurgeLetsCASReclamationRemoveRetiredBytes"
+    ]
+  },
+  "limits": [
+    "Not yet run on Linux.",
+    "Both processes ran on one host.",
+    "The generic format was used here. The listed tests cover other formats with their own clients."
+  ]
+}

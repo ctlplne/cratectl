@@ -25063,10 +25063,12 @@
       "evidence": [
         "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clean-checkpoint.json",
-        "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json"
+        "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
+        "evidence/2026-12-23/competing-lifecycle-local.json",
+        "evidence/2026-12-23/linux-ci-e092eee-integration.json"
       ],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Qualify exact clean source bytes with stock package-client lifecycle and browser journeys, then complete package-wide/legal/retention/GC and all remaining original requirements; preserve primary10 pending explicit maintenance authority.",
+      "limits": "The first record of this row predates the implementation. The accepted campaign at e092eee ran 21 deletion and restore tests, most with a stock client, on both Linux architectures, plain and race. On 2026-12-23 competing deletions, restores and holds across two daemons and a kill of both passed locally.",
+      "next_action": "Review against an accepted campaign that ran TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
@@ -25188,10 +25190,12 @@
         "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clean-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
-        "evidence/2026-12-17/repo-delete-61131cd-purge-local.json"
+        "evidence/2026-12-17/repo-delete-61131cd-purge-local.json",
+        "evidence/2026-12-23/competing-lifecycle-local.json",
+        "evidence/2026-12-23/linux-ci-e092eee-integration.json"
       ],
-      "limits": "Not implemented or qualified. Purge at 61131cd: Physical collection of retired content (ADR 0156): four generic files were retired and one held; after their retirement aged past an hour, a purge preview listed the two unheld ones in path order and counted one held and one recent retirement as skipped; invalid, OCI and reader requests were refused and a stale preview digest got 409; the apply marked both purged in one journaled transaction and replayed under its Idempotency-Key; restore then answered 410 and republication of the purged path was refused. After an inventory, CAS reclamation listed and removed only the purged file whose bytes nothing else named; the purged file whose bytes another repository's live file names, the held and the recent retirements kept their bytes, and stock curl downloaded the other repository's copy with exact bytes. A replica's purged copy stayed retired when its source presented the path again, and the pass completed.",
-      "next_action": "Qualify exact clean source bytes with stock package-client lifecycle and browser journeys, then complete package-wide/legal/retention/GC and all remaining original requirements; preserve primary10 pending explicit maintenance authority.",
+      "limits": "The first record of this row predates the implementation. Purge at 61131cd: Physical collection of retired content (ADR 0156): four generic files were retired and one held; after their retirement aged past an hour, a purge preview listed the two unheld ones in path order and counted one held and one recent retirement as skipped; invalid, OCI and reader requests were refused and a stale preview digest got 409; the apply marked both purged in one journaled transaction and replayed under its Idempotency-Key; restore then answered 410 and republication of the purged path was refused. After an inventory, CAS reclamation listed and removed only the purged file whose bytes nothing else named; the purged file whose bytes another repository's live file names, the held and the recent retirements kept their bytes, and stock curl downloaded the other repository's copy with exact bytes. A replica's purged copy stayed retired when its source presented the path again, and the pass completed. The accepted campaign at e092eee ran 21 deletion and restore tests, most with a stock client, on both Linux architectures, plain and race. On 2026-12-23 competing deletions, restores and holds across two daemons and a kill of both passed locally.",
+      "next_action": "Review against an accepted campaign that ran TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
