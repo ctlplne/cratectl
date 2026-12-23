@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -201,6 +202,94 @@ func (s *Store) RevokeCredential(ctx context.Context, i Identity, key, fingerpri
 			return nil, 0, e
 		}
 		return map[string]any{"id": id, "actor": actor, "role": role, "state": state, "expires_at": expires.UTC()}, 200, nil
+	})
+	return res, credentialError(e)
+}
+
+// SessionSources are the sign-in methods whose sessions RevokeSessions ends.
+var SessionSources = []string{"oidc", "saml", "passkey"}
+
+// maxSessionRevocation bounds one call; more sessions are left for the next.
+const maxSessionRevocation = 1000
+
+// SessionRevocation selects sign-in sessions. An empty field selects all.
+type SessionRevocation struct {
+	Source string `json:"source,omitempty"`
+	Actor  string `json:"actor,omitempty"`
+}
+
+// RevokeSessions ends the active sessions that sign-in issued, at once.
+// A session is recorded as issued by its sign-in method and described with it.
+// A service credential matches only if an administrator whose actor is named
+// after a sign-in method issued it with such a description. The caller's own
+// session and the last active administrator are kept, as RevokeCredential
+// keeps them.
+func (s *Store) RevokeSessions(ctx context.Context, i Identity, key, fingerprint string, r SessionRevocation) (Result, error) {
+	if i.Role != "admin" {
+		return Result{}, ErrDenied
+	}
+	if r.Source != "" && !slices.Contains(SessionSources, r.Source) || r.Actor != "" && !Name.MatchString(r.Actor) {
+		return Result{}, ErrCredentialInput
+	}
+	res, e := s.mutateIntent(ctx, i, key, fingerprint, "identity.sessions.revoked", false, func(tx pgx.Tx) (any, int, error) {
+		sources := SessionSources
+		if r.Source != "" {
+			sources = []string{r.Source}
+		}
+		var ids []string
+		for after := ""; len(ids) <= maxSessionRevocation; {
+			var page []string
+			last, seen := "", 0
+			rows, e := tx.Query(ctx, `SELECT id,COALESCE(created_by=ANY($3) AND starts_with(description,created_by||' ') AND NOT revoked AND expires_at>clock_timestamp() AND ($4='' OR actor=$4),false)
+FROM cratectl.credentials_list($1,$2,1001)`, i.CredentialHash, after, sources, r.Actor)
+			if e != nil {
+				return nil, 0, e
+			}
+			for rows.Next() {
+				var session bool
+				if e := rows.Scan(&last, &session); e != nil {
+					rows.Close()
+					return nil, 0, e
+				}
+				seen++
+				if session {
+					page = append(page, last)
+				}
+			}
+			rows.Close()
+			if e := rows.Err(); e != nil {
+				return nil, 0, e
+			}
+			ids = append(ids, page...)
+			if seen < 1001 {
+				break
+			}
+			after = last
+		}
+		more := len(ids) > maxSessionRevocation
+		revoked, kept := 0, 0
+		for _, id := range ids[:min(len(ids), maxSessionRevocation)] {
+			// A protected credential fails its own savepoint, not the call.
+			one, e := tx.Begin(ctx)
+			if e != nil {
+				return nil, 0, e
+			}
+			if _, e = one.Exec(ctx, `SELECT state FROM cratectl.credential_revoke($1,$2,clock_timestamp())`, i.CredentialHash, id); e == nil {
+				if e = one.Commit(ctx); e != nil {
+					return nil, 0, e
+				}
+				revoked++
+				continue
+			}
+			if rollback := one.Rollback(ctx); rollback != nil {
+				return nil, 0, rollback
+			}
+			if !errors.Is(credentialError(e), ErrCredentialProtected) {
+				return nil, 0, e
+			}
+			kept++
+		}
+		return map[string]any{"source": r.Source, "actor": r.Actor, "revoked": revoked, "kept": kept, "more": more}, 200, nil
 	})
 	return res, credentialError(e)
 }

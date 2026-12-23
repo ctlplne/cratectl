@@ -52,8 +52,30 @@ role, for at most its `max_session_seconds` (default 8 hours). Each
 challenge is accepted once. An authenticator whose signature counter goes
 backwards is refused, and so is a SCIM-deactivated or downgraded account.
 Remove a passkey under **Passkeys** or with
-`DELETE /api/v1/passkeys/{id}`. Credentials it already issued remain valid
-until they expire or are revoked.
+`DELETE /api/v1/passkeys/{id}`. Sessions it already opened continue: end them
+as below.
+
+## End sessions
+
+Disabling a provider, removing a role mapping or removing a passkey stops new
+sign-ins. Open sessions keep their role until they expire. After a lost
+device, a compromised provider or a role change, end them:
+
+```bash
+echo '{"source": "passkey", "actor": "pat"}' > ./sessions.json
+cratectl --url https://cratectl.example.test --token-file ./admin.token \
+  --method POST --path /api/v1/credentials/sessions/revoke \
+  --idempotency-key lost-laptop-pat-1 --body-file ./sessions.json
+```
+
+`source` is `oidc`, `saml` or `passkey`. Leave out either field to select all.
+The answer counts the sessions `revoked` and `kept`: your own session and the
+last active administrator are kept. When `more` is true, call again with a new
+key. Service credentials are not affected, unless an administrator account
+named `oidc`, `saml` or `passkey` issued them
+([ADR 0238](../adr/0238-end-sign-in-sessions.md)).
+
+A SCIM deactivation or downgrade ends the account's sessions by itself.
 
 ## SAML 2.0
 

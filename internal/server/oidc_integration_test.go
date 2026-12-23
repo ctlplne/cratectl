@@ -136,10 +136,20 @@ connectors:
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"actor":"kilgore"`) || !strings.Contains(w.Body.String(), `"role":"writer"`) {
 		t.Fatal("signed-in session", w.Code, w.Body.String())
 	}
-	// A group the provider does not map yields no credential.
+	// A group the provider does not map yields no credential. A session that
+	// Dex's user already has continues until an administrator ends it.
 	configure(map[string]string{"admins": "admin"}, true)
 	if code, token := signIn(); token != "" || code != 403 {
 		t.Fatal("an unmapped group signed in", code)
+	}
+	if w := mavenHTTP(t, p.s, token, "GET", "/api/v1/session", ""); w.Code != 200 {
+		t.Fatal("an open session ended with its mapping", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/credentials/sessions/revoke", `{"source":"oidc","actor":"kilgore"}`, "Idempotency-Key", "end-kilgore"); w.Code != 200 || !strings.Contains(w.Body.String(), `"revoked":1`) {
+		t.Fatal("end the session", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, token, "GET", "/api/v1/session", ""); w.Code != 401 {
+		t.Fatal("an ended session still answers", w.Code)
 	}
 	// A tenant requiring multi-factor authentication refuses an ID token
 	// whose amr claim reports none (Dex's mock connector sends no amr).

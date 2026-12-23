@@ -19,6 +19,7 @@ import (
 //	POST /api/v1/credentials                 {"actor","role","expires_at","description"}
 //	POST /api/v1/credentials/{id}/revoke     {"grace_seconds"}
 //	POST /api/v1/credentials/{id}/rotate     {"expires_at","grace_seconds"}
+//	POST /api/v1/credentials/sessions/revoke {"source","actor"}
 //
 // Only admins may call them. New tokens appear once, in the response that
 // issues them; replays and listings never include a token.
@@ -38,6 +39,8 @@ func (s *Server) credentialManagement(w http.ResponseWriter, r *http.Request, i 
 		s.listCredentials(w, r, i)
 	case rest == "" && r.Method == http.MethodPost:
 		s.credentialMutation(w, r, i, "", "issue")
+	case len(parts) == 2 && parts[0] == "sessions" && parts[1] == "revoke" && r.Method == http.MethodPost:
+		s.credentialMutation(w, r, i, "", "sessions")
 	case len(parts) == 2 && (parts[1] == "revoke" || parts[1] == "rotate") && r.Method == http.MethodPost:
 		if !store.ValidCredentialID(parts[0]) {
 			respondErr(w, store.ErrNotFound)
@@ -45,7 +48,7 @@ func (s *Server) credentialManagement(w http.ResponseWriter, r *http.Request, i 
 		}
 		s.credentialMutation(w, r, i, parts[0], parts[1])
 	default:
-		fail(w, 405, "method_not_allowed", "List credentials with GET /api/v1/credentials; issue with POST; revoke or rotate with POST /api/v1/credentials/ID/revoke or /rotate.")
+		fail(w, 405, "method_not_allowed", "List credentials with GET /api/v1/credentials; issue with POST; revoke or rotate with POST /api/v1/credentials/ID/revoke or /rotate; end sign-in sessions with POST /api/v1/credentials/sessions/revoke.")
 	}
 	return true
 }
@@ -117,6 +120,13 @@ func (s *Server) credentialMutation(w http.ResponseWriter, r *http.Request, i st
 			return
 		}
 		result, e = s.DB.RevokeCredential(r.Context(), i, key, fp, id, time.Duration(input.Grace)*time.Second)
+	case "sessions":
+		var input store.SessionRevocation
+		if len(data) > 0 && !decodeManagement(data, &input) {
+			respondErr(w, store.ErrCredentialInput)
+			return
+		}
+		result, e = s.DB.RevokeSessions(r.Context(), i, key, fp, input)
 	case "rotate":
 		var input struct {
 			Expires time.Time `json:"expires_at"`

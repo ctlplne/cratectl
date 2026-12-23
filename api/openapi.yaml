@@ -2884,6 +2884,28 @@ paths:
         '401': {description: Current credential required.}
         '403': {description: Tenant administrator required.}
         '409': {description: Idempotency key reused with a different request.}
+  /api/v1/credentials/sessions/revoke:
+    post:
+      operationId: revokeSignInSessions
+      description: "Tenant administrators only (ADR 0238). Ends active sessions that single sign-on, SAML or a passkey issued, at once and in one transaction; source and actor narrow the selection. Service credentials are not selected, except those that an administrator named after a sign-in method issued with a matching description. The caller's own session and the last active admin credential are kept and counted. One call ends at most 1,000 sessions; more is true when others remain. Journaled as identity.sessions.revoked."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                source: {type: string, enum: [oidc, saml, passkey]}
+                actor: {type: string, maxLength: 63}
+      responses:
+        '200': {description: "source, actor, revoked, kept and more."}
+        '400': {description: "Unknown source, invalid actor or missing idempotency key."}
+        '401': {description: Current credential required.}
+        '403': {description: Tenant administrator required.}
+        '409': {description: Idempotency key reuse.}
   /api/v1/credentials/{credential}/revoke:
     parameters:
       - {in: path, name: credential, required: true, schema: {type: string, pattern: '^ctk_[a-f0-9]{32}$'}}

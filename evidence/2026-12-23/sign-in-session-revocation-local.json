@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds these tests",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16, a real cratectld process, stock Dex and Chromium",
+  "passed_plain_and_race": [
+    "TestSignInSessionsEndAcrossTrustChangesAndDaemonRestart",
+    "TestSignInSessionsEndWithinTheCallersAuthority",
+    "TestOIDCSignInWithStockDex",
+    "TestPasskeySignInWithStockChromium",
+    "TestCredentialAdministrationRevokesAndRotatesAcrossClients"
+  ],
+  "results": [
+    "Disabling OIDC and SAML and removing a passkey refused new sessions. Sessions already open continued, also after the daemon was killed and restarted.",
+    "One call ended the sessions of one method, of one account and method, and all that remained. Each ended session was refused on its next request and after another restart.",
+    "A service credential of the same account kept working. Another tenant's session kept working.",
+    "A reader was refused. An administrator who had signed in kept the session the call was made with, and a replay returned the first answer.",
+    "A session that stock Dex opened continued after its group mapping was removed and was refused once ended."
+  ],
+  "first_failures": [
+    "The first query compared a missing issuer and returned NULL, so the call answered 503. The query now treats it as no session.",
+    "The first test named a passkey with an ID that is not base64url and got 404. The test was wrong."
+  ],
+  "limits": [
+    "Not yet run on Linux.",
+    "In the process journey the OIDC, SAML and passkey sessions were opened through the store, not by an identity provider or authenticator. Only OIDC was also ended after a stock provider sign-in.",
+    "The limit of 1,000 sessions per call and the more answer were not exercised.",
+    "The console does not offer the action.",
+    "A service credential is selected too if an administrator named after a sign-in method issued it with a matching description (ADR 0238)."
+  ]
+}
