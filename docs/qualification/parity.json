@@ -29309,10 +29309,11 @@
       "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
-        "evidence/2026-12-21/mcp-integration-93c418a-local.json"
+        "evidence/2026-12-21/mcp-integration-93c418a-local.json",
+        "evidence/2026-12-23/contested-publication-local.json"
       ],
-      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification. At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The restricted generic fixture published bytes, withheld pending content, recorded an approval and read back the original bytes after two daemon stops and a delete and restore cycle. Evidence before the history reset is historical only.",
-      "next_action": "Cover interrupted writes and simultaneous publication of conflicting bytes across independent hosts."
+      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification. At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The restricted generic fixture published bytes, withheld pending content, recorded an approval and read back the original bytes after two daemon stops and a delete and restore cycle. Evidence before the history reset is historical only. On 2026-12-23 two daemons with separate object directories, one database and one bucket received conflicting bytes for the same new path at the same moment, locally, plain and race: one won and both served its bytes. An upload cut off by a node's death left the path free.",
+      "next_action": "Review against an accepted campaign that ran the contested and interrupted publication steps of TestClusterNodesShareStateFailOverAndRecover. Repeat them on independent hosts."
     },
     {
       "id": "STATE.IDEMPOTENCY",

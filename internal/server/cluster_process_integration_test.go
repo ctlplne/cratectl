@@ -7,6 +7,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"math/rand"
 	"net"
 	"net/http"
@@ -16,6 +19,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -45,6 +49,9 @@ type clusterNode struct {
 // publication fails closed on every node while locally held content stays
 // served and unheld content is refused, and both recover when it returns,
 // without restart.
+//
+// Conflicting publications of one path through both nodes at the same moment
+// leave one winner, and an upload cut off by a node's death leaves nothing.
 func TestClusterNodesShareStateFailOverAndRecover(t *testing.T) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
@@ -229,6 +236,91 @@ func TestClusterNodesShareStateFailOverAndRecover(t *testing.T) {
 	first := page.Items[0].Path
 	if code, body = call(b, "GET", "/api/v1/repositories/files/artifacts?limit=1&cursor="+url.QueryEscape(page.Next), nil); code != 200 || json.Unmarshal(body, &page) != nil || len(page.Items) != 1 || page.Items[0].Path == first {
 		t.Fatal("cursor continued on B", code, string(body))
+	}
+
+	// Different bytes for one new path reach both nodes at the same moment.
+	// One publication wins and both nodes serve its bytes. The same bytes
+	// from both sides are no conflict.
+	put := func(n *clusterNode, path string, body io.Reader, size int) (int, error) {
+		request, err := http.NewRequest("PUT", n.url+"/r/files/"+path, body)
+		if err != nil {
+			return 0, err
+		}
+		request.ContentLength = int64(size)
+		request.Header.Set("Authorization", "Bearer "+admin)
+		client := &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
+		response, err := client.Do(request)
+		if err != nil {
+			return 0, err
+		}
+		response.Body.Close()
+		return response.StatusCode, nil
+	}
+	nodes := []*clusterNode{a, b}
+	wins := map[string]int{}
+	for round := range 20 {
+		same := round%5 == 4
+		path := fmt.Sprintf("race/file-%d.bin", round)
+		bodies := [][]byte{payload(100 + round), payload(200 + round)}
+		if same {
+			bodies[1] = bodies[0]
+		}
+		var codes [2]int
+		var failures [2]error
+		var both sync.WaitGroup
+		begin := make(chan struct{})
+		for i := range nodes {
+			both.Go(func() {
+				<-begin
+				codes[i], failures[i] = put(nodes[i], path, bytes.NewReader(bodies[i]), len(bodies[i]))
+			})
+		}
+		close(begin)
+		both.Wait()
+		winner := 0
+		if codes[0] != 201 {
+			winner = 1
+		}
+		if failures[0] != nil || failures[1] != nil || codes[winner] != 201 || !same && codes[1-winner] != 409 || same && codes[1-winner] >= 300 {
+			t.Fatal("simultaneous publication", round, same, codes, failures)
+		}
+		if !same {
+			wins[nodes[winner].label]++
+		}
+		published[path] = bodies[winner]
+		for _, n := range nodes {
+			if code, body := call(n, "GET", "/r/files/"+path, nil); code != 200 || !bytes.Equal(body, published[path]) {
+				t.Fatal("the nodes disagree about a contested path", round, n.label, code)
+			}
+		}
+	}
+	t.Log("contested paths won by node:", wins)
+
+	// Node A dies while it receives an upload. The path stays free, B
+	// publishes other bytes there, and A serves those once it is back.
+	reader, writer := io.Pipe()
+	interrupted := make(chan error, 1)
+	go func() {
+		_, err := put(a, "interrupted.bin", reader, 1<<20)
+		interrupted <- err
+	}()
+	if _, err := writer.Write(make([]byte, 512<<10)); err != nil {
+		t.Fatal(err)
+	}
+	kill(a)
+	writer.CloseWithError(errors.New("the sender stopped"))
+	if err := <-interrupted; err == nil {
+		t.Fatal("a killed node answered an unfinished upload")
+	}
+	if code, _ := call(b, "GET", "/r/files/interrupted.bin", nil); code != 404 {
+		t.Fatal("an unfinished upload became visible", code)
+	}
+	if code := publish(b, "interrupted.bin", payload(300)); code != 201 {
+		t.Fatal("an unfinished upload kept its path", code)
+	}
+	start(a)
+	if code, body := call(a, "GET", "/r/files/interrupted.bin", nil); code != 200 || !bytes.Equal(body, published["interrupted.bin"]) {
+		t.Fatal("restarted A disagrees about the interrupted path", code)
 	}
 
 	// Node failure: kill A; nothing acknowledged is lost and B carries on.
