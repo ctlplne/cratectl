@@ -242,13 +242,24 @@
       "conclusion": "success",
       "runner_assigned": true,
       "requested_at": "2026-12-23T06:01:20Z"
+    },
+    {
+      "run_id": 51328796015,
+      "candidate": "d1025f4f58658fdd8fe6f5512ad8fc21cba9c8c3",
+      "event": "push",
+      "job_id": 158570405831,
+      "job": "Stock CocoaPods and real PostgreSQL (darwin-arm64)",
+      "conclusion": "cancelled",
+      "runner_assigned": false,
+      "requested_at": "2026-12-23T12:10:20Z"
     }
   ],
-  "dropped": 11,
+  "dropped": 12,
   "assigned": 12,
   "effect": "A dropped job runs no step, and it still makes its commit unacceptable, because every run at a candidate must succeed on its first attempt.",
   "observations": [
-    "A job was also dropped when it was the only one asked for, so asking for one at a time does not explain the drops."
+    "A job was also dropped when it was the only one asked for, so asking for one at a time does not explain the drops.",
+    "At d1025f4f both macOS jobs of the main workflow got a runner. The push also touched a CocoaPods source file, which started that macOS workflow, and its one job got none. The commit therefore cannot be accepted, although no test ran."
   ],
   "linux": "At 182d2886 the ordinary integration pass succeeded on both Linux architectures."
 }
