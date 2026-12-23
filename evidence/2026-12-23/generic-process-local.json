@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this file",
+  "platform": "Linux arm64 container (Ubuntu 24.04), PostgreSQL 16, a real cratectld process, stock curl",
+  "clients": {
+    "curl": "8.5.0"
+  },
+  "passed_plain_three_times": [
+    "TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl"
+  ],
+  "results": [
+    "Hosted: a 48 MiB upload cut off by killing the daemon left no reference and answered 404. Bytes that did not match the client's checksum were refused with 400. The repeated upload was stored and read back exactly.",
+    "A download cut off by killing the daemon was resumed by curl and ended with the exact bytes. Ranges and unchanged files (304) worked, also through a group.",
+    "Proxy: a transfer the source broke off was neither served nor kept. Files fetched whole were served through an outage after another kill. A file never fetched gave 502, and 404 once the source was back.",
+    "Group: members answered in order, a file only in the second member was found, and a group whose first member was down stopped with 502.",
+    "Authorization: a reader could not upload, a restricted file needed a grant directly and through a group, and the grant's withdrawal held after a kill. A denied digest was refused under every name before and after a kill. Another tenant's administrator got nothing."
+  ],
+  "first_failures": [
+    "The test first used POST for a decision; the route takes PUT. No product defect was found."
+  ],
+  "limits": [
+    "Not yet run on macOS, under the race detector or by native Linux CI.",
+    "One host and one server process at a time."
+  ]
+}
