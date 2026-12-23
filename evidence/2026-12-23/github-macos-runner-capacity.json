@@ -292,10 +292,30 @@
       "conclusion": "cancelled",
       "runner_assigned": false,
       "requested_at": "2026-12-23T13:41:36Z"
+    },
+    {
+      "run_id": 51350864644,
+      "candidate": "e2dd5dc430f99c64e2d825c67e5ca7bb07df7117",
+      "event": "workflow_dispatch",
+      "job_id": 158646019085,
+      "job": "Bounded native Go fuzz (darwin-arm64)",
+      "conclusion": "cancelled",
+      "runner_assigned": false,
+      "requested_at": "2026-12-23T14:03:16Z"
+    },
+    {
+      "run_id": 51350864644,
+      "candidate": "e2dd5dc430f99c64e2d825c67e5ca7bb07df7117",
+      "event": "workflow_dispatch",
+      "job_id": 158646019122,
+      "job": "Source and unit (darwin-arm64)",
+      "conclusion": "success",
+      "runner_assigned": true,
+      "requested_at": "2026-12-23T14:03:16Z"
     }
   ],
-  "dropped": 14,
-  "assigned": 14,
+  "dropped": 15,
+  "assigned": 15,
   "effect": "A dropped job runs no step, and it still makes its commit unacceptable, because every run at a candidate must succeed on its first attempt.",
   "observations": [
     "A job was also dropped when it was the only one asked for, so asking for one at a time does not explain the drops.",
