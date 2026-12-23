@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this test",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15, two real cratectld processes",
+  "passed_plain_and_race": [
+    "TestRepeatedChangesHappenOnceAcrossDaemonsAndRestarts"
+  ],
+  "changes": [
+    "create a repository",
+    "grant access",
+    "decide on content",
+    "issue a credential",
+    "end sessions"
+  ],
+  "results": [
+    "Six copies of each change with one key reached two processes at the same moment. Each change happened once, wrote one journal record and gave every copy the same answer. Only one copy of the credential answer carried the token.",
+    "After both processes were killed, a new one gave the same answers and wrote nothing to the journal.",
+    "The key was refused with 409 for other bytes. Another actor and another tenant could use it for their own change."
+  ],
+  "limits": [
+    "Not yet run on Linux.",
+    "Both processes ran on one host.",
+    "Worker jobs and external effects are covered by their own tests."
+  ]
+}

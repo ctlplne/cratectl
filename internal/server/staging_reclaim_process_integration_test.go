@@ -205,6 +205,32 @@ func (f *reclaimProcesses) serve(label string) *exec.Cmd {
 	return nil
 }
 
+// serveBeside starts a second daemon on a free loopback port. It shares the
+// database, object directory and pagination key, and returns its address.
+func (f *reclaimProcesses) serveBeside(label string) (*exec.Cmd, string) {
+	t := f.t
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listen := listener.Addr().String()
+	listener.Close()
+	cmd := f.process(label, append([]string{"serve", "--dev-loopback-http", "--listen", listen, "--public-url", "http://" + listen,
+		"--objects", f.objects, "--pagination-key-file", filepath.Join(f.private, "pagination.key"),
+		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s"}, f.serveArgs...)...)
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if response, err := f.client(time.Second).Get("http://" + listen + "/health/ready"); err == nil {
+			response.Body.Close()
+			if response.StatusCode == http.StatusOK {
+				return cmd, "http://" + listen
+			}
+		}
+	}
+	t.Fatal("the second cratectld process did not become ready; inspect its private log", label)
+	return nil, ""
+}
+
 func (f *reclaimProcesses) worker() *exec.Cmd {
 	label := "cratectld-worker"
 	if f.workers++; f.workers > 1 {

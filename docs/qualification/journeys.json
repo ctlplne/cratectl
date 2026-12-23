@@ -10186,7 +10186,8 @@
         "evidence/2026-11-07/github-fca2d4a-upgrades-checkpoint.json",
         "evidence/2026-11-07/github-fbe3bf9-final-checkpoint.json",
         "evidence/2026-11-07/go-export-portability-development.json",
-        "evidence/2026-10-28/conformance-66bf8ca75a.json"
+        "evidence/2026-10-28/conformance-66bf8ca75a.json",
+        "evidence/2026-12-23/repeated-changes-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10194,7 +10195,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Dedicated tenant-purpose workers execute event projections and exact-byte storage-integrity checks with admission/running budgets, separate lane slots, local round robin, fenced renewable leases, durable retry/cancellation and immutable attempt observations. Real PostgreSQL and two-tenant actual-process API/CLI proof covers crashes, corruption/repair, credential rollover, policy independence, out-of-order activity and source capacity recovery. Full multi-host scheduling, scanners/external adapters, S3, orphan/retrieval/upload reapers, retention, restore, production and full security remain required; storage integrity does not approve content."
+      "limits": "Dedicated tenant-purpose workers execute event projections and exact-byte storage-integrity checks with admission/running budgets, separate lane slots, local round robin, fenced renewable leases, durable retry/cancellation and immutable attempt observations. Real PostgreSQL and two-tenant actual-process API/CLI proof covers crashes, corruption/repair, credential rollover, policy independence, out-of-order activity and source capacity recovery. Full multi-host scheduling, scanners/external adapters, S3, orphan/retrieval/upload reapers, retention, restore, production and full security remain required; storage integrity does not approve content. On 2026-12-23 two daemons received six simultaneous copies of each of five kinds of change with one key, locally, plain and race: each happened and was journaled once, and the answers survived a kill of both.",
+      "next_action": "Review against an accepted campaign that ran TestRepeatedChangesHappenOnceAcrossDaemonsAndRestarts. Cover external effects."
     },
     {
       "id": "J.STATE.OUTBOX",
