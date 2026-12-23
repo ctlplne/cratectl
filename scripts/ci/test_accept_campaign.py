@@ -405,12 +405,12 @@ class CampaignAcceptance(unittest.TestCase):
                 acceptance.validate_portable_pairs(pairs, runners)
 
     def test_catalog_covers_every_existing_native_job_template(self):
-        expected = {'main': 10, 'go': 2, 'jvm': 8, 'oci': 2, 'upgrades': 2, 'portable': 2, 'library': 2, 'browser': 3,
+        expected = {'main': 9, 'go': 2, 'jvm': 8, 'oci': 2, 'upgrades': 2, 'portable': 2, 'library': 2, 'browser': 3,
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
                     'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2, 'assurance': 2}
-        self.assertEqual(sum(expected.values()), 76)
+        self.assertEqual(sum(expected.values()), 75)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -650,14 +650,37 @@ class CampaignAcceptance(unittest.TestCase):
         for spec in jobs('main').values():
             if spec['kind'] != 'source':
                 continue
-            if spec['platform'][1] == 'macOS':
-                acceptance.check_log(b'', spec, Scanner())
-                continue
+            self.assertEqual(spec['platform'][1], 'Linux')
             acceptance.check_log(line * 2, spec, Scanner())
             acceptance.check_log(b'', spec, Source())
             for count in (0, 1, 3):
                 with self.assertRaises(EvidenceError):
                     acceptance.check_log(line * count, spec, Scanner())
+
+    def test_one_macos_job_proves_the_unit_and_fuzz_checks(self):
+        text = (ROOT / '.github/workflows/ci.yml').read_text()
+        self.assertEqual(text.count('runner: macos-15'), 1)
+        source_job = text[text.index('\n  source:\n'):text.index('\n  fuzz:\n')]
+        self.assertIn('runner: macos-15', source_job)
+        self.assertIn("""      - name: Exercise every checked-in fuzz target on this native runner
+        if: runner.os == 'macOS'
+        run: python3 scripts/ci/fuzz_go.py
+""", source_job)
+        macos = {name: spec for name, spec in jobs('main').items() if spec['platform'][1] == 'macOS'}
+        self.assertEqual(list(macos), ['Source and unit (darwin-arm64)'])
+        spec = macos['Source and unit (darwin-arm64)']
+        linux = jobs('main')
+        self.assertEqual(spec['required'], linux['Source and unit (arm64)']['required']
+                         + linux['Bounded native Go fuzz (arm64)']['required'])
+        source = Source()
+        count = str(source.inventory['fuzz_targets'])
+        log = (f'2026-12-23T17:00:00Z Native Darwin arm64: {count} Go fuzz targets, 5 seconds each\n'
+               f'2026-12-23T17:05:00Z PASS: {count} bounded native Go fuzz targets\n')
+        acceptance.check_log(log.encode(), spec, source)
+        for raw in ['', log.splitlines()[0], log.splitlines()[1], log.replace('Darwin arm64', 'Linux aarch64'),
+                    log.replace(count, '1')]:
+            with self.subTest(raw=raw[-80:]), self.assertRaises(EvidenceError):
+                acceptance.check_log(raw.encode(), spec, source)
 
     def test_cocoapods_macos_log_names_every_candidate_journey_once(self):
         source = Source()

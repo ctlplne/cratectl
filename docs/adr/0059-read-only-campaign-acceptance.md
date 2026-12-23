@@ -75,3 +75,12 @@ The strengthened job also accepts the actual complete c1seven-workflow campaign,
 29native jobs/22safe87reports, in run42383991192. Original hashes match independent
 retained data. See `evidence/2026-11-07/github-c1f40f3-checkpoint.json`. No native
 test restart or new product/readiness inference.
+
+## One macOS job (2026-12-23)
+
+GitHub gave a runner to 18 of the 40 macOS jobs recorded in
+`evidence/2026-12-23/github-macos-runner-capacity.json`. The main workflow asked
+for two, and eight campaigns in a row lost at least one. The macOS unit job now
+also runs the fuzz targets, so a candidate needs one macOS runner. Both sets of
+steps are still required, the log must still show the whole fuzz inventory on
+macOS, and every run must still succeed on its first attempt.

@@ -69,9 +69,15 @@ def jobs(family, schema=17, requirement_portability=False):
              'Exercise narrow secret-rule exceptions with synthetic fixtures', 'Prepare bounded security evidence summary'],
             'ci-summary-security', 'security')
         for arch in PLATFORMS:
-            add('Source and unit (' + arch + ')', arch, ['Build, unit, race and lint', 'npm dependency audit'], kind='source')
-            add('Bounded native Go fuzz (' + arch + ')', arch,
-                ['Exercise every checked-in fuzz target on this native runner'], kind='fuzz')
+            checks = ['Build, unit, race and lint', 'npm dependency audit']
+            fuzz = ['Exercise every checked-in fuzz target on this native runner']
+            if arch == 'darwin-arm64':
+                # One macOS job runs both checks, because GitHub often has no
+                # second runner. The fuzz inventory is read from its log.
+                add('Source and unit (' + arch + ')', arch, checks + fuzz, kind='fuzz')
+                continue
+            add('Source and unit (' + arch + ')', arch, checks, kind='source')
+            add('Bounded native Go fuzz (' + arch + ')', arch, fuzz, kind='fuzz')
     for arch in ('amd64', 'arm64'):
         if family == 'main':
             required = ['Real PostgreSQL integration and timing', 'Real PostgreSQL integration with Go race detector',

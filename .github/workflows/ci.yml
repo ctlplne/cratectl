@@ -46,7 +46,8 @@ jobs:
       group: cratectl-ci-source-${{ github.ref }}-${{ matrix.arch }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
       # Bind main jobs to their source so newer pushes cannot replace pending work.
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-    timeout-minutes: 30
+    # The macOS job also runs the fuzz targets, in about ten minutes.
+    timeout-minutes: 45
     name: Source and unit (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     strategy:
@@ -109,6 +110,11 @@ jobs:
           go test -race -tags sandbox_tools -count=1 -v -run '^TestScannerSandboxRunsStockAnalyzers$' ./cmd/cratectl
       - name: npm dependency audit
         run: npm audit --prefix web --audit-level=high --ignore-scripts
+      # GitHub gives a macOS runner to fewer than half of the jobs that ask.
+      # One job runs both macOS checks, so a commit needs one runner, not two.
+      - name: Exercise every checked-in fuzz target on this native runner
+        if: runner.os == 'macOS'
+        run: python3 scripts/ci/fuzz_go.py
 
   fuzz:
     needs: changes
@@ -128,8 +134,6 @@ jobs:
             runner: ubuntu-24.04
           - arch: arm64
             runner: ubuntu-24.04-arm
-          - arch: darwin-arm64
-            runner: macos-15
     steps:
       - uses: actions/checkout@v7
         with:
