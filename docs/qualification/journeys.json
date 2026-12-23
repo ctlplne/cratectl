@@ -8761,7 +8761,8 @@
         "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
         "evidence/2026-12-21/credentials-7f7b1b9-review.json",
         "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
-        "evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json"
+        "evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json",
+        "evidence/2026-12-23/credential-concurrency-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8769,10 +8770,10 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified subset: dedicated empty native database initialization, durable private preparation and atomic first tenant/credentials/audit/receipt, actual initializer kill/resume, config-only runtime, verified local TLS and stock npm first publish/review/approval/install/restart/denial. Strict certificate regression retained. Operator supplies database/login and clients. Full console, production packaging/offline bundle, cratectl TLS/trust configuration, own service-token lifecycle and identity-provider integration, native platforms and broad product qualification remain required. Review of 7f7b1b9 on 2026-12-21. Service credential issuance, private output, permission checks, grant revocation and replacement are exercised by the stock client. The original installation records cover a separate bootstrap and recovery path. The prior installation evidence does not by itself establish end-to-end service-token recovery across interrupted rotation, config-file replacement and daemon restart, or qualification of the remaining installation and external reference cases. Local 25c78191 repeated the current CLI and stock hf service-credential journey, including authorization on another server sharing PostgreSQL. At d7a003e4 the real CLI and HTTPS daemon recovered a lost rotation response, verified a staged private configuration and changed readers across two restarts on local PostgreSQL, in ordinary and race integration.",
+      "limits": "Verified subset: dedicated empty native database initialization, durable private preparation and atomic first tenant/credentials/audit/receipt, actual initializer kill/resume, config-only runtime, verified local TLS and stock npm first publish/review/approval/install/restart/denial. Strict certificate regression retained. Operator supplies database/login and clients. Full console, production packaging/offline bundle, cratectl TLS/trust configuration, own service-token lifecycle and identity-provider integration, native platforms and broad product qualification remain required. Review of 7f7b1b9 on 2026-12-21. Service credential issuance, private output, permission checks, grant revocation and replacement are exercised by the stock client. The original installation records cover a separate bootstrap and recovery path. The prior installation evidence does not by itself establish end-to-end service-token recovery across interrupted rotation, config-file replacement and daemon restart, or qualification of the remaining installation and external reference cases. Local 25c78191 repeated the current CLI and stock hf service-credential journey, including authorization on another server sharing PostgreSQL. At d7a003e4 the real CLI and HTTPS daemon recovered a lost rotation response, verified a staged private configuration and changed readers across two restarts on local PostgreSQL, in ordinary and race integration. On 2026-12-23 two servers sharing one database handled simultaneous rotations and mutual administrator revocation locally, plain and race: one rotation won, one token was returned, and one administrator always remained.",
       "scope_boundary": "Issue/manage credentials authorizing cratectl operations only; protect local credential files and consume external secret references. No external credential issuer, vault or rotation platform.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "next_action": "Replay the lost-response journey on native Linux. Exercise concurrent rotations and complete first-use and deployment coverage."
+      "next_action": "Replay the lost-response and simultaneous-change journeys on native Linux. Complete first-use and deployment coverage."
     },
     {
       "id": "J.AUTH.ROTATION",
