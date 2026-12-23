@@ -64,6 +64,13 @@ the socket connects to a checked IP, and HTTPS verifies the original hostname
 using the host's configured CA trust. An existing connection stays bound to its
 already checked IP. Environment HTTP proxies are not used.
 
+A source's 404 is remembered for `negative_seconds`. It also ends the stale
+window of bytes the source served before, so a file the source removed is not
+served again during an outage. A client can demand a recheck with
+`Cache-Control: max-age=0` or `no-cache`, as pip does. If the source fails for a
+transient reason, the 404 stands until its original time ends. After that, or
+when the source refuses the request, the proxy and its groups stop with an error.
+
 The default freshness/negative/stale values are zero when omitted, so specify the
 windows you want. Current validation allows freshness through one day, negative
 caching through one hour and stale windows through seven days. These are initial

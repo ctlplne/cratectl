@@ -41,6 +41,10 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[DEFECT.0256](evidence/2026-12-23/remembered-absence-local.json).** A file its origin had removed could be
+  served again when a client demanded a recheck during an outage. Every
+  earlier candidate has this. Repaired and passed locally; Linux remains.
+  The campaign at `a3cf2c18` failed on one test fixture (DEFECT.0257).
 - **[Source rules](evidence/2026-12-23/source-rules-local.json).** Remembered 404s, stale windows, member order
   and reserved names held through an outage and two daemon kills. Passed
   locally with stock curl; Linux remains.

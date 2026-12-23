@@ -63,6 +63,10 @@ func recoveryOrigin(t *testing.T, bodies map[string][]byte, archive string) (str
 	return origin.URL, mode
 }
 
+// recoveryNegative outlasts the one second for which the proxies remember an
+// origin's 404. Until then a group may still rely on that answer.
+const recoveryNegative = 1200 * time.Millisecond
+
 // recoveryRepositories creates a hosted repository, a proxy of the origin and
 // two groups of both on a daemon: one reserves greeter for the hosted member.
 func recoveryRepositories(t *testing.T, f *reclaimProcesses, format string, settings store.RepositorySettings) {
@@ -185,12 +189,14 @@ func TestNPMSurviveDaemonRestartAndInterruptedTransfers(t *testing.T) {
 	both := map[string]string{"words": module, "greeter": greeter}
 	install(true, "after the origin recovered", "all", both)
 	install(true, "a merged name while the origin is up", "merged", both)
+	remembered := time.Now().Add(recoveryNegative)
 
 	_ = serve.Process.Kill()
 	_ = serve.Wait()
 	mode.Store(2)
 	f.serve("cratectld-npm-restarted")
 	install(true, "after the restart with the origin down", "all", both)
+	time.Sleep(time.Until(remembered))
 	install(false, "an unreserved name with the origin down", "merged", map[string]string{"greeter": greeter})
 	if out, err := run(f.admin, "pkgs", source("1.0.0", "module.exports = 'replaced'\n"), "publish"); err == nil {
 		t.Fatal("a published version was replaced after the restart", out)
@@ -297,12 +303,14 @@ func TestPyPISurviveDaemonRestartAndInterruptedTransfers(t *testing.T) {
 	both := map[string][]byte{wordsFile: words, greeterFile: greeter}
 	download(true, "after the origin recovered", "all", both)
 	download(true, "a merged name while the origin is up", "merged", both)
+	remembered := time.Now().Add(recoveryNegative)
 
 	_ = serve.Process.Kill()
 	_ = serve.Wait()
 	mode.Store(2)
 	f.serve("cratectld-pypi-restarted")
 	download(true, "after the restart with the origin down", "all", both)
+	time.Sleep(time.Until(remembered))
 	download(false, "an unreserved name with the origin down", "merged", map[string][]byte{greeterFile: greeter})
 	if out, err := upload("1.0.0", "value = 'replaced'\n"); err == nil {
 		t.Fatal("a published version was replaced after the restart", out)

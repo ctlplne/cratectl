@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15",
+  "first_failure": {
+    "campaign": "a3cf2c18b499ac5d79b27d871639880cf3db061e, CI run 51267985960, attempt 1",
+    "job": "Real PostgreSQL and stock clients (arm64), plain pass: 788 passed, 1 failed",
+    "test": "TestNPMSurviveDaemonRestartAndInterruptedTransfers: npm installed an unreserved name from the merged group with the origin down.",
+    "cause": "The fixture. The proxy remembers a 404 for one second, and the killed daemon was back within it. With the time set to 60 seconds the install succeeded 6 of 6 times. With the test waiting until the time was over it was refused 12 of 12 times."
+  },
+  "found_while_diagnosing": "pip was refused 6 of 6 times with the 60-second setting, unlike npm. pip demands a recheck with every index request. When that recheck failed during the outage, the proxy forgot the 404 and acted as in an outage with a stale copy.",
+  "product_defect": [
+    "A file the origin had served and then removed was served again with 200 when a client demanded a recheck during an outage, within the remaining time of the 404. The tested proxy had a stale window. The code shows the same without one, because the 404 itself set the time.",
+    "A PyPI group answered 404 for a package that its hosted member had."
+  ],
+  "repair": "A 404 ends the stale window. A demanded recheck that fails for a transient reason within the time of a 404 leaves the 404 and its time as they were. Any other failure, or the end of the time, still fails closed.",
+  "regression_test": "TestRememberedAbsenceSurvivesAFailedRecheck (generic, Maven, npm and PyPI): fails on the previous code with the removed bytes, passes 3 of 3 times under the race detector.",
+  "limits": [
+    "Not yet run on Linux.",
+    "A row stored by an earlier release keeps its window for at most the hour that negative_seconds allows.",
+    "Other formats share this code but have no journey of their own for it."
+  ]
+}

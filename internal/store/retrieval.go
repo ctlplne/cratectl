@@ -230,6 +230,17 @@ type RetrievalResult struct {
 	VCS               *VCSMirror
 }
 
+// keepAbsence returns a retrieval to its remembered 404 when a recheck that a
+// client demanded failed for a transient reason within that 404's own time.
+// The row still holds the 404 while its lease is live. Failing it instead
+// would open the stale window to bytes the origin had already removed, or
+// hide a group's other members. The time is not extended.
+func keepAbsence(ctx context.Context, tx pgx.Tx, repo Repository, lease Retrieval, sequence int64) (bool, error) {
+	tag, e := tx.Exec(ctx, `UPDATE cratectl.retrievals SET state='negative',lease_until='epoch',changed_at=clock_timestamp(),change_sequence=$6,validation_generation=CASE WHEN $5 THEN generation ELSE validation_generation END WHERE repository=$1 AND path=$2 AND state='fetching' AND generation=$3 AND lease_token=$4 AND lease_until>clock_timestamp() AND last_error='' AND (last_status=404 OR $5 AND last_status=410) AND fresh_until>clock_timestamp()`,
+		lease.Repository, lease.Path, lease.Generation, lease.Token, repo.Format == GitLFSFormat, sequence)
+	return e == nil && tag.RowsAffected() == 1, e
+}
+
 func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retrieval, result RetrievalResult) error {
 	var rejectedPublication error
 	e := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
@@ -495,6 +506,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 		var replacement *referenceReplacement
 		fresh := result.FreshSeconds
 		stale := result.StaleSeconds
+		remembered := false
 		if (result.Status == 200 || (result.Status == 304 && result.OCI != nil)) && result.Failure == "" {
 			if repo.Format == "oci" && result.OCI == nil {
 				return ErrConflict
@@ -576,6 +588,8 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				return ErrConflict
 			}
 		} else if (result.Status == 404 || repo.Format == GitLFSFormat && result.Status == 410) && result.Failure == "" {
+			// The origin says the path is gone, which ends any stale window
+			// for bytes held from before.
 			state = "negative"
 			fresh = result.FreshSeconds
 			stale = 0
@@ -603,16 +617,26 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			if result.Failure == "" {
 				return errors.New("failure classification required")
 			}
+			if result.Failure == "transient_upstream_failure" {
+				if remembered, e = keepAbsence(ctx, tx, repo, lease, sequence); e != nil {
+					return e
+				}
+				if remembered {
+					state = "negative"
+				}
+			}
 		}
 		// Older LFS negatives collapsed a remote deletion into a 404. Bind new
 		// negatives to the generation that verified the exact remote status.
 		validated := state == "ready" || repo.Format == GitLFSFormat && state == "negative"
-		tag, e := tx.Exec(ctx, `UPDATE cratectl.retrievals SET state=$1,lease_until='epoch',fresh_until=now()+make_interval(secs=>$2),stale_until=CASE WHEN $3::int<0 THEN stale_until ELSE now()+make_interval(secs=>($2+$3)) END,etag=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $4 WHEN $1='ready' AND $4<>'' THEN $4 ELSE etag END,modified=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $5 WHEN $1='ready' AND $5<>'' THEN $5 ELSE modified END,last_status=$6,last_error=$7,source_fresh_seconds=CASE WHEN $1='ready' THEN $2 ELSE source_fresh_seconds END,source_stale_seconds=CASE WHEN $1='ready' THEN $3 ELSE source_stale_seconds END,changed_at=clock_timestamp(),change_sequence=$10,validation_root=CASE WHEN $13 THEN path ELSE validation_root END,validation_generation=CASE WHEN $13 THEN generation ELSE validation_generation END WHERE repository=$8 AND path=$9 AND state='fetching' AND generation=$11 AND lease_token=$12 AND lease_until>clock_timestamp()`, state, fresh, stale, result.ETag, result.Modified, result.Status, result.Failure, lease.Repository, lease.Path, sequence, lease.Generation, lease.Token, validated)
-		if e != nil {
-			return e
-		}
-		if tag.RowsAffected() != 1 {
-			return ErrLeaseLost
+		if !remembered {
+			tag, e := tx.Exec(ctx, `UPDATE cratectl.retrievals SET state=$1,lease_until='epoch',fresh_until=now()+make_interval(secs=>$2),stale_until=CASE WHEN $3::int<0 THEN stale_until WHEN $1='negative' THEN now() ELSE now()+make_interval(secs=>($2+$3)) END,etag=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $4 WHEN $1='ready' AND $4<>'' THEN $4 ELSE etag END,modified=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $5 WHEN $1='ready' AND $5<>'' THEN $5 ELSE modified END,last_status=$6,last_error=$7,source_fresh_seconds=CASE WHEN $1='ready' THEN $2 ELSE source_fresh_seconds END,source_stale_seconds=CASE WHEN $1='ready' THEN $3 ELSE source_stale_seconds END,changed_at=clock_timestamp(),change_sequence=$10,validation_root=CASE WHEN $13 THEN path ELSE validation_root END,validation_generation=CASE WHEN $13 THEN generation ELSE validation_generation END WHERE repository=$8 AND path=$9 AND state='fetching' AND generation=$11 AND lease_token=$12 AND lease_until>clock_timestamp()`, state, fresh, stale, result.ETag, result.Modified, result.Status, result.Failure, lease.Repository, lease.Path, sequence, lease.Generation, lease.Token, validated)
+			if e != nil {
+				return e
+			}
+			if tag.RowsAffected() != 1 {
+				return ErrLeaseLost
+			}
 		}
 		data := map[string]any{"repository": lease.Repository, "path": lease.Path, "generation": lease.Generation, "state": state, "upstream_status": result.Status, "failure": result.Failure, "source_revision": lease.SourceRevision}
 		if result.Object != nil {

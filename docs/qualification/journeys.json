@@ -8119,7 +8119,8 @@
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-23/source-rules-local.json"
+        "evidence/2026-12-23/source-rules-local.json",
+        "evidence/2026-12-23/remembered-absence-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8127,7 +8128,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. DEFECT.0256, found on 2026-12-23, is repaired: a removed file could return from the cache when a client demanded a recheck during an outage. The repair has run on macOS only.",
       "next_action": "Review against an accepted campaign that ran TestSourceRulesHoldAcrossOutagesAndDaemonRestarts, together with the native formats' own journeys for this rule."
     },
     {
@@ -8139,7 +8140,8 @@
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-23/source-rules-local.json"
+        "evidence/2026-12-23/source-rules-local.json",
+        "evidence/2026-12-23/remembered-absence-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8147,7 +8149,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. DEFECT.0256, found on 2026-12-23, is repaired: a removed file could return from the cache when a client demanded a recheck during an outage. The repair has run on macOS only.",
       "next_action": "Review against an accepted campaign that ran TestSourceRulesHoldAcrossOutagesAndDaemonRestarts, together with the native formats' own journeys for this rule."
     },
     {
