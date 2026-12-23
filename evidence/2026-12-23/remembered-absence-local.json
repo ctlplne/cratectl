@@ -30,5 +30,6 @@
       "TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer: the run did not name micromamba.",
       "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage and TestSwiftSurviveDaemonRestartAndInterruptedPublication: only their Xcode steps, which cannot run on this Mac."
     ]
-  }
+  },
+  "later_finding": "The race pass on amd64 also failed TestPyPISurviveDaemonRestartAndInterruptedTransfers once. GitHub used a newer pip. pip 26.1.2 sends max-age=0 with every index request, and pip 26.2.2 sends no Cache-Control, so it met the same one-second race as npm. The headers were captured; the failure itself was not reproduced in 33 runs of the old commit on a slower Linux container. The journey now waits until that second is over."
 }
