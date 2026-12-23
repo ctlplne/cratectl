@@ -4,7 +4,7 @@
 import argparse,datetime,gzip,hashlib,io,json,os,secrets,subprocess,tarfile,time,urllib.parse,urllib.request,uuid,zipfile
 from pathlib import Path
 from qualification_contract import candidate_binary_directory, candidate_artifact_names
-from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT
+from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT, reviewed_check_count
 from bounded_client import run_owned_client
 parser=argparse.ArgumentParser();parser.add_argument('--require-clean-build',action='store_true');parser.add_argument('--serve',action='store_true');parser.add_argument('--binary-directory',type=Path,help='Owned candidate binary directory; defaults to bin without replacing active primary binaries');parser.add_argument('--workflow',choices=['all', *CONSOLE_FOCUSED_SPECS],default='all',help='Run the complete console or a selected real database/browser journey');args=parser.parse_args()
 ROOT=Path(__file__).resolve().parents[1];os.chdir(ROOT);RUN=uuid.uuid4().hex[:10];PRIVATE=ROOT/'.private/console-conformance'/RUN;PRIVATE.mkdir(parents=True,mode=0o700);PRIVATE.chmod(0o700)
@@ -208,6 +208,8 @@ try:
             except Exception:time.sleep(.05)
         else:raise AssertionError('restarted registry readiness timeout')
         second=list_request(first['next']);check('actual registry restart preserves key and accepts the earlier opaque cursor',key_file.read_bytes()==key_bytes and len(second['items'])==1 and second['items'][0]['name']!=first['items'][0]['name'])
+    # A clean build adds one check of its own.
+    if args.workflow=='all'and len(checks)!=reviewed_check_count('CONSOLE_CHECKS')-(not args.require_clean_build):raise AssertionError(f'{len(checks)} checks passed; review CONSOLE_CHECKS in scripts/ci/campaign_reports.py')
     result['status']='passed'
 except KeyboardInterrupt:
     result['status']='manual-review-stopped'if args.serve else'failed'

@@ -4,7 +4,7 @@ import argparse,base64,csv,datetime,hashlib,io,json,os,platform,re,shutil,subpro
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as XML
 from pathlib import Path
-from qualification_contract import candidate_binary_directory, candidate_artifact_names
+from qualification_contract import candidate_binary_directory, candidate_artifact_names, reviewed_check_count
 from bounded_client import run_owned_client
 from maven_mirror import maven_mirror_arguments
 parser=argparse.ArgumentParser(description='Baseline format campaign or an explicitly selected extended stock-client profile.')
@@ -1053,6 +1053,8 @@ try:
   public_nuget(sys.modules[__name__])
  for name,fn in [('generic',generic),('npm',npm),('npmproxy',npmproxy),('pypi',pypi),('pypiproxy',pypiproxy),('oci',oci),('ociproxy',ociproxy),('maven',maven),('proxy',proxy),('sourceconfig',sourceconfig),('nuget',nuget)]:
   if mode in ('all',name):fn()
+ # A clean build adds two checks of its own.
+ if mode=='all'and len(checks)!=reviewed_check_count('CONFORMANCE_CHECKS')-(0 if args.require_clean_build else 2):raise AssertionError(f'{len(checks)} checks passed; review CONFORMANCE_CHECKS in scripts/ci/campaign_reports.py')
  result['status']='passed';print(f'PASS: {len(checks)} assertions; native mode {mode}')
 except Exception as error:
  result['status']='failed';result['failure']=str(error);print('FAIL:',error);raise

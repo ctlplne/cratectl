@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 from qualification_contract import CURRENT_SCHEMA, candidate_artifact_names, candidate_binary_directory, validate_historical_build, dotnet_sdk_pin
-from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT, native_database_passwords
+from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT, native_database_passwords, reviewed_check_count
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -145,6 +145,14 @@ class CandidateArtifacts(unittest.TestCase):
                 validate_historical_build(metadata({**values, key: value}), source, 'linux', 'amd64')
         with self.assertRaises(ValueError):
             validate_historical_build('', source, 'linux', 'amd64')
+
+    def test_suites_and_verifier_share_one_reviewed_check_count(self):
+        sys.path.append(str(ROOT/'scripts/ci'))
+        import campaign_reports
+        for name in ('CONSOLE_CHECKS', 'CONFORMANCE_CHECKS'):
+            self.assertEqual(reviewed_check_count(name), getattr(campaign_reports, name))
+        with self.assertRaises(ValueError):
+            reviewed_check_count('BROWSER_CHECKS')
 
     def test_active_default_and_explicit_candidate_precedence(self):
         with patch.dict(os.environ, {}, clear=True):

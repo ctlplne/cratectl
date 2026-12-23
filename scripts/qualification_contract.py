@@ -89,3 +89,15 @@ def candidate_binary_directory(override=None):
 def candidate_artifact_names():
     root = Path(__file__).resolve().parents[1]
     return [str((candidate_binary_directory() / name).relative_to(root)) for name in ['cratectld', 'cratectl']]
+
+
+def reviewed_check_count(name):
+    """The number of checks the campaign verifier requires of a suite in CI.
+
+    The suites compare themselves with it, so a check that was added or lost
+    without review fails there and not hours later at acceptance."""
+    text = (Path(__file__).resolve().parent / 'ci/campaign_reports.py').read_text()
+    found = re.findall(rf'^{name} = (\d+)$', text, re.MULTILINE)
+    if len(found) != 1:
+        raise ValueError(f'{name} is not one reviewed number')
+    return int(found[0])
