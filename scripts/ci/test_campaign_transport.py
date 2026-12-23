@@ -9,7 +9,7 @@ import unittest
 from urllib.error import HTTPError
 import zipfile
 
-from campaign_transport import (EvidenceError, GitHubEvidenceClient, JSON_BYTES,
+from campaign_transport import (EvidenceError, GitHubEvidenceClient, JSON_BYTES, REQUESTS,
                                 artifact_json, strict_json)
 
 
@@ -127,12 +127,12 @@ class CampaignTransport(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, '^response_byte_limit$'):
             client.get('jobs/1/logs')
         client = GitHubEvidenceClient('owned', Opener([]))
-        client.requests = 200
+        client.requests = REQUESTS
         with self.assertRaisesRegex(EvidenceError, '^request_limit$'):
             client.get('jobs/1/logs')
         opener = Opener([HTTPError('owned', 302, 'found', {'Location': 'https://owned.actions.githubusercontent.com/a'}, io.BytesIO())])
         client = GitHubEvidenceClient('owned', opener)
-        client.requests = 199
+        client.requests = REQUESTS - 1
         with self.assertRaisesRegex(EvidenceError, '^request_limit$'):
             client.get('jobs/1/logs', redirect=True)
         self.assertEqual(len(opener.requests), 1)

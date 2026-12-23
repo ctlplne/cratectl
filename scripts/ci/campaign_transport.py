@@ -15,6 +15,10 @@ REPOSITORY = 'ctlplne/cratectl'
 JSON_BYTES = 2 << 20
 LOG_BYTES = 32 << 20
 TOTAL_BYTES = 256 << 20
+# The verifier admits at most 32 runs, 100 jobs and as many artifacts: two run
+# lists, a job and an artifact list per run, and a redirected download, which
+# is two requests, for each log and artifact.
+REQUESTS = 2 + 2 * 32 + 2 * 100 + 2 * 100
 
 
 class EvidenceError(ValueError):
@@ -119,7 +123,7 @@ class GitHubEvidenceClient:
     def get(self, route, maximum=JSON_BYTES, redirect=False):
         require(isinstance(route, str) and re.fullmatch(r'(?:runs\?head_sha=[a-f0-9]{40}&per_page=100|runs/[1-9][0-9]{0,17}/(?:jobs|artifacts)\?per_page=100|artifacts/[1-9][0-9]{0,17}/zip|jobs/[1-9][0-9]{0,17}/logs)', route), 'api_route')
         self.requests += 1
-        require(self.requests <= 200 and self.clock() < self.deadline, 'request_limit')
+        require(self.requests <= REQUESTS and self.clock() < self.deadline, 'request_limit')
         req = request.Request('https://api.github.com/repos/' + REPOSITORY + '/actions/' + route,
                               headers={'Authorization': 'Bearer ' + self.token,
                                        'Accept': 'application/vnd.github+json',
@@ -143,7 +147,7 @@ class GitHubEvidenceClient:
                 # A fresh request carries no Authorization/cookie/header from
                 # the GitHub API, even though the API supplied the signed URL.
                 self.requests += 1
-                require(self.requests <= 200 and self.clock() < self.deadline, 'request_limit')
+                require(self.requests <= REQUESTS and self.clock() < self.deadline, 'request_limit')
                 response = self.opener.open(request.Request(location, headers={'User-Agent': 'cratectl-campaign-acceptance'}), timeout=15)
             with response:
                 require(response.status == 200, 'api_status')
