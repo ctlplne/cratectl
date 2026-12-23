@@ -64,10 +64,18 @@ type SweepItem struct {
 }
 
 const sweepItemColumns = `ordinal,repository,digest,size,path,artifact_references,upload_parts,reference_conflict`
+
+// A sweep checks what must have bytes. Those of purged content and of the
+// chunks of a finished or abandoned upload may be collected (ADR 0244).
+const (
+	artifactHasBytes = ` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE (l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path) AND l.purged_at IS NOT NULL)`
+	uploadHasBytes   = ` AND u.state='active' AND u.expires_at>clock_timestamp()`
+)
+
 const sweepBindings = `WITH bindings AS (
- SELECT repository,digest,size,path,1::bigint artifact_references,0::bigint upload_parts FROM cratectl.artifacts WHERE ($1='' OR repository=$1)
+ SELECT a.repository,a.digest,a.size,a.path,1::bigint artifact_references,0::bigint upload_parts FROM cratectl.artifacts a WHERE ($1='' OR a.repository=$1)` + artifactHasBytes + `
  UNION ALL
- SELECT u.repository,p.digest,p.size,'oci-upload/'||u.id||'/'||p.offset_bytes::text,0::bigint,1::bigint FROM cratectl.upload_parts p JOIN cratectl.uploads u ON(u.tenant,u.id)=(p.tenant,p.upload_id) WHERE ($1='' OR u.repository=$1)
+ SELECT u.repository,p.digest,p.size,'oci-upload/'||u.id||'/'||p.offset_bytes::text,0::bigint,1::bigint FROM cratectl.upload_parts p JOIN cratectl.uploads u ON(u.tenant,u.id)=(p.tenant,p.upload_id) WHERE ($1='' OR u.repository=$1)` + uploadHasBytes + `
 ), grouped AS (
  SELECT repository,digest,size,min(path) path,sum(artifact_references)::bigint artifact_references,sum(upload_parts)::bigint upload_parts FROM bindings GROUP BY repository,digest,size
 ), limited AS (

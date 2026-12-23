@@ -2644,6 +2644,36 @@
       "repair": "A graph member that failed temporarily in the same outage counts by its own stale window. Any other failure still blocks the graph.",
       "replay": "evidence/2026-12-24/foundation-restart-local.json",
       "limits": "Replayed on macOS and in a Linux arm64 container. Native Linux CI has not replayed it. All earlier candidates have this defect, f7d9d949 among them."
+    },
+    {
+      "id": "DEFECT.0261",
+      "summary": "After purged content was collected, an integrity sweep reported its bytes as missing, for every format.",
+      "state": "repaired and replayed locally",
+      "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
+      "first_failure": "evidence/2026-12-24/image-purge-local.json",
+      "repair": "Sweeps and scheduled samples check only content that must still have bytes.",
+      "replay": "evidence/2026-12-24/image-purge-local.json",
+      "limits": "Replayed on macOS only. Linux has not run it. All earlier candidates with purges have this defect, f7d9d949 among them."
+    },
+    {
+      "id": "DEFECT.0262",
+      "summary": "The chunks of finished, cancelled and expired OCI uploads were never collected.",
+      "state": "repaired and replayed locally",
+      "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
+      "first_failure": "evidence/2026-12-24/image-purge-local.json",
+      "repair": "An upload's chunks keep their bytes only while the upload can still go on.",
+      "replay": "evidence/2026-12-24/image-purge-local.json",
+      "limits": "Replayed on macOS only. Linux has not run it. All earlier candidates have this defect, f7d9d949 among them."
+    },
+    {
+      "id": "DEFECT.0263",
+      "summary": "Purged content still counted against a repository's quota, against the documentation.",
+      "state": "repaired and replayed locally",
+      "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
+      "first_failure": "evidence/2026-12-24/image-purge-local.json",
+      "repair": "Usage and quota checks leave purged content out.",
+      "replay": "evidence/2026-12-24/image-purge-local.json",
+      "limits": "Replayed on macOS only. Linux has not run it. All earlier candidates with purges have this defect, f7d9d949 among them."
     }
   ]
 }

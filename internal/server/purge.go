@@ -66,7 +66,7 @@ func (s *Server) purgeManagement(w http.ResponseWriter, r *http.Request, i store
 	result, e := s.DB.PurgeRetired(r.Context(), i, bits[1], key, fp, input)
 	switch {
 	case errors.Is(e, store.ErrPurgeInput):
-		fail(w, 400, "invalid_purge_request", "Purge applies to hosted repositories other than OCI, with retired_seconds of at least 3600, max_targets of 1 to 1000, a bounded reason, and dry_run or a preview_digest.")
+		fail(w, 400, "invalid_purge_request", "Purge applies to hosted repositories, with retired_seconds of at least 3600, max_targets of 1 to 1000, a bounded reason, and dry_run or a preview_digest.")
 	case errors.Is(e, store.ErrPurgeChanged):
 		fail(w, 409, "purge_changed", "The repository's retired content changed since the preview. Preview again and apply the new digest.")
 	case e != nil:
@@ -102,7 +102,7 @@ func (s *Server) purgeScheduleManagement(w http.ResponseWriter, r *http.Request,
 	case "GET":
 		schedule, e := s.DB.PurgeScheduleOf(r.Context(), i, bits[1])
 		if errors.Is(e, store.ErrPurgeInput) {
-			fail(w, 400, "invalid_purge_schedule", "Purges apply to hosted repositories other than OCI.")
+			fail(w, 400, "invalid_purge_schedule", "Purges apply to hosted repositories.")
 			return true
 		}
 		if e != nil {
@@ -139,7 +139,7 @@ func (s *Server) purgeScheduleManagement(w http.ResponseWriter, r *http.Request,
 		result, e := s.DB.SetPurgeSchedule(r.Context(), i, bits[1], key, fp, input)
 		switch {
 		case errors.Is(e, store.ErrPurgeInput):
-			fail(w, 400, "invalid_purge_schedule", "Schedule purges for hosted repositories other than OCI, with interval_seconds and retired_seconds of at least 3600, max_targets of 1 to 1000 (at least 3 for enabled Go schedules), a bounded reason, and authorize_future_purges equal to enabled.")
+			fail(w, 400, "invalid_purge_schedule", "Schedule purges for hosted repositories, with interval_seconds and retired_seconds of at least 3600, max_targets of 1 to 1000 (at least 3 for enabled Go schedules), a bounded reason, and authorize_future_purges equal to enabled.")
 		case errors.Is(e, store.ErrPurgeScheduleChanged):
 			fail(w, 409, "purge_schedule_changed", "The schedule changed since you read it. Read it again and send its current revision as expected_revision.")
 		case e != nil:

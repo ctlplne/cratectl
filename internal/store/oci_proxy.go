@@ -29,6 +29,9 @@ type OCIPublication struct {
 }
 
 func insertOCIObject(ctx context.Context, tx pgx.Tx, i Identity, repo string, a Artifact) error {
+	if e := reopenPurgedLayer(ctx, tx, i, repo, a); e != nil {
+		return e
+	}
 	if e := notDeletedInTx(ctx, tx, repo, a.Path); e != nil {
 		return e
 	}

@@ -171,7 +171,7 @@ through this endpoint, never by hand ([ADR 0077](../adr/0077-unreferenced-cas-re
    - it is older than 24 hours 5 minutes
    - no artifact, lifecycle record, tag, upload part, export, hold or Go
      checksum record names its digest, other than purged retired content
-     (see below)
+     (see below) and the parts of a finished, cancelled or expired upload
    - the storage journal checkpoints prove that the database held every
      reference that could name it ([ADR 0079](../adr/0079-cas-reclamation-metadata-restore-fence.md))
 
@@ -287,7 +287,7 @@ names its bytes, so reclamation keeps them and they can be restored. To
 collect them, purge the retired content first, then reclaim
 ([ADR 0156](../adr/0156-purge-retired-content.md)).
 
-1. Preview a purge of one hosted repository (not OCI):
+1. Preview a purge of one hosted repository:
 
    ```sh
    printf '%s' '{"retired_seconds":2592000,"max_targets":1000,"reason":"collect releases retired for 30 days","dry_run":true}' > /private/path/purge.json
@@ -319,6 +319,21 @@ Purge has permanent consequences.
 
 Reclamation then removes the bytes that nothing else names: no live
 artifact elsewhere, hold, export, upload or release.
+
+A container registry shares layers between images, so its purge works from the
+top ([ADR 0244](../adr/0244-purge-container-images.md)):
+
+- It takes retired images. An image that a kept index still names is counted as
+  `referenced` and waits until that index is purged.
+- It takes layers, marked `unnamed`, that no kept image names and that were
+  stored or changed more than 24 hours and 5 minutes ago. A push stores its
+  layers before its image, so younger ones are counted as `recent`.
+- Purge again to reach the images and layers that the last purge set free, or
+  let a schedule do so.
+- A purged image stays closed. A purged layer may be pushed again.
+- A client that skips a layer because the registry had it, just before a purge
+  takes it, gets an error for its image. Push again.
+- A replica keeps its unnamed layers.
 
 To purge on a schedule instead (ADR 0165), an administrator sets the
 repository's purge schedule:

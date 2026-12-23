@@ -28,7 +28,7 @@ must remain previewable, journaled and restartable.
      refused with `409 purge_schedule_changed`).
 
    `GET` returns it, with `next_due_at` and the last run. Schedules apply
-   where purges do: hosted repositories other than OCI.
+   where purges do: hosted repositories, since ADR 0244 including OCI.
 2. **Authority.** The schedule records the administrator who set it and
    that credential's digest. Each run checks that the credential still
    authenticates as that tenant administrator, as replication and

@@ -41,6 +41,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/maven_restart_integration_test.go'),
                    pathlib.Path('internal/server/oci_restart_integration_test.go'),
                    pathlib.Path('internal/server/oci_selectors_integration_test.go'),
+                   pathlib.Path('internal/server/oci_purge_integration_test.go'),
                    pathlib.Path('internal/server/pypi_selectors_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_crash_integration_test.go'),
                    pathlib.Path('internal/server/staging_reclaim_process_integration_test.go'),

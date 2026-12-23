@@ -49,9 +49,6 @@ func TestPurgeLetsCASReclamationRemoveRetiredBytes(t *testing.T) {
 			t.Fatal("create", repo, w.Code, w.Body.String())
 		}
 	}
-	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "purge-images", "format": "oci"}, "create-purge-images"); w.Code != 201 {
-		t.Fatal("create oci", w.Code, w.Body.String())
-	}
 	files := map[string][]byte{
 		"app/1.0.tgz": []byte("purged release with bytes of its own"),
 		"app/1.1.tgz": []byte("purged release whose bytes another path names"),
@@ -113,9 +110,6 @@ func TestPurgeLetsCASReclamationRemoveRetiredBytes(t *testing.T) {
 		if w := purge(token, bad, ""); w.Code != 400 {
 			t.Fatal("invalid request accepted", name, w.Code)
 		}
-	}
-	if w := lifecycleHTTP(t, s, token)("POST", "/api/v1/repositories/purge-images/purges", request, ""); w.Code != 400 {
-		t.Fatal("an OCI repository was purged", w.Code, w.Body.String())
 	}
 	reader, _ := crypt.Token()
 	if err := store.Provision(ctx, d.OwnerDSN, i.Tenant, "purge-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {

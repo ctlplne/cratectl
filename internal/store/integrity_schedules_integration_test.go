@@ -475,7 +475,11 @@ func TestIntegrityScheduleSamplesRetiredHeldDeniedAndConflictingUploadBindings(t
 			return e
 		}
 		id := strings.Repeat("x", 43)
-		if _, e := tx.Exec(ctx, `INSERT INTO cratectl.uploads(tenant,repository,image,id,state) VALUES($1,'images','app',$2,'cancelled')`, admin.Tenant, id); e != nil {
+		if _, e := tx.Exec(ctx, `INSERT INTO cratectl.uploads(tenant,repository,image,id,state) VALUES($1,'images','app',$2,'active'),($1,'images','app',$3,'cancelled')`, admin.Tenant, id, strings.Repeat("y", 43)); e != nil {
+			return e
+		}
+		// Chunks of an ended upload may already be collected.
+		if _, e := tx.Exec(ctx, `INSERT INTO cratectl.upload_parts(tenant,upload_id,offset_bytes,digest,size) VALUES($1,$2,0,$3,5)`, admin.Tenant, strings.Repeat("y", 43), strings.Repeat("8", 64)); e != nil {
 			return e
 		}
 		_, e := tx.Exec(ctx, `INSERT INTO cratectl.upload_parts(tenant,upload_id,offset_bytes,digest,size) VALUES($1,$2,0,$3,5)`, admin.Tenant, id, strings.Repeat("9", 64))
@@ -519,14 +523,17 @@ func TestIntegrityScheduleSamplesRetiredHeldDeniedAndConflictingUploadBindings(t
 	if e != nil {
 		t.Fatal(e)
 	}
-	foundPart := false
+	foundPart, foundEnded := false, false
 	for _, item := range items {
 		if item.Repository == "images" && item.UploadParts == 1 && strings.HasPrefix(item.Path, "oci-upload/") {
 			foundPart = true
 		}
+		if item.Digest == strings.Repeat("8", 64) {
+			foundEnded = true
+		}
 	}
-	if !foundPart {
-		t.Fatal("retained cancelled upload part omitted")
+	if !foundPart || foundEnded {
+		t.Fatal("active upload part omitted or ended one sampled", foundPart, foundEnded)
 	}
 }
 

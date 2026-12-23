@@ -2,7 +2,8 @@
 
 Publication-time checks cover new work. A sweep inspects the current references
 that already exist in a repository or tenant, including denied and unassessed
-artifacts and retained OCI upload parts. It snapshots exact repository/digest/size
+artifacts and the chunks of unfinished OCI uploads. Purged content is left out,
+because its bytes may have been collected. It snapshots exact repository/digest/size
 bindings; later publications do not silently enter or change that snapshot.
 
 Use a tenant administrator credential. Preview up to 1000 targets:

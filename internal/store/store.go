@@ -479,6 +479,13 @@ func InsertArtifacts(ctx context.Context, tx pgx.Tx, i Identity, repo string, as
 	if r.Mode != "hosted" {
 		return ErrDenied
 	}
+	if r.Format == "oci" {
+		for _, a := range as {
+			if e = reopenPurgedLayer(ctx, tx, i, repo, a); e != nil {
+				return e
+			}
+		}
+	}
 	if e = quotaInTx(ctx, tx, repo, as); e != nil {
 		return e
 	}

@@ -8,11 +8,18 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-24 progress
 
-267 capabilities are verified at their recorded candidates, 177 are
+266 capabilities are verified at their recorded candidates, 178 are
 implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Purging container images](evidence/2026-12-24/image-purge-local.json).** Retired images, layers that
+  nothing names and the chunks of ended uploads can now be collected.
+  Three defects were repaired: sweeps called collected bytes missing
+  (DEFECT.0261), old chunks stayed for ever (DEFECT.0262) and purged
+  content counted against the quota (DEFECT.0263). Passed locally on macOS;
+  Linux remains. STORE.QUOTAS returns to implementing until a campaign
+  includes the repair.
 - **[Campaign accepted at `f7d9d94`](evidence/2026-12-24/github-f7d9d94-exact-accepted.json).** The hosted verifier
   accepted 53 jobs in 20 runs, all on their first attempt. Reviews against
   it verified 13 capabilities: SAML, revocation, tenant isolation in the

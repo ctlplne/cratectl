@@ -6,13 +6,14 @@ reason. Preview, then apply the configuration. Select **Make the first slot due
 immediately** to start without waiting one interval. The worker must be running.
 
 Each run checks a bounded sample of retained repository/digest/size bindings.
-Aliases share a target when repository, digest and size agree. Denied, retired,
-held and retained upload-part bindings remain eligible. A group endpoint does not
+Aliases share a target when repository, digest and size agree. Denied, retired
+and held content and the chunks of unfinished uploads remain eligible; purged
+content does not. A group endpoint does not
 own bytes; select a hosted/proxy repository or leave the scope empty for the
 tenant. A scoped repository must remain available for admission.
 
 Repository, digest and size identify a sampled binding. A representative path may
-be an alias or a retained upload-part name; it is not necessarily a native download
+be an alias or an upload-part name; it is not necessarily a native download
 URL. For repair, select the actual retained artifact path through Packages or the
 repository artifacts API.
 

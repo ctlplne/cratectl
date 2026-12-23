@@ -98,7 +98,8 @@ See [reference holds](holds.md) for tenant inventory, original history and
 administrator recovery in retained repositories. The
 [current checkpoint](../../evidence/2026-10-31/hold-checkpoint.json) identifies
 the exact production/race artifacts and scope.
+To free the space of retired images, [purge them](storage-inventory.md#collect-retired-content).
 Full lifecycle parity, broader source/locator/grant races,
-other retention rules/formats, legal-hold administration, physical erasure/GC,
+other retention rules/formats, legal-hold administration,
 large graphs, other clients/platforms and
 production recovery remain committed work.

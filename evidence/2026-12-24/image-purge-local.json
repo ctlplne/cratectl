@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15",
+  "clients": {
+    "ORAS": "1.3.6"
+  },
+  "journey": "TestPurgeCollectsImagesAndUnnamedLayersWithStockORAS: images that share layers were pushed with stock ORAS and retired. A purge took the retired images and then the layers that no kept image named, and left held images and shared layers. A reclamation removed the bytes from disk. The kept image could still be pulled, a purged image stayed closed, and a purged layer could be pushed again. The repository's quota usage fell.",
+  "passed": [
+    "The journey and the scheduled purge journey, with race",
+    "34 store tests of sweeps, integrity schedules, quotas, reclamation, purges, uploads and OCI, with race, after the two changed expectations. The whole store package had passed before that except for those two",
+    "314 server tests of storage and lifecycle passed in a wider plain run and eight failed. The scheduled purge failed on a wrong expected status, since corrected. Six needed the pinned micromamba, which the command had not named; they passed when it was. One needs a Linux .NET SDK and did not run: TestReplicationOverHTTPSNuGetPackagesWithStockDotnet",
+    "make lint"
+  ],
+  "negative_control": "With the sweep's rule for purged content disabled, a sweep reported the collected bytes as missing and the journey failed.",
+  "changed_expectations": [
+    "Two store tests expected a sweep to include the chunks of a cancelled upload. They now expect the chunks of an active upload and not those of a cancelled one (ADR 0244).",
+    "The tests that expected a purge of an OCI repository to be refused are gone. The schedule test now checks that a group is refused."
+  ],
+  "defects": [
+    "DEFECT.0261",
+    "DEFECT.0262",
+    "DEFECT.0263"
+  ],
+  "limits": [
+    "Linux has not run this, native or in a container.",
+    "Replicas keep layers that nothing names.",
+    "Proxy caches are not purged.",
+    "The ages of retired images and unnamed layers were set in the test database, not waited for."
+  ]
+}

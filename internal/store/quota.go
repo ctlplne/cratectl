@@ -54,7 +54,7 @@ func quotaInTx(ctx context.Context, tx pgx.Tx, repo string, as []Artifact) error
 		return nil
 	}
 	var count, total int64
-	if err := tx.QueryRow(ctx, `SELECT count(*),COALESCE(sum(size),0) FROM cratectl.artifacts WHERE repository=$1`, repo).Scan(&count, &total); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT count(*),COALESCE(sum(a.size),0) FROM cratectl.artifacts a WHERE a.repository=$1`+artifactHasBytes, repo).Scan(&count, &total); err != nil {
 		return err
 	}
 	seen := map[string]bool{}
@@ -90,7 +90,7 @@ func (s *Store) RepositoryUsageOf(ctx context.Context, i Identity, repo string) 
 			return err
 		}
 		u.Quota = r.Settings.Quota
-		return tx.QueryRow(ctx, `SELECT count(*),COALESCE(sum(size),0) FROM cratectl.artifacts WHERE repository=$1`, repo).Scan(&u.Artifacts, &u.Bytes)
+		return tx.QueryRow(ctx, `SELECT count(*),COALESCE(sum(a.size),0) FROM cratectl.artifacts a WHERE a.repository=$1`+artifactHasBytes, repo).Scan(&u.Artifacts, &u.Bytes)
 	})
 	return u, err
 }
@@ -133,7 +133,7 @@ func (s *Store) SetRepositoryQuota(ctx context.Context, i Identity, repo string,
 		if _, err := tx.Exec(ctx, `UPDATE cratectl.repositories SET settings=CASE WHEN $2::jsonb='null'::jsonb THEN settings-'quota' ELSE jsonb_set(settings,'{quota}',$2::jsonb,true) END WHERE name=$1`, repo, value); err != nil {
 			return nil, 0, err
 		}
-		if err := tx.QueryRow(ctx, `SELECT count(*),COALESCE(sum(size),0) FROM cratectl.artifacts WHERE repository=$1`, repo).Scan(&usage.Artifacts, &usage.Bytes); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT count(*),COALESCE(sum(a.size),0) FROM cratectl.artifacts a WHERE a.repository=$1`+artifactHasBytes, repo).Scan(&usage.Artifacts, &usage.Bytes); err != nil {
 			return nil, 0, err
 		}
 		return usage, 200, nil

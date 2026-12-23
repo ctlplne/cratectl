@@ -45,18 +45,21 @@ func (r PurgeRequest) validate() error {
 	return nil
 }
 
-// PurgeItem is one retired artifact a purge marks.
+// PurgeItem is one retired artifact a purge marks. Unnamed is a layer of an
+// OCI repository that was not retired but that no kept manifest names;
+// RetiredAt is then when it was stored or last changed (ADR 0244).
 type PurgeItem struct {
 	Path      string    `json:"path"`
 	Digest    string    `json:"digest"`
 	Size      int64     `json:"size"`
 	Revision  int64     `json:"revision"`
 	RetiredAt time.Time `json:"retired_at"`
+	Unnamed   bool      `json:"unnamed,omitempty"`
 }
 
 // PurgePlan is the exact selection an apply marks. Skipped counts retired
-// paths left alone due to a hold, recent retirement or incomplete Go
-// version. More reports eligible content beyond the target limit.
+// paths left alone due to a hold, recent retirement, incomplete Go version
+// or a kept image that names them. More reports eligible content beyond the target limit.
 type PurgePlan struct {
 	Repository     string         `json:"repository"`
 	RetiredSeconds int64          `json:"retired_seconds"`
@@ -68,7 +71,7 @@ type PurgePlan struct {
 }
 
 // purgeRepository checks the same authority and format for manual and
-// scheduled work. OCI tags and image blobs need reachability collection.
+// scheduled work.
 func purgeRepository(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
 	if i.Role != "admin" {
 		return Repository{}, ErrDenied
@@ -77,7 +80,7 @@ func purgeRepository(ctx context.Context, tx pgx.Tx, i Identity, repo string) (R
 	if err != nil {
 		return Repository{}, err
 	}
-	if record.Format == "oci" || record.Mode != "hosted" {
+	if record.Mode != "hosted" {
 		return Repository{}, ErrPurgeInput
 	}
 	return record, nil
@@ -97,9 +100,12 @@ func selectPurge(ctx context.Context, tx pgx.Tx, record Repository, r PurgeReque
 	repo := record.Name
 	out := PurgePlan{Repository: repo, RetiredSeconds: r.RetiredSeconds, Items: []PurgeItem{}, Skipped: map[string]int{}}
 	var e error
-	if record.Format == "go" {
+	switch record.Format {
+	case "go":
 		e = selectGoPurge(ctx, tx, r, &out)
-	} else {
+	case "oci":
+		e = selectOCIPurge(ctx, tx, record, r, &out)
+	default:
 		e = selectPathPurge(ctx, tx, r, &out)
 	}
 	if e != nil {
@@ -231,9 +237,13 @@ func applyPurgeBatch(ctx context.Context, tx pgx.Tx, i Identity, plan *PurgePlan
 	if count > MaxPurgeTargets {
 		return ErrPurgeInput
 	}
-	paths, digests, revisions := make([]string, count), make([]string, count), make([]int64, count)
-	for n, item := range plan.Items {
-		paths[n], digests[n], revisions[n] = item.Path, item.Digest, item.Revision
+	paths, digests, revisions, unnamed := []string{}, []string{}, []int64{}, []PurgeItem{}
+	for _, item := range plan.Items {
+		if item.Unnamed {
+			unnamed = append(unnamed, item)
+			continue
+		}
+		paths, digests, revisions = append(paths, item.Path), append(digests, item.Digest), append(revisions, item.Revision)
 	}
 	sequence, err := nextEventSequence(ctx, tx, i)
 	if err != nil {
@@ -248,8 +258,13 @@ AND l.revision=target.revision AND l.deleted AND l.purged_at IS NULL`,
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() != int64(count) {
+	if tag.RowsAffected() != int64(len(paths)) {
 		return ErrPurgeChanged
+	}
+	if len(unnamed) > 0 {
+		if err := purgeUnnamedLayers(ctx, tx, i, plan.Repository, unnamed, reason, sequence); err != nil {
+			return err
+		}
 	}
 	plan.Purged = count
 	return nil

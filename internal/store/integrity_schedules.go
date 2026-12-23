@@ -473,8 +473,8 @@ func sampleBindings(ctx context.Context, tx pgx.Tx, tenant string, seq int64, ta
 	// Grouping and conflict detection include every retained binding. SQL result
 	// count and the captured set are bounded; statement deadlines also apply.
 	query := `WITH bindings AS (
- SELECT repository,digest,size,path,1::bigint artifact_references,0::bigint upload_parts FROM cratectl.artifacts WHERE($1='' OR repository=$1)
- UNION ALL SELECT u.repository,p.digest,p.size,'oci-upload/'||u.id||'/'||p.offset_bytes::text,0::bigint,1::bigint FROM cratectl.upload_parts p JOIN cratectl.uploads u ON(u.tenant,u.id)=(p.tenant,p.upload_id) WHERE($1='' OR u.repository=$1)
+ SELECT a.repository,a.digest,a.size,a.path,1::bigint artifact_references,0::bigint upload_parts FROM cratectl.artifacts a WHERE($1='' OR a.repository=$1)` + artifactHasBytes + `
+ UNION ALL SELECT u.repository,p.digest,p.size,'oci-upload/'||u.id||'/'||p.offset_bytes::text,0::bigint,1::bigint FROM cratectl.upload_parts p JOIN cratectl.uploads u ON(u.tenant,u.id)=(p.tenant,p.upload_id) WHERE($1='' OR u.repository=$1)` + uploadHasBytes + `
 ), grouped AS(SELECT repository,digest,size,min(path) path,sum(artifact_references)::bigint artifact_references,sum(upload_parts)::bigint upload_parts FROM bindings GROUP BY repository,digest,size), conflicts AS(SELECT *,min(size) OVER(PARTITION BY digest)<>max(size) OVER(PARTITION BY digest) reference_conflict FROM grouped), chosen AS(SELECT *,((repository,digest,size)>($2,$3,$4)) later FROM conflicts ORDER BY later DESC,repository,digest,size LIMIT $5)
  INSERT INTO cratectl.sweep_items(tenant,sequence,task,ordinal,repository,digest,size,path,artifact_references,upload_parts,reference_conflict) SELECT $6,$7,$8,row_number() OVER(ORDER BY later DESC,repository,digest,size),repository,digest,size,path,artifact_references,upload_parts,reference_conflict FROM chosen`
 	tag, e := tx.Exec(ctx, query, s.Repository, s.Cursor.Repository, s.Cursor.Digest, s.Cursor.Size, s.SampleSize, tenant, seq, task)

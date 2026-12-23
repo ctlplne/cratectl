@@ -5244,6 +5244,14 @@
         "DEFECT.0260 is part of this candidate: a cached OCI graph could be read only once in an outage. Criterion 4 does not hold."
       ],
       "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "STORE.QUOTAS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "reviewed again on 2026-12-24: DEFECT.0263 let purged content still count against the quota, so criterion 4 did not hold at this candidate"
+      ]
     }
   ],
   "amendments": [

@@ -52,8 +52,8 @@ func TestScheduledPurgeRunsAsItsAdministratorWithStockCurl(t *testing.T) {
 			t.Fatal("create", repo, w.Code, w.Body.String())
 		}
 	}
-	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "sched-images", "format": "oci"}, "create-sched-images"); w.Code != 201 {
-		t.Fatal("create oci", w.Code, w.Body.String())
+	if w := api("POST", "/api/v1/repositories", map[string]any{"name": "sched-group", "format": "generic", "mode": "group", "settings": map[string]any{"members": []string{"sched-files"}}}, "create-sched-group"); w.Code != 201 {
+		t.Fatal("create group", w.Code, w.Body.String())
 	}
 	files := map[string]map[string][]byte{
 		"sched-files": {
@@ -125,8 +125,8 @@ func TestScheduledPurgeRunsAsItsAdministratorWithStockCurl(t *testing.T) {
 		return out
 	}
 
-	// Refusals: a reader, missing consent, too short an interval, an OCI
-	// repository, and a stale revision.
+	// Refusals: a reader, missing consent, too short an interval, a
+	// group, and a stale revision.
 	readerToken, _ := crypt.Token()
 	if err := store.Provision(ctx, d.OwnerDSN, i.Tenant, "sched-reader", "reader", readerToken, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
@@ -139,7 +139,7 @@ func TestScheduledPurgeRunsAsItsAdministratorWithStockCurl(t *testing.T) {
 		"reader":          {readerToken, "sched-files", settings(nil), 403},
 		"without consent": {token, "sched-files", settings(map[string]any{"authorize_future_purges": false}), 400},
 		"short interval":  {token, "sched-files", settings(map[string]any{"interval_seconds": 60}), 400},
-		"oci":             {token, "sched-images", settings(nil), 400},
+		"group":           {token, "sched-group", settings(nil), 403},
 		"stale revision":  {token, "sched-files", settings(map[string]any{"expected_revision": 4}), 409},
 	} {
 		if code, body := schedule(attempt.credential, attempt.repo, "PUT", attempt.body, "sched-refused-"+strings.ReplaceAll(name, " ", "-")); code != attempt.code {

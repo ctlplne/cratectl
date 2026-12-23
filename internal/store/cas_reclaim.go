@@ -169,15 +169,18 @@ func casReferenced(ctx context.Context, tx pgx.Tx, digests []string) (map[string
 	return found, rows.Err()
 }
 
-// A purged tombstone and a terminal export's immutable item list are
+// A purged tombstone, a tag of a purged image and a terminal export's immutable item list are
 // historical records (ADRs 0156 and 0050). Only a committed cancellation
-// or expiry releases payloads. Time alone never releases a pin. Manifest,
+// or expiry releases payloads. Time alone never releases a pin. An upload
+// needs its chunks until it is finished, cancelled or expired. Manifest,
 // proof and requirement references remain unconditional.
 var casReferenceFilter = map[string]string{
 	"artifact_export_items":     ` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_exports s WHERE (s.tenant,s.id)=(r.tenant,r.export_id) AND s.state IN ('cancelled','expired'))`,
 	"artifact_export_set_items": ` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_export_sets s WHERE (s.tenant,s.id)=(r.tenant,r.set_id) AND s.state IN ('cancelled','expired'))`,
 	"artifacts":                 ` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE (l.tenant,l.repository,l.path)=(r.tenant,r.repository,r.path) AND l.purged_at IS NOT NULL)`,
 	"artifact_lifecycle":        ` AND r.purged_at IS NULL`,
+	"upload_parts":              ` AND EXISTS(SELECT 1 FROM cratectl.uploads u WHERE (u.tenant,u.id)=(r.tenant,r.upload_id) AND u.state='active' AND u.expires_at>clock_timestamp())`,
+	"tags":                      ` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE (l.tenant,l.repository,l.path)=(r.tenant,r.repository,r.image||'/manifests/'||r.digest) AND l.purged_at IS NOT NULL)`,
 }
 
 // casReclaimBusy reports whether an inventory, integrity inspection or other

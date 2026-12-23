@@ -60,6 +60,7 @@ auditable tombstone, and to be safely restartable.
 6. **Scope.** Hosted repositories other than OCI. OCI bytes are also named
    by tag bindings and by image blob rows, so OCI needs reachability
    collection, which is not part of this decision.
+   ADR 0244 later added it.
 
 ## Consequences
 
@@ -72,5 +73,5 @@ auditable tombstone, and to be safely restartable.
   is an administrator's decision. If the source later presents such a path
   again, the replica keeps it retired, as for any copy an administrator
   deleted (ADR 0109).
-- **Not covered yet.** Scheduled purges, OCI reachability collection and
-  proxy caches are open.
+- **Not covered yet.** Proxy caches are open. ADR 0165 added scheduled purges
+  and ADR 0244 container images.
