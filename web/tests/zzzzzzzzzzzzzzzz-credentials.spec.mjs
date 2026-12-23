@@ -7,7 +7,7 @@ import path from 'node:path';
 test('credential administrator lists, revokes and expires tenant credentials without seeing tokens',async({page,browser,request})=>{
   const fixture=JSON.parse(await fs.readFile(process.env.CRATECTL_CONSOLE_FIXTURE_JSON,'utf8'));
   const read=async name=>(await fs.readFile(fixture[name],'utf8')).trim();
-  const admin=await read('credential_admin_token'),target=await read('credential_target_token'),grace=await read('credential_grace_token'),reader=await read('reader_token');
+  const admin=await read('credential_admin_token'),target=await read('credential_target_token'),grace=await read('credential_grace_token'),reader=await read('reader_token'),dana=await read('session_dana_token'),lee=await read('session_lee_token');
   const checks=[],accessibility=[],errors=[],calls=[];let phase='connect';
   const session=token=>request.fetch(fixture.base_url+'/api/v1/session',{headers:{Authorization:'Bearer '+token}});
   const row=actor=>page.getByRole('region',{name:'Tenant credentials'}).getByRole('row').filter({has:page.locator('strong').filter({hasText:new RegExp('^'+actor+'$')})});
@@ -24,6 +24,12 @@ test('credential administrator lists, revokes and expires tenant credentials wit
     await expect(row('credential-target')).toContainText('active');await expect(row('credential-target').getByRole('code')).toHaveText(/^ctk_[a-f0-9]{32}$/);
     for(const token of [admin,target,grace,reader])expect(await page.content()).not.toContain(token);
     await axe('credential listing');checks.push('credential console lists the tenant credentials with public IDs, actors, roles and states, never a token');
+    phase='sessions';for(const token of [dana,lee,target,grace])expect((await session(token)).status()).toBe(200);
+    async function end(method,account,ended){await page.getByRole('button',{name:'End sign-in sessions',exact:true}).click();await modal().getByLabel('Sign-in method',{exact:true}).selectOption({label:method});await modal().getByLabel('Account (empty for everyone)',{exact:true}).fill(account);await axe('end sessions '+method);await modal().getByRole('button',{name:'End sessions',exact:true}).click();await expect(modal()).toContainText(ended);await page.getByRole('button',{name:'Close dialog',exact:true}).click()}
+    await end('Passkey','','1 session ended');expect((await session(lee)).status()).toBe(401);expect((await session(dana)).status()).toBe(200);await expect(row('session-lee')).toContainText('revoked');
+    await end('Every method','session-dana','1 session ended');expect((await session(dana)).status()).toBe(401);
+    await end('Every method','','0 sessions ended');for(const token of [target,grace,admin])expect((await session(token)).status()).toBe(200);
+    checks.push('credential console ends sign-in sessions by method and account, and leaves service credentials working');
     phase='revoke';expect((await session(target)).status()).toBe(200);
     await revoke('credential-target','','Revoke now');await expect(modal()).toHaveCount(0);await expect(page.getByRole('status').filter({hasText:'Request confirmed.'})).toBeVisible();
     await expect(row('credential-target')).toContainText('revoked');await expect(row('credential-target')).toContainText('by credential-admin');await expect(row('credential-target').getByRole('button',{name:/^Revoke /})).toBeDisabled();
@@ -42,8 +48,8 @@ test('credential administrator lists, revokes and expires tenant credentials wit
     await expect(page.getByRole('heading',{name:'Administrator access required',exact:true})).toBeVisible();expect(calls.length).toBe(previous);
     const denied=await request.fetch(fixture.base_url+'/api/v1/credentials',{headers:{Authorization:'Bearer '+reader}});expect(denied.status()).toBe(403);
     await axe('credential reader');checks.push('credential console withholds the page from a reader, whose direct API request is refused');
-    expect(calls.filter(c=>c.method==='POST').length).toBe(3);expect(calls.every(c=>c.method==='GET'||/^\/api\/v1\/credentials\/ctk_[a-f0-9]{32}\/revoke$/.test(c.path))).toBe(true);
+    expect(calls.filter(c=>c.method==='POST').length).toBe(6);expect(calls.every(c=>c.method==='GET'||/^\/api\/v1\/credentials\/(ctk_[a-f0-9]{32}|sessions)\/revoke$/.test(c.path))).toBe(true);
     expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);expect(errors).toEqual([]);
     checks.push('credential console only reads and revokes, and keeps nothing in persistent browser storage');phase='complete';
-  }finally{await fs.writeFile(path.join(fixture.private,'credentials-browser-proof.json'),JSON.stringify({phase,checks,accessibility,browser:browser.version(),scope:'Real Chromium against the embedded console, real PostgreSQL and cratectld. Listing, revocation, grace expiry, self-revocation refusal and reader denial. Issue and rotation are exercised by the CLI integration test.'},null,2))}
+  }finally{await fs.writeFile(path.join(fixture.private,'credentials-browser-proof.json'),JSON.stringify({phase,checks,accessibility,browser:browser.version(),scope:'Real Chromium against the embedded console, real PostgreSQL and cratectld. Listing, ending recorded sign-in sessions, revocation, grace expiry, self-revocation refusal and reader denial. Issue and rotation are exercised by the CLI integration test.'},null,2))}
 });

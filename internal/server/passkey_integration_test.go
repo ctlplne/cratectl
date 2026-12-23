@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,7 +34,8 @@ try {
   const cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   const {authenticatorId} = await cdp.send('WebAuthn.addVirtualAuthenticator', {options: {protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true}});
-  page.on('request', r => { if (r.url().endsWith('/assert') && !out.assertion) out.assertion = r.postData(); });
+  let bearer = '';
+  page.on('request', r => { if (r.url().endsWith('/assert') && !out.assertion) out.assertion = r.postData(); bearer = r.headers().authorization ?? bearer; });
   await page.goto(base + '/console/');
   await page.getByLabel('Tenant credential').fill(token);
   await page.getByRole('button', {name: 'Connect to installation'}).click();
@@ -47,11 +49,23 @@ try {
   await page.getByRole('button', {name: 'Sign in with a passkey'}).click();
   await page.locator('.topbar').waitFor({timeout: 30000});
   out.signedIn = await page.locator('.topbar').innerText();
+  // An administrator ends the session. The passkey itself still signs in.
+  const session = async () => (await page.request.get(base + '/api/v1/session', {headers: {Authorization: bearer}})).status();
+  out.sessions = [await session()];
+  const ended = await page.request.post(base + '/api/v1/credentials/sessions/revoke', {headers: {Authorization: 'Bearer ' + admin, 'Idempotency-Key': 'end-passkey-session'}, data: {source: 'passkey', actor: 'pat-writer'}});
+  out.ended = (await ended.json()).revoked;
+  out.sessions.push(await session());
+  await page.getByRole('button', {name: 'Disconnect'}).click();
+  await page.getByLabel('Or sign in with your identity provider or a passkey').fill(tenant);
+  await page.getByRole('button', {name: 'Sign in with a passkey'}).click();
+  await page.locator('.topbar').waitFor({timeout: 30000});
+  out.sessions.push(await session());
   // An identity provider deactivates the account through SCIM; the passkey
   // no longer signs in.
   const scim = await page.request.post(base + '/scim/v2/Users', {headers: {Authorization: 'Bearer ' + admin, 'Content-Type': 'application/scim+json'},
     data: {schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'], userName: 'pat-writer', active: false}});
   out.scim = scim.status();
+  out.sessions.push(await session());
   await page.getByRole('button', {name: 'Disconnect'}).click();
   await page.getByLabel('Or sign in with your identity provider or a passkey').fill(tenant);
   await page.getByRole('button', {name: 'Sign in with a passkey'}).click();
@@ -111,12 +125,18 @@ func TestPasskeySignInWithStockChromium(t *testing.T) {
 		Assertion   string `json:"assertion"`
 		SCIM        int    `json:"scim"`
 		Deactivated string `json:"deactivated"`
+		Ended       int    `json:"ended"`
+		Sessions    []int  `json:"sessions"`
 	}
 	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
 		t.Fatal(err, out.String())
 	}
 	if result.Registered != 1 || !strings.Contains(result.SignedIn, "pat-writer") || !strings.Contains(result.SignedIn, "writer") {
 		t.Fatal("passkey sign-in", result)
+	}
+	// Open, ended by the administrator, opened again, ended by SCIM.
+	if result.Ended != 1 || !slices.Equal(result.Sessions, []int{200, 401, 200, 401}) {
+		t.Fatal("passkey sessions", result.Ended, result.Sessions)
 	}
 	if result.SCIM != 201 || !strings.Contains(result.Deactivated, "passkey was not accepted") {
 		t.Fatal("deactivated account", result)

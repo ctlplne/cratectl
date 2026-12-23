@@ -43,8 +43,8 @@ systems and the Additional Use Grant wording.
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
 - **[Sign-in sessions](evidence/2026-12-23/sign-in-session-revocation-local.json).** An administrator can end the sessions
   that OIDC, SAML or a passkey opened with one call (ADR 0238). Withdrawing
-  trust stops new sessions only. Passed locally with a killed and restarted
-  daemon; Linux and a console action remain.
+  trust stops new sessions only. Passed locally with stock providers, a
+  Chromium passkey, a restarted daemon and the console; Linux remains.
 - **npm selectors.** An owner can grant one scope or package of a
   restricted npm repository (ADR 0236). Stock npm passed on macOS and Linux arm64.
 - **CI at `41084e1`** passed 20 of 22 workflows on the first attempt,

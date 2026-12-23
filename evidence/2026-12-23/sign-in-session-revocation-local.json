@@ -1,30 +1,37 @@
 {
   "date": "2026-12-23",
   "candidate": "The commit that adds these tests",
-  "platform": "macOS 27.2 arm64, PostgreSQL 16, a real cratectld process, stock Dex and Chromium",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16, a real cratectld process, stock Dex, SimpleSAMLphp 2.5.6, Keycloak and Chromium",
   "passed_plain_and_race": [
     "TestSignInSessionsEndAcrossTrustChangesAndDaemonRestart",
     "TestSignInSessionsEndWithinTheCallersAuthority",
     "TestOIDCSignInWithStockDex",
     "TestPasskeySignInWithStockChromium",
-    "TestCredentialAdministrationRevokesAndRotatesAcrossClients"
+    "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+    "TestSignInSessionsEndInBoundedCalls",
+    "TestSAMLRoleMappingsSurviveDaemonRestartWithSimpleSAMLphp",
+    "TestSAMLRoleMappingsSurviveDaemonRestartWithKeycloak"
   ],
   "results": [
     "Disabling OIDC and SAML and removing a passkey refused new sessions. Sessions already open continued, also after the daemon was killed and restarted.",
     "One call ended the sessions of one method, of one account and method, and all that remained. Each ended session was refused on its next request and after another restart.",
     "A service credential of the same account kept working. Another tenant's session kept working.",
     "A reader was refused. An administrator who had signed in kept the session the call was made with, and a replay returned the first answer.",
-    "A session that stock Dex opened continued after its group mapping was removed and was refused once ended."
+    "A session that stock Dex opened continued after its group mapping was removed and was refused once ended.",
+    "Sessions opened in Chromium through SimpleSAMLphp and through Keycloak, before and after a daemon restart, were recorded revoked after one call. The other tenant's stayed active.",
+    "A session opened with a passkey in Chromium was refused once ended, the same passkey signed in again, and SCIM deactivation ended that session.",
+    "1,001 sessions beside 600 service credentials took two calls: 1,000 and then 1. No service credential was ended.",
+    "The console ends sessions by method and account. The complete console suite passed 27 of 27 tests."
   ],
   "first_failures": [
     "The first query compared a missing issuer and returned NULL, so the call answered 503. The query now treats it as no session.",
-    "The first test named a passkey with an ID that is not base64url and got 404. The test was wrong."
+    "The first test named a passkey with an ID that is not base64url and got 404. The test was wrong.",
+    "In the first console version the focus ring covered the field labels, seen in a screenshot. The labels now use the normal form spacing, as does the older revoke dialog."
   ],
   "limits": [
     "Not yet run on Linux.",
-    "In the process journey the OIDC, SAML and passkey sessions were opened through the store, not by an identity provider or authenticator. Only OIDC was also ended after a stock provider sign-in.",
-    "The limit of 1,000 sessions per call and the more answer were not exercised.",
-    "The console does not offer the action.",
+    "The process journey opens its sessions through the store, and the console journey's sessions are inserted as sign-in records them. The stock provider journeys cover real sign-ins.",
+    "The SAML journeys read the revoked state from the credential list; they do not present the ended session token again.",
     "A service credential is selected too if an administrator named after a sign-in method issued it with a matching description (ADR 0238)."
   ]
 }

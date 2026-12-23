@@ -28,7 +28,7 @@ session in the credential list.
 ## Consequences
 
 One call ends at most 1,000 sessions and says when others remain. The console
-does not offer the action yet. No schema change is needed.
+offers the action to administrators. No schema change is needed.
 
 The credential table has no separate column for its kind. A service credential
 is therefore selected too if an administrator whose account is named `oidc`,

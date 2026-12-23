@@ -4,14 +4,17 @@
 package server
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/jackc/pgx/v5"
 )
 
 // Sessions from every sign-in method against a real cratectld process. A
@@ -201,5 +204,40 @@ func TestSignInSessionsEndWithinTheCallersAuthority(t *testing.T) {
 		if w := mavenHTTP(t, p.s, token, "GET", "/api/v1/session", ""); w.Code != want {
 			t.Fatal("session after the call", w.Code, want)
 		}
+	}
+}
+
+// One call ends at most 1,000 sessions and says when others remain, also when
+// they lie beyond the first page of the credential list.
+func TestSignInSessionsEndInBoundedCalls(t *testing.T) {
+	p, done := newReplicationPair(t, "session-bound")
+	defer done()
+	owner, err := pgx.Connect(t.Context(), p.ownerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(context.Background())
+	// 600 service credentials with the same issuer but no session description,
+	// and 1,001 sessions.
+	if _, err := owner.Exec(t.Context(), `INSERT INTO cratectl_private.tokens(hash,tenant,actor,role,expires_at,created_by,description)
+SELECT encode(sha256(('bound-'||n)::bytea),'hex'),$1,'member','reader',clock_timestamp()+interval '1 hour','oidc',CASE WHEN n<=1001 THEN 'oidc subject' ELSE 'build robot' END FROM generate_series(1,1601) n`, p.source.Tenant); err != nil {
+		t.Fatal(err)
+	}
+	for n, want := range []struct {
+		revoked int
+		more    bool
+	}{{1000, true}, {1, false}, {0, false}} {
+		w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/credentials/sessions/revoke", `{"source":"oidc"}`, "Idempotency-Key", fmt.Sprintf("bounded-call-%d", n))
+		var got struct {
+			Revoked, Kept int
+			More          bool
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || got.Revoked != want.revoked || got.Kept != 0 || got.More != want.more {
+			t.Fatal("call", n, w.Code, w.Body.String())
+		}
+	}
+	var kept int
+	if err := owner.QueryRow(t.Context(), `SELECT count(*) FROM cratectl_private.tokens WHERE tenant=$1 AND description='build robot' AND NOT revoked`, p.source.Tenant).Scan(&kept); err != nil || kept != 600 {
+		t.Fatal("service credentials", kept, err)
 	}
 }

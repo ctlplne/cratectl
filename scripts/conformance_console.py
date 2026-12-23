@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BUSL-1.1
 """Owned real-database/browser journey. --serve holds a fixture for manual UI review."""
-import argparse,datetime,gzip,hashlib,io,json,os,subprocess,tarfile,time,urllib.parse,urllib.request,uuid,zipfile
+import argparse,datetime,gzip,hashlib,io,json,os,secrets,subprocess,tarfile,time,urllib.parse,urllib.request,uuid,zipfile
 from pathlib import Path
 from qualification_contract import candidate_binary_directory, candidate_artifact_names
 from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT
@@ -111,6 +111,13 @@ try:
             info=tarfile.TarInfo(name);info.size=len(value);info.mode=0o644;info.mtime=1767225600;archive.addfile(info,io.BytesIO(value))
     fixture.update(helm_admin_token=str(PRIVATE/'helm-admin.token'),helm_reader_token=str(PRIVATE/'helm-reader.token'),helm_chart=str(private('console-chart-1.0.0.tgz',chart.getvalue())))
     fixture.update(credential_admin_token=str(PRIVATE/'credential-admin.token'),credential_target_token=str(PRIVATE/'credential-target.token'),credential_grace_token=str(PRIVATE/'credential-grace.token'))
+    # Sessions as sign-in records them. No identity provider runs here, so the
+    # owner inserts what the sign-in functions would; only hashes reach psql.
+    rows=[]
+    for actor,source in [('session-dana','oidc'),('session-lee','passkey')]:
+        value=secrets.token_urlsafe(48);fixture[actor.replace('-','_')+'_token']=str(private(actor+'.token',value.encode()))
+        rows.append(f"('{hashlib.sha256(value.encode()).hexdigest()}','console-a','{actor}','reader',clock_timestamp()+interval '1 hour','{source}','{source} owned-subject')")
+    command([ROOT/'.cache/postgresql-16.15-install/bin/psql','-X','-v','ON_ERROR_STOP=1','-At','-c','INSERT INTO cratectl_private.tokens(hash,tenant,actor,role,expires_at,created_by,description) VALUES '+','.join(rows)],dict(pgenv,PGDATABASE=database))
     # The operator journey needs a blank console-a, whatever order the files run
     # in, so the gallery journeys publish in a tenant of their own.
     fixture.update(gallery_admin_token=str(PRIVATE/'gallery-admin.token'))

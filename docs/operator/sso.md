@@ -68,6 +68,8 @@ cratectl --url https://cratectl.example.test --token-file ./admin.token \
   --idempotency-key lost-laptop-pat-1 --body-file ./sessions.json
 ```
 
+The console offers the same under **Credentials**, **End sign-in sessions**.
+
 `source` is `oidc`, `saml` or `passkey`. Leave out either field to select all.
 The answer counts the sessions `revoked` and `kept`: your own session and the
 last active administrator are kept. When `more` is true, call again with a new

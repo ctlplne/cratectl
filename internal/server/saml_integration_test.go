@@ -719,4 +719,33 @@ func samlRestartJourney(t *testing.T, keycloak bool) {
 	stopProcess(t, daemon)
 	f.serve("cratectl-saml-after")
 	signIn("after")
+	// Each phase left the first tenant one session, both still active. One
+	// call ends them, and the second tenant keeps its own.
+	active := func(admin string) (n int) {
+		t.Helper()
+		identity, err := db.Authenticate(ctx, admin)
+		if err != nil {
+			t.Fatal(err)
+		}
+		credentials, next, err := db.Credentials(ctx, identity, "", 100)
+		if err != nil || next != "" {
+			t.Fatal("list sessions", err, next)
+		}
+		for _, c := range credentials {
+			if c.CreatedBy != nil && *c.CreatedBy == "saml" && !c.Revoked {
+				n++
+			}
+		}
+		return n
+	}
+	if a, b := active(f.admin), active(other); a != 2 || b != 2 {
+		t.Fatal("sessions after two sign-ins to each tenant", a, b)
+	}
+	code, body := f.request("POST", "/api/v1/credentials/sessions/revoke", "end-saml-sessions", map[string]string{"source": "saml"})
+	if code != 0 || !strings.Contains(string(body), `"revoked":2`) {
+		t.Fatal("end the SAML sessions", code, string(body))
+	}
+	if a, b := active(f.admin), active(other); a != 0 || b != 2 {
+		t.Fatal("sessions after ending one tenant's", a, b)
+	}
 }
