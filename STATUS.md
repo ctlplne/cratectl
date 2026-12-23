@@ -41,6 +41,11 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[DEFECT.0260](evidence/2026-12-24/foundation-restart-local.json).** While its registry was down, a proxy served
+  each cached container image only once. Repaired. New journeys found it:
+  stock Maven and ORAS now go through killed servers, cut transfers and a
+  dead origin, as npm and PyPI already did. Passed locally; native Linux CI
+  remains.
 - **[Operating metrics](evidence/2026-12-24/operating-metrics-local.json).** Metrics now also cover cache answers,
   policy refusals, tenant shares, damaged storage and unfinished recovery
   (ADR 0241), so every signal of GOAL section 16 has one. Migration 23

@@ -52,6 +52,11 @@ func recoveryOrigin(t *testing.T, bodies map[string][]byte, archive string) (str
 			}
 		case strings.HasSuffix(r.URL.Path, "/"):
 			w.Header().Set("Content-Type", "text/html")
+		case strings.Contains(r.URL.Path, "/manifests/"), strings.Contains(r.URL.Path, "/referrers/"):
+			var manifest struct{ MediaType string }
+			_ = json.Unmarshal(body, &manifest)
+			w.Header().Set("Content-Type", manifest.MediaType)
+			w.Header().Set("Docker-Content-Digest", "sha256:"+crypt.Digest(body))
 		default:
 			w.Header().Set("Content-Type", "application/json")
 		}

@@ -38,6 +38,8 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/cas_reclaim_schedule_integration_test.go'),
                    pathlib.Path('internal/server/search_packages_integration_test.go'),
                    pathlib.Path('internal/server/maven_signatures_integration_test.go'),
+                   pathlib.Path('internal/server/maven_restart_integration_test.go'),
+                   pathlib.Path('internal/server/oci_restart_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_crash_integration_test.go'),
                    pathlib.Path('internal/server/staging_reclaim_process_integration_test.go'),
                    pathlib.Path('internal/server/generic_search_process_integration_test.go'),

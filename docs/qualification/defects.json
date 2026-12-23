@@ -2634,6 +2634,16 @@
       "repair": "The process waits for its open transfers, at most ten seconds, before it ends.",
       "replay": "evidence/2026-12-23/download-records-local.json",
       "limits": "Replayed on macOS and in a Linux arm64 container. Native Linux CI has not replayed it. All earlier candidates have this defect. A transfer longer than ten seconds is still cut off."
+    },
+    {
+      "id": "DEFECT.0260",
+      "summary": "While its registry was down, a proxy served each cached OCI image only once; later pulls got 503 although every copy was within its stale window.",
+      "state": "repaired and replayed locally",
+      "candidate": "e67fb199c24a55354585c8e7f7ff3dda72cc38dd",
+      "first_failure": "evidence/2026-12-24/foundation-restart-local.json",
+      "repair": "A graph member that failed temporarily in the same outage counts by its own stale window. Any other failure still blocks the graph.",
+      "replay": "evidence/2026-12-24/foundation-restart-local.json",
+      "limits": "Replayed on macOS and in a Linux arm64 container. Native Linux CI has not replayed it. All earlier candidates have this defect, f7d9d949 among them."
     }
   ]
 }

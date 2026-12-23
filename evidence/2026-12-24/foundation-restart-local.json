@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15, and a Linux arm64 container with PostgreSQL 16",
+  "clients": {
+    "Maven": "3.10.0",
+    "JDK": "21.0.13 (21.0.13.1 on Linux)",
+    "ORAS": "1.3.6"
+  },
+  "passed": [
+    "TestMavenSurviveDaemonRestartAndInterruptedTransfers: macOS plain and with race, Linux plain",
+    "TestOCISurviveDaemonRestartAndInterruptedTransfers: macOS plain and with race, Linux plain",
+    "TestOCIStaleGraphRequiresRequestReceiptAndEveryMemberWindow with a member that failed in the same outage, and the OCI, Cargo and Go module tests of the store package",
+    "142 server tests of OCI, Helm, NVIDIA, Cargo, Go modules, signatures and the restart journeys of the other foundation formats on macOS. Three more failed only because they require Linux"
+  ],
+  "maven": "Stock Maven deployed a parent POM, a jar and a file with a classifier, and resolved a project whose dependency gets its version only from a BOM behind the proxy, imported by that parent. An upload cut off midway published nothing. A jar the origin broke off was not served. After the daemon was killed and restarted with the origin down, the whole project resolved with exact files through the group that reserves the hosted names, and stopped in a group that asks the origin first. A release could not be replaced, and a version range found the next one.",
+  "oci": "Stock ORAS did the same with whole graphs: an index, an image, its layers and an attached SBOM, hosted and behind the proxy. A layer upload half done at the kill continued after the restart from the confirmed bytes. A moved tag served the new image, and the old graph stayed readable by digest.",
+  "product_defect": "While its registry was down, a proxy served each cached OCI image only once. The client's own requests for the image's manifests and layers failed at the origin and marked them, and the next pull was refused with 503 graph_cache_expired although every copy was within its stale window. Before the repair the second of three pulls with stock ORAS failed. A member that failed temporarily now counts by its own stale window.",
+  "limits": [
+    "Native Linux CI has not run this.",
+    "The container used Ubuntu's build of the JDK, not the pinned one.",
+    "The origin is a controlled server on the loopback.",
+    "Cargo and Go module proxies use the same rule. Their existing tests pass, but no journey pulls twice in one outage with their clients.",
+    "Three Go module journeys that require Linux did not run: TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement."
+  ]
+}

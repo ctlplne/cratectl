@@ -75,9 +75,11 @@ func ociCacheAdmission(ctx context.Context, tx pgx.Tx, repo string, r Retrieval,
 			continue
 		}
 		if a.Stale {
-			memberStale := r.State == "ready" && r.LastError == "" && r.StaleUntil.After(r.Now)
-			rootStale := r.Path == root.Path && r.Generation == root.Generation && r.StalePermitted()
-			if root.State == "failed" && root.StalePermitted() && (memberStale || rootStale) {
+			// A client that asked for a member itself during the same outage left
+			// it failed too. Its own window decides then, as for the root.
+			unasked := r.State == "ready" && r.LastError == "" && r.StaleUntil.After(r.Now)
+			outage := r.State == "failed" && r.StalePermitted() && (r.Path != root.Path || r.Generation == root.Generation)
+			if root.State == "failed" && root.StalePermitted() && (unasked || outage) {
 				return true, nil
 			}
 		} else if root.State == "ready" && root.ValidationRoot == a.Path && root.ValidationGeneration == a.Generation && r.ValidationRoot == a.Path && r.ValidationGeneration == a.Generation && r.LastError == "" {

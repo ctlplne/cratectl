@@ -29,6 +29,12 @@ current denial, source grant revocation or a newer root generation. Outage
 receipts separately require a classified temporary root failure and each
 member's own stale window. A root window cannot widen a member's window.
 
+Amended 2026-12-24. A client that pulls a graph also asks for its manifests and
+layers one by one, and in an outage those requests fail as well. Such a member
+used to count as unusable, so each cached image could be pulled only once per
+outage. A member that failed temporarily now counts by its own stale window, like
+the root. Any other failure of a member still blocks the graph.
+
 Cross-path races need durable ordering. Under the existing tenant write lock,
 retrieval acquisition, completion, invalidation and tag changes use the sequence
 of their journal event. Completion refuses to overwrite member invalidation,

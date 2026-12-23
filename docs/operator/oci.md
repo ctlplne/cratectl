@@ -100,7 +100,7 @@ request was fetching. Retry to resolve current state; no partial graph was
 published. `graph_cache_expired` means the bounded retry did not establish a
 complete current graph; inspect the source/member cache records and origin.
 An outage can serve stale bytes only inside every required member's own allowed
-window. Operator invalidation, missing members and policy denial block stale use.
+window. Within it, clients can pull the same image any number of times. Operator invalidation, missing members and policy denial block stale use.
 Complete source removal/lifecycle and the full fault campaign remain open.
 
 Groups take an ordered hosted/proxy `members` list. Reserve private image prefixes

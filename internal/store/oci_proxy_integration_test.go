@@ -138,6 +138,23 @@ func TestOCIStaleGraphRequiresRequestReceiptAndEveryMemberWindow(t *testing.T) {
 		t.Fatalf("valid stale graph blocked: %v", e)
 	}
 	member := result.OCI.Objects[1].Path
+	// A client that pulls the graph also asks for the member itself, which
+	// fails in the same outage. Other failures of the member still count.
+	for _, failure := range []struct {
+		name string
+		want error
+	}{{"transient_upstream_failure", nil}, {"upstream_integrity_failure", ErrOCICache}, {"transient_upstream_failure", nil}} {
+		asked, e := s.AcquireRetrieval(ctx, i, repo, member, "owned-member-outage", true)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = s.CompleteRetrieval(ctx, i, asked, RetrievalResult{Status: 503, Failure: failure.name}); e != nil {
+			t.Fatal(e)
+		}
+		if _, _, e = s.OCISelection(ctx, i, repo, "app", "manifests", "latest", admission); !errors.Is(e, failure.want) {
+			t.Fatalf("graph whose member failed with %s: %v", failure.name, e)
+		}
+	}
 	if e = s.Tx(ctx, i, true, func(tx pgx.Tx) error {
 		_, e := tx.Exec(ctx, `UPDATE cratectl.retrievals SET fresh_until='epoch',stale_until='epoch' WHERE repository=$1 AND path=$2`, repo, member)
 		return e
