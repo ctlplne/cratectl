@@ -13,8 +13,9 @@
     "The retention tests of the package formats, macOS with race, except the one that needs micromamba",
     "The store package on schema 23: 329 of 330 tests, plain. The other one uses a credential of a quarter second and failed at a load average above 140; it passed later",
     "The retention workflow of the console in Chromium, 12 assertions",
-    "The retained lifecycle upgrade from schema 22, built from the accepted e092eee, on macOS: 121 assertions",
-    "TestCoreUpgradesAndRestoresWithNoNetwork from e092eee to schema 23 in a container without a network"
+    "TestCoreUpgradesAndRestoresWithNoNetwork from e092eee to schema 23 in a container without a network",
+    "The retained lifecycle upgrade to schema 23 from every schema 2 to 22, on macOS with historical servers built from their pinned commits: 43 to 121 assertions each",
+    "Schema adoption (13), repair (44), recurring schedule (31), retention (37) and scheduled retirement (59) journeys on macOS"
   ],
   "product_defect": "A server asked to stop ended its process while downloads were still running, so an orderly restart cut them off. It now waits for them, at most ten seconds. Without the wait the new test fails: curl reports a cut off transfer.",
   "results": [
@@ -25,7 +26,7 @@
   ],
   "limits": [
     "Native Linux CI has not run this.",
-    "The upgrades from schemas 2 to 21 and the native Linux upgrade workflow have not run with schema 23.",
-    "The cost of recording at the declared load profile is not measured."
+    "The native Linux upgrade workflow has not run with schema 23.",
+    "The cost of recording at the declared load profile is not measured. Five alternating runs of 12,000 small downloads with and without it, eight at a time on a Mac at a load average above 50, gave median latencies of 6.2 to 13.1 ms and 6.1 to 14.9 ms. A difference would have been hidden by that spread."
   ]
 }

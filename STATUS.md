@@ -41,6 +41,11 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[Download records](evidence/2026-12-23/download-records-local.json).** cratectl records who downloaded which
+  exact bytes on which day (ADR 0240, schema 23). Retention can keep versions
+  that are still downloaded, and Hugging Face listings count downloads. A
+  stopping server now lets running downloads finish (DEFECT.0259). Passed
+  locally; native Linux CI remains.
 - **[Tenant shares](evidence/2026-12-23/tenant-fairness-local.json).** A busy tenant can no longer take every
   request or fetch slot of a server (ADR 0239). Workers take one job per
   tenant in turn. Passed locally; Linux and the mixed load profile remain.

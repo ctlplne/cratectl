@@ -2624,6 +2624,16 @@
       "repair": "Ownership is checked again in the change's own transaction. Owners and owner teams change in one transaction.",
       "replay": "evidence/2026-12-23/grant-concurrency-local.json",
       "limits": "Replayed on macOS only. Native Linux CI has not replayed it. All earlier candidates with repository owners have this defect."
+    },
+    {
+      "id": "DEFECT.0259",
+      "summary": "A server asked to stop ended its process while downloads were still running, so every orderly restart cut them off.",
+      "state": "repaired and replayed locally",
+      "candidate": "d1025f4f58658fdd8fe6f5512ad8fc21cba9c8c3",
+      "first_failure": "evidence/2026-12-23/download-records-local.json",
+      "repair": "The process waits for its open transfers, at most ten seconds, before it ends.",
+      "replay": "evidence/2026-12-23/download-records-local.json",
+      "limits": "Replayed on macOS and in a Linux arm64 container. Native Linux CI has not replayed it. All earlier candidates have this defect. A transfer longer than ten seconds is still cut off."
     }
   ]
 }
