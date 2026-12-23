@@ -52,10 +52,10 @@ COMPATIBLE_FILES = ['.github/workflows/' + name for name in WORKFLOWS
 
 
 def jobs(family, schema=17, requirement_portability=False):
-    if schema not in (17, 18, 19, 20, 21, 22):
+    if schema not in (17, 18, 19, 20, 21, 22, 23):
         raise ValueError('Unreviewed schema job contract')
     if type(requirement_portability) is not bool or requirement_portability and schema < 18:
-        raise ValueError('Requirement portability needs its reviewed schema 18, 19, 20, 21 or 22 contract')
+        raise ValueError('Requirement portability needs its reviewed schema 18, 19, 20, 21, 22 or 23 contract')
     result = {}
 
     def add(name, arch, required, artifact=None, kind=None):

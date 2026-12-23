@@ -34,6 +34,7 @@ func TestAppliedMigrationDefinitionsStayImmutable(t *testing.T) {
 		"0645615e7c59635cbfd0b9f8ffe610ad91dd4fefabf61ebc216852af64247561",
 		"fa485922e04986add3d506d2906ea83e4984f53e9749b1c9a2f9d0a453b92d3c",
 		"a822ef6f681bb6245faec756478f3fdcb8f7683cc8be4dd67360a65a4d662930",
+		"8af1b050e98c780c4f65e2c1835d8b61eef584ff9e809befc90314969e2a5bd4",
 	}
 	steps := currentMigrations()
 	t.Logf("current schema %d checksum %s", steps[len(steps)-1].Version, hashMigration(steps[len(steps)-1]))
@@ -72,14 +73,14 @@ func TestQualificationScriptsMatchTheLatestMigration(t *testing.T) {
 			values["tables"] = m[2]
 		}
 	}
-	if values["schema"] != strconv.Itoa(latest.Version) || values["tables"] != strconv.Itoa(len(schemaTablesV22)) {
+	if values["schema"] != strconv.Itoa(latest.Version) || values["tables"] != strconv.Itoa(len(schemaTablesV23)) {
 		t.Fatalf("qualification_contract.py states schema %s with %s tables; the latest step is %d with %d tenant tables",
-			values["schema"], values["tables"], latest.Version, len(schemaTablesV22))
+			values["schema"], values["tables"], latest.Version, len(schemaTablesV23))
 	}
 	snapshot := read("cold_snapshot.py")
 	checksum := regexp.MustCompile(`(?m)^MIGRATION_` + strconv.Itoa(latest.Version) + ` = '([a-f0-9]{64})'$`).FindStringSubmatch(snapshot)
 	restore := regexp.MustCompile(strconv.Itoa(latest.Version) + `: \(MIGRATION_` + strconv.Itoa(latest.Version) + `, (\d+)\)`).FindStringSubmatch(snapshot)
-	if checksum == nil || checksum[1] != hashMigration(latest) || restore == nil || restore[1] != strconv.Itoa(len(schemaTablesV22)) {
-		t.Fatalf("cold_snapshot.py does not pin migration %d (checksum %s, %d tenant tables)", latest.Version, hashMigration(latest), len(schemaTablesV22))
+	if checksum == nil || checksum[1] != hashMigration(latest) || restore == nil || restore[1] != strconv.Itoa(len(schemaTablesV23)) {
+		t.Fatalf("cold_snapshot.py does not pin migration %d (checksum %s, %d tenant tables)", latest.Version, hashMigration(latest), len(schemaTablesV23))
 	}
 }

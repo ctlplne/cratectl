@@ -77,7 +77,7 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 		return "", 0, ErrRetentionInput
 	}
 	switch item.Status {
-	case "held", "tagged", "referenced", "newest", "young", "unvalidated":
+	case "held", "tagged", "referenced", "newest", "young", "in_use", "unvalidated":
 		return item.Status, item.LifecycleRevision, nil
 	case "eligible":
 	default:
@@ -130,7 +130,13 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 	if e != nil {
 		return "", 0, e
 	}
-	status := retentionStatus(p.Policy, preview, last, rank, validated, p.EvaluatedAt)
+	var used time.Time
+	if p.Policy.MinIdleSeconds > 0 {
+		if used, e = lastUse(ctx, tx, p.Policy.Repository, units, key, version); e != nil {
+			return "", 0, e
+		}
+	}
+	status := retentionStatus(p.Policy, preview, last, rank, validated, used, p.EvaluatedAt)
 	if status == "eligible" && format == NixFormat {
 		referenced, e := nixReferencedInTx(ctx, tx, p.Policy.Repository, item.Path)
 		if e != nil {

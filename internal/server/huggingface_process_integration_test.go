@@ -334,7 +334,7 @@ print(json.dumps({"sha": info.sha, "files": files, "tree": tree, "config": cfg, 
 	if out, err := hf(repo, reader, "models", "ls", "--filter", "text-classification", "-q"); err != nil || ids(out) != "" {
 		t.Fatal("a card filter", err, out)
 	}
-	if out, err := hf(repo, reader, "models", "ls", "--sort", "downloads", "-q"); err == nil {
+	if out, err := hf(repo, reader, "models", "ls", "--sort", "likes", "-q"); err == nil {
 		t.Fatal("an unsupported filter was ignored", out)
 	}
 	paged := `
@@ -911,6 +911,25 @@ print(json.dumps({"tagged": tagged, "cards": cards, "info": [model.card_data.lic
 		listed.Tagged["demo/gen"][1] != "text-generation" || listed.Cards["demo/clf"] != "mit" || len(listed.Cards) != 1 ||
 		len(listed.Info) != 4 || listed.Info[0] != "mit" || listed.Info[1] != "text-classification" || listed.Info[2] != "transformers" || listed.Info[3] != true {
 		t.Fatal("list_models and model_info with card data", err, info)
+	}
+	// Downloads by stock hf are counted, and order a listing.
+	for n, id := range []string{"demo/gen", "demo/gen", "demo/clf"} {
+		if out, err := hf(reader, "download", id, "--local-dir", filepath.Join(t.TempDir(), strconv.Itoa(n))); err != nil {
+			t.Fatal("download", id, err, out)
+		}
+	}
+	if err := s.FlushDownloads(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := hf(reader, "models", "ls", "--sort", "downloads", "--filter", "demo", "-q"); err != nil || strings.Join(strings.Fields(out), ",") != "demo/gen,demo/clf" {
+		t.Fatal("models by downloads", err, out)
+	}
+	counted, err := command(reader, python, "-I", "-c", `import json
+from huggingface_hub import HfApi
+print(json.dumps({m.id: m.downloads for m in HfApi().list_models(filter="demo", expand=["downloads"])}))`)
+	var counts map[string]int
+	if err != nil || json.Unmarshal([]byte(strings.TrimSpace(counted)), &counts) != nil || counts["demo/gen"] != 2 || counts["demo/clf"] != 1 {
+		t.Fatal("download counts", err, counted)
 	}
 	// Denying the README withdraws the revision that carries it, and so its card.
 	prefix, _ := store.HFPrefix("model", "demo/clf")

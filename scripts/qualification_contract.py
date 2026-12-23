@@ -10,8 +10,8 @@ import json
 import re
 from pathlib import Path
 
-CURRENT_SCHEMA = 22
-CURRENT_TENANT_TABLES = 99
+CURRENT_SCHEMA = 23
+CURRENT_TENANT_TABLES = 102
 
 # A focused run must select exactly one test and its own browser proof.
 CONSOLE_TEST_COUNT = 27

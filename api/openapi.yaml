@@ -159,6 +159,7 @@ components:
         min_age_seconds: {type: integer, minimum: 60, maximum: 315360000, description: Age since creation of the canonical manifest reference; not last download or tag update.}
         keep_last: {type: integer, minimum: 0, maximum: 1000000, description: Number of newest live canonical manifests to retain per image name; zero disables this rule.}
         protect_tagged: {type: boolean, description: Keep every manifest with a current live tag. A changed tag set after admission always requires a new preview.}
+        min_idle_seconds: {type: integer, minimum: 0, maximum: 315360000, description: "Keep a version while any of its files was downloaded within this time; at least 3600, or zero to ignore downloads. Time before the tenant's downloads were recorded does not count. Not accepted for Hugging Face, machine learning, NVIDIA and VCS repositories."}
         enabled: {type: boolean}
         reason: {type: string, minLength: 1, maxLength: 1024, description: Nonempty UTF-8 reason of at most 1024 bytes without controls.}
         dry_run: {type: boolean, default: false}
@@ -1160,6 +1161,34 @@ paths:
       responses:
         '200': {description: The new owners.}
         '403': {description: An administrator credential is required.}
+  /api/v1/repositories/{repository}/downloads:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readDownloadTotal
+      description: "How often one file of the repository was downloaded, when last, and since when the tenant's downloads are recorded. Readers of the repository. A total trails the downloads by a few seconds."
+      parameters:
+        - {in: query, name: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: "repository, path, downloads, last_at and recorded_since."}
+        '403': {description: Read access to the repository is required.}
+  /api/v1/downloads:
+    get:
+      operationId: listDownloads
+      description: "Who downloaded which exact bytes on which UTC day, newest day first: one record for each repository, path, digest, actor and day with its count and first and last time. Tenant administrators only. Records are kept for --download-record-days."
+      parameters:
+        - {in: query, name: repository, schema: {type: string}}
+        - {in: query, name: path, schema: {type: string}}
+        - {in: query, name: digest, schema: {type: string, pattern: '^[0-9a-f]{64}$'}}
+        - {in: query, name: actor, schema: {type: string}}
+        - {in: query, name: from, description: First UTC day., schema: {type: string, format: date}}
+        - {in: query, name: to, description: Last UTC day., schema: {type: string, format: date}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+        - {in: query, name: cursor, description: The next value of the page before with the same filters., schema: {type: string}}
+      responses:
+        '200': {description: "items, and next when more follow."}
+        '400': {description: Invalid filter or cursor.}
+        '403': {description: Tenant administrator required.}
   /api/v1/repositories/{repository}/selectors:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

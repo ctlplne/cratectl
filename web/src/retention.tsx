@@ -9,7 +9,7 @@ import {Lifecycle} from './lifecycle';
 import {RetentionScheduleView,ScheduleProvenance} from './retention-schedule';
 import type {ScheduleReceipt} from './retention-schedule';
 
-type Settings={min_age_seconds:number;keep_last:number;protect_tagged:boolean;enabled:boolean;reason:string};
+type Settings={min_age_seconds:number;keep_last:number;protect_tagged:boolean;enabled:boolean;reason:string;min_idle_seconds?:number};
 export type Policy=Settings&{repository:string;name:string;revision:number;actor:string;configured_at:string};
 type PolicyInput=Settings&{expected_revision:number};
 type Target={ordinal:number;path:string;digest:string;size:number;created_at:string;lifecycle_revision:number;status:string;tags:string[];strong_parents:string[]};
@@ -57,7 +57,7 @@ function PolicyList({repository,...p}:Common&{repository:string}){
         <tbody>{data.data.items.map(row=><tr key={row.name}>
           <td><strong>{row.name}</strong><span className="small muted block">{repository}</span></td>
           <td><Badge value={row.enabled?'enabled':'disabled'}/></td>
-          <td>{row.min_age_seconds} seconds old; keep {row.keep_last} newest per package<span className="small muted block">{row.protect_tagged?'Tagged versions protected':'Reviewed tagged targets may be retired'}</span></td>
+          <td>{row.min_age_seconds} seconds old; keep {row.keep_last} newest per package{row.min_idle_seconds?'; '+row.min_idle_seconds+' seconds without a download':''}<span className="small muted block">{row.protect_tagged?'Tagged versions protected':'Reviewed tagged targets may be retired'}</span></td>
           <td>{exactRevision(row.revision)}</td>
           <td><button onClick={()=>p.open('Retention policy · '+row.name,<PolicyDetail {...p} repository={repository} name={row.name}/>)}>Inspect retention policy</button></td>
         </tr>)}</tbody>
@@ -69,26 +69,28 @@ function PolicyList({repository,...p}:Common&{repository:string}){
 
 function PolicyEditor({repository,current,...p}:Common&{repository:string;current?:Policy}){
   const id=useId(),{live,controller}=useRequestLifetime();
-  const [name,setName]=useState(current?.name??''),[age,setAge]=useState(current?.min_age_seconds??2592000),[keep,setKeep]=useState(current?.keep_last??5);
+  const [name,setName]=useState(current?.name??''),[age,setAge]=useState(current?.min_age_seconds??2592000),[keep,setKeep]=useState(current?.keep_last??5),[idle,setIdle]=useState(current?.min_idle_seconds??0);
   const [tagged,setTagged]=useState(current?.protect_tagged??true),[enabled,setEnabled]=useState(current?.enabled??true),[reason,setReason]=useState('');
   const [snapshot,setSnapshot]=useState<{body:PolicyInput;policy:Policy}>(),[busy,setBusy]=useState(false),[error,setError]=useState<ApiError>();
   async function preview(e:FormEvent){
     e.preventDefault();setError(undefined);setBusy(true);
     try{
-      if(!Number.isSafeInteger(current?.revision??0)||!Number.isSafeInteger(age)||!Number.isSafeInteger(keep))throw new ApiError(400,'integer_limit','Use whole values within the displayed limits; use the CLI for a revision beyond exact console precision.');
+      if(!Number.isSafeInteger(current?.revision??0)||!Number.isSafeInteger(age)||!Number.isSafeInteger(keep)||!Number.isSafeInteger(idle)||(idle>0&&idle<3600))throw new ApiError(400,'integer_limit','Use whole values within the displayed limits; use the CLI for a revision beyond exact console precision.');
       if(!reasonValid(reason))throw new ApiError(400,'reason_required','Supply a nonempty reason of at most 1024 UTF-8 bytes without control characters.');
-      const body:PolicyInput={expected_revision:current?.revision??0,min_age_seconds:age,keep_last:keep,protect_tagged:tagged,enabled,reason};
+      const body:PolicyInput={expected_revision:current?.revision??0,min_age_seconds:age,keep_last:keep,protect_tagged:tagged,enabled,reason,min_idle_seconds:idle};
       const response=await p.client.request<Policy>(policyPath(repository,name),{mutation:pending({method:'PUT',path:policyPath(repository,name),body:{...body,dry_run:true}}),signal:controller.current.signal});
       if(live.current&&!p.client.closed)setSnapshot({body,policy:response.value});
     }catch(e){if(live.current&&!p.client.closed)setError(e as ApiError)}finally{if(live.current&&!p.client.closed)setBusy(false)}
   }
   return <>
-    <p>Repository: <strong>{repository}</strong>. Policies select canonical OCI manifests, or each format's package versions, by their creation age; a version with several files is ordered by its first file and stays young while any of its files is. This is not time since a download or tag update.</p>
+    <p>Repository: <strong>{repository}</strong>. Policies select canonical OCI manifests, or each format's package versions, by their creation age; a version with several files is ordered by its first file and stays young while any of its files is.</p>
     {!snapshot?<form onSubmit={e=>void preview(e)}><fieldset disabled={busy}>
       <label htmlFor={id+'-name'}>Retention policy name</label><input id={id+'-name'} required pattern="[a-z][a-z0-9-]*" maxLength={63} readOnly={!!current} value={name} onChange={e=>setName(e.target.value)}/>
       <label htmlFor={id+'-age'}>Minimum age in seconds</label><input id={id+'-age'} required type="number" min={60} max={315360000} step={1} value={age} onChange={e=>setAge(Number(e.target.value))}/>
       <label htmlFor={id+'-keep'}>Newest versions to keep per package</label><input id={id+'-keep'} required type="number" min={0} max={1000000} step={1} value={keep} onChange={e=>setKeep(Number(e.target.value))}/>
       <p className="small muted">Zero disables the newest-version protection. Active holds and incoming manifest references always protect content.</p>
+      <label htmlFor={id+'-idle'}>Minimum time without a download in seconds</label><input id={id+'-idle'} required type="number" min={0} max={315360000} step={1} value={idle} onChange={e=>setIdle(Number(e.target.value))}/>
+      <p className="small muted">Zero ignores downloads. Otherwise at least 3600: a version stays while any of its files was downloaded within this time. Time before downloads were recorded does not count.</p>
       <label className="check"><input type="checkbox" checked={tagged} onChange={e=>setTagged(e.target.checked)}/>Protect tagged versions (OCI tags and npm dist-tags)</label>
       <label className="check"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>Allow retirement runs</label>
       <label htmlFor={id+'-reason'}>Retention policy change reason</label><input id={id+'-reason'} required maxLength={1024} value={reason} onChange={e=>setReason(e.target.value)}/>
@@ -119,7 +121,7 @@ function PolicyDetail({repository,name,...p}:Common&{repository:string;name:stri
     </div>
     {data.error&&<ErrorBox error={data.error} retry={data.refresh} stale={!!current}/>}
     {data.loading&&!current&&<p role="status">Loading current retention policy…</p>}
-    {current&&<><dl className="facts"><div><dt>Repository</dt><dd>{repository}</dd></div><div><dt>Policy revision</dt><dd>{exactRevision(current.revision)}</dd></div><div><dt>Minimum creation age</dt><dd>{current.min_age_seconds} seconds</dd></div><div><dt>Newest kept per image</dt><dd>{current.keep_last}</dd></div></dl><p>{current.enabled?'One-time runs require a fresh approved preview. Automatic runs require a separate future-capture approval.':'This policy is disabled. Edit it to allow newly approved runs.'} Bytes and security decisions remain retained.</p><Details title="Current retention configuration" value={current}/></>}
+    {current&&<><dl className="facts"><div><dt>Repository</dt><dd>{repository}</dd></div><div><dt>Policy revision</dt><dd>{exactRevision(current.revision)}</dd></div><div><dt>Minimum creation age</dt><dd>{current.min_age_seconds} seconds</dd></div><div><dt>Newest kept per image</dt><dd>{current.keep_last}</dd></div><div><dt>Minimum time without a download</dt><dd>{current.min_idle_seconds?current.min_idle_seconds+' seconds':'Not required'}</dd></div></dl><p>{current.enabled?'One-time runs require a fresh approved preview. Automatic runs require a separate future-capture approval.':'This policy is disabled. Edit it to allow newly approved runs.'} Bytes and security decisions remain retained.</p><Details title="Current retention configuration" value={current}/></>}
     <label className="select-field">Retention records<select value={section} onChange={e=>{setSection(e.target.value);setAfter('')}}><option value="runs">Retirement runs</option><option value="history">Configuration history</option></select></label>
     <Freshness at={records.at} loading={records.loading}/>{records.error&&<ErrorBox error={records.error} retry={records.refresh} stale={!!records.data}/>}
     {records.loading&&!records.data&&<p role="status">Loading retention records…</p>}

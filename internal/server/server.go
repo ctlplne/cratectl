@@ -101,6 +101,7 @@ type Server struct {
 	InventoryLimits              store.InventoryLimits
 	UploadLease, UploadTTL       time.Duration
 	fillSlots, transfers         *tenantPool
+	downloads                    downloadLog
 	entry                        chan struct{}
 	transferSaturated            atomic.Uint64
 	adapters                     map[string]Adapter
@@ -115,6 +116,7 @@ func New(db *store.Store, b *blob.Local, public string) *Server {
 	s.GoModuleUploadBytes, s.GoModuleExpandedBytes, s.GoModuleDirectoryBytes, s.GoModuleFileLimit = 64<<20, 256<<20, 4<<20, 10000
 	s.NuGetUploadBytes, s.NuGetExpandedBytes, s.NuGetFileLimit = 64<<20, 256<<20, 10000
 	s.OCIGraphBytes = 4 << 30
+	s.downloads.limit, s.downloads.days = 10000, 90
 	s.OCIDeliveryRedirects = 5
 	s.OCICatalogPages = 32
 	s.OCIPageSize = 1000
@@ -762,6 +764,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.tenantSearch(w, r, i, p) {
 		return
 	}
+	if s.downloadManagement(w, r, i, p) {
+		return
+	}
 	if s.labelManagement(w, r, i, p) {
 		return
 	}
@@ -1244,6 +1249,13 @@ func (s *Server) serveResolvedArtifact(w http.ResponseWriter, r *http.Request, i
 	if e != nil || st.Size() != a.Size {
 		fail(w, 503, "integrity_failure", "Restore the object from a verified source; do not approve missing bytes.")
 		return
+	}
+	if beginsDownload(r, a.Digest, a.Created) {
+		if e = s.recordDownload(r.Context(), i, resolved.source.Name, a.Path, a.Digest); e != nil {
+			w.Header().Set("Retry-After", "1")
+			fail(w, 503, "download_log_unavailable", "Retry once the database accepts download records.")
+			return
+		}
 	}
 	if resolved.cache != "" {
 		w.Header().Set("X-Cratectl-Cache", resolved.cache)

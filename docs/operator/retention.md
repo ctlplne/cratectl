@@ -19,6 +19,13 @@ repositories. Group endpoints do not own these references. Selection uses:
 
 - **Minimum age:** seconds since the manifest reference was first created. This
   is not time since its last download or tag update. The minimum is 60 seconds.
+- **Minimum time without a download** (`min_idle_seconds`): keep a version while
+  any of its files was downloaded within this time. At least 3600; zero, the
+  default, ignores downloads. Time before the tenant's
+  [downloads were recorded](downloads.md) does not count, so nothing is retired
+  as unused right after an upgrade. A run looks again when it retires each
+  version. Hugging Face, machine learning, NVIDIA and VCS repositories do not
+  accept this rule, because their versions are not downloaded by their own path.
 - **Newest manifests to keep:** the number of newest live canonical manifests
   retained per image name. Ties use the canonical path. Zero disables this rule.
 - **Protect tagged manifests:** keep every manifest with a current live tag.

@@ -139,7 +139,7 @@ func (s *Server) hfProxyInfo(w http.ResponseWriter, r *http.Request, i store.Ide
 	}
 	namespace, _, _ := strings.Cut(target.id, "/")
 	info := map[string]any{"_id": catalog.Commit, "id": target.id, "author": namespace, "sha": catalog.Commit, "lastModified": resolved.artifact.Created.UTC().Format(hfTimeLayout),
-		"private": false, "disabled": false, "gated": false, "tags": []string{}, "downloads": 0, "likes": 0, "siblings": siblings}
+		"private": false, "disabled": false, "gated": false, "tags": []string{}, "likes": 0, "siblings": siblings}
 	if target.kind == "model" {
 		info["modelId"] = target.id
 	}

@@ -4,6 +4,7 @@ package server
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -213,7 +214,7 @@ func (s *Server) writeHFInfo(w http.ResponseWriter, r *http.Request, i store.Ide
 	namespace, _, _ := strings.Cut(target.id, "/")
 	modified := rev.Created.UTC().Format(hfTimeLayout)
 	info := map[string]any{"_id": rev.ID, "id": target.id, "author": namespace, "sha": rev.ID, "lastModified": modified,
-		"private": false, "disabled": false, "gated": false, "tags": append([]string{}, card.Tags...), "downloads": 0, "likes": 0, "siblings": siblings}
+		"private": false, "disabled": false, "gated": false, "tags": append([]string{}, card.Tags...), "likes": 0, "siblings": siblings}
 	if target.kind == "model" {
 		info["modelId"] = target.id
 	}
@@ -314,7 +315,7 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 		repeated := key == "filter" || key == "expand"
 		if !repeated && !slices.Contains([]string{"search", "author", "limit", "cursor", "sort", "direction", "pipeline_tag", "full", "cardData", "gated"}, key) ||
 			!repeated && len(values) != 1 || len(values) > hfListFilters {
-			fail(w, 400, "unsupported_filter", "cratectl lists repositories by search, author, filter (card tags), pipeline_tag, gated, sort=lastModified, direction and limit; other Hub filters are not supported.")
+			fail(w, 400, "unsupported_filter", "cratectl lists repositories by search, author, filter (card tags), pipeline_tag, gated, sort=lastModified or downloads, direction and limit; other Hub filters are not supported.")
 			return
 		}
 	}
@@ -331,7 +332,7 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 		valid = valid && hfListProperties[property]
 	}
 	if !valid {
-		fail(w, 400, "unsupported_filter", "Filter by card tags and pipeline_tag of at most 128 bytes, and expand only author, cardData, gated, lastModified, library_name, pipeline_tag, private, sha or tags.")
+		fail(w, 400, "unsupported_filter", "Filter by card tags and pipeline_tag of at most 128 bytes, and expand only author, cardData, downloads, gated, lastModified, library_name, pipeline_tag, private, sha or tags.")
 		return
 	}
 	withCards := len(filters) > 0 || pipeline != "" || full || cardData || len(expand) > 0
@@ -344,8 +345,8 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 	if v := q.Get("cursor"); err == nil && v != "" {
 		offset, err = strconv.Atoi(v)
 	}
-	if err != nil || limit < 1 || limit > hfListPage || offset < 0 || sortKey != "" && sortKey != "lastModified" || direction != "" && direction != "-1" && direction != "1" {
-		fail(w, 400, "invalid_listing", "Give limit 1 to "+strconv.Itoa(hfListPage)+", the cursor from a Link header, sort=lastModified or none, and direction -1 or 1.")
+	if err != nil || limit < 1 || limit > hfListPage || offset < 0 || sortKey != "" && sortKey != "lastModified" && sortKey != "downloads" || direction != "" && direction != "-1" && direction != "1" {
+		fail(w, 400, "invalid_listing", "Give limit 1 to "+strconv.Itoa(hfListPage)+", the cursor from a Link header, sort=lastModified, sort=downloads or none, and direction -1 or 1.")
 		return
 	}
 	listings, err := s.DB.HFSearch(r.Context(), i, repo.Name, kind, q.Get("search"), q.Get("author"))
@@ -389,6 +390,21 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 			return b.Revision.Created.Compare(a.Revision.Created)
 		})
 	}
+	var downloads map[string]int64
+	if sortKey == "downloads" || full || slices.Contains(expand, "downloads") {
+		if downloads, err = s.DB.HFDownloads(r.Context(), i, repo.Name, kind); err != nil {
+			respondErr(w, err)
+			return
+		}
+	}
+	if sortKey == "downloads" {
+		slices.SortStableFunc(listings, func(a, b store.HFListing) int {
+			if direction == "1" {
+				return cmp.Compare(downloads[a.ID], downloads[b.ID])
+			}
+			return cmp.Compare(downloads[b.ID], downloads[a.ID])
+		})
+	}
 	if offset > len(listings) {
 		offset = len(listings)
 	}
@@ -404,6 +420,9 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 		namespace, _, _ := strings.Cut(l.ID, "/")
 		entry := map[string]any{"id": l.ID, "author": namespace, "sha": l.Revision.ID, "private": false, "gated": false,
 			"lastModified": l.Revision.Created.UTC().Format(hfTimeLayout)}
+		if downloads != nil {
+			entry["downloads"] = downloads[l.ID]
+		}
 		if withCards {
 			card := cards[l.ID]
 			entry["tags"] = append([]string{}, card.Tags...)
@@ -433,7 +452,7 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 const hfListFilters = 16
 
 // hfListProperties are the listing properties expand may name.
-var hfListProperties = map[string]bool{"author": true, "cardData": true, "gated": true, "lastModified": true, "library_name": true, "pipeline_tag": true,
+var hfListProperties = map[string]bool{"author": true, "cardData": true, "downloads": true, "gated": true, "lastModified": true, "library_name": true, "pipeline_tag": true,
 	"private": true, "sha": true, "tags": true}
 
 // hfFlag reads a boolean listing parameter as huggingface_hub sends it.

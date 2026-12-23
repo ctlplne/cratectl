@@ -16,9 +16,9 @@ import (
 )
 
 // offlinePriorRelease is the build an offline installation upgrades from:
-// the schema 21 candidate accepted at 9601b37, which is also the upgrade
-// qualification's schema 21 baseline.
-const offlinePriorRelease = "9601b37e9ec49668fda127c38bc610a112f87016"
+// the schema 22 candidate accepted at e092eee, which is also the upgrade
+// qualification's schema 22 baseline.
+const offlinePriorRelease = "e092eeedfc7e78dbe9907d7080c7f39e3e85641b"
 
 const offlineUpgradeScript = `set -eu
 # No network beyond loopback: the vendor and every other host are unreachable.
@@ -220,8 +220,8 @@ func TestCoreUpgradesAndRestoresWithNoNetwork(t *testing.T) {
 	run("cp", filepath.Join(private, "fetch-bin"), name+":/opt/bin/fetch")
 	out := run("exec", name, "bash", "/opt/bin/journey.sh")
 	t.Log(out)
-	for _, want := range []string{"ROUTES=0", "PRIOR-INIT-DONE", "PRIOR=published by the prior release", "PRIOR-SCHEMA=21", "UPGRADED-SCHEMA=22",
-		"UPGRADED=published by the prior release", "BACKUP-DONE", "ORIGINAL-REFUSED", "RESTORED-SCHEMA=22", "RESTORED-1=published by the prior release",
+	for _, want := range []string{"ROUTES=0", "PRIOR-INIT-DONE", "PRIOR=published by the prior release", "PRIOR-SCHEMA=22", "UPGRADED-SCHEMA=23",
+		"UPGRADED=published by the prior release", "BACKUP-DONE", "ORIGINAL-REFUSED", "RESTORED-SCHEMA=23", "RESTORED-1=published by the prior release",
 		"RESTORED-2=published after the upgrade", "OFFLINE-UPGRADE-COMPLETE"} {
 		if !strings.Contains(out, want) {
 			t.Fatal("offline upgrade journey missing", want, out)

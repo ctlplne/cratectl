@@ -21,15 +21,18 @@ var ErrRetentionBudget = errors.New("retention plan exceeds configured budget")
 var ErrRetentionAuthorization = errors.New("retention requester authority changed")
 
 type RetentionSettings struct {
-	MinAgeSeconds int64  `json:"min_age_seconds"`
-	KeepLast      int    `json:"keep_last"`
-	ProtectTagged bool   `json:"protect_tagged"`
-	Enabled       bool   `json:"enabled"`
-	Reason        string `json:"reason"`
+	MinAgeSeconds int64 `json:"min_age_seconds"`
+	KeepLast      int   `json:"keep_last"`
+	ProtectTagged bool  `json:"protect_tagged"`
+	Enabled       bool  `json:"enabled"`
+	// MinIdleSeconds keeps a version while any of its files was downloaded
+	// within that time (ADR 0240). Zero disables the rule.
+	MinIdleSeconds int64  `json:"min_idle_seconds,omitempty"`
+	Reason         string `json:"reason"`
 }
 
 func (s RetentionSettings) Validate() error {
-	if s.MinAgeSeconds < 60 || s.MinAgeSeconds > 315360000 || s.KeepLast < 0 || s.KeepLast > 1000000 || !validLifecycleReason(s.Reason) || !utf8.ValidString(s.Reason) || strings.TrimSpace(s.Reason) == "" {
+	if s.MinAgeSeconds < 60 || s.MinAgeSeconds > 315360000 || s.KeepLast < 0 || s.KeepLast > 1000000 || s.MinIdleSeconds != 0 && (s.MinIdleSeconds < 3600 || s.MinIdleSeconds > 315360000) || !validLifecycleReason(s.Reason) || !utf8.ValidString(s.Reason) || strings.TrimSpace(s.Reason) == "" {
 		return ErrRetentionInput
 	}
 	return nil
@@ -328,6 +331,13 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 	},
 }
 
+// retentionIdleKnown reports whether a format's versions are downloaded by the
+// paths retention selects. A Hub commit, a model or NVIDIA manifest and a
+// repository tag name files stored under other paths.
+func retentionIdleKnown(format string) bool {
+	return format != HuggingFaceFormat && format != MLFormat && format != NGCFormat && format != VCSFormat
+}
+
 // retentionUnitsFor reads a repository's format inside the transaction.
 func retentionUnitsFor(ctx context.Context, tx pgx.Tx, repo string) (retentionUnits, string, error) {
 	var format string
@@ -374,8 +384,12 @@ func (s *Store) SetRetentionPolicy(ctx context.Context, i Identity, repo, name, 
 	}
 	prepare := func(tx pgx.Tx) (RetentionPolicy, error) {
 		out := RetentionPolicy{RetentionSettings: r.RetentionSettings, Repository: repo, Name: name, Revision: r.ExpectedRevision + 1, Actor: i.Actor}
-		if _, e := retentionRepository(ctx, tx, i, repo); e != nil {
+		record, e := retentionRepository(ctx, tx, i, repo)
+		if e != nil {
 			return out, e
+		}
+		if r.MinIdleSeconds != 0 && !retentionIdleKnown(record.Format) {
+			return out, ErrRetentionInput
 		}
 		old, e := retentionPolicy(ctx, tx, repo, name)
 		if e != nil && !errors.Is(e, ErrNotFound) {
@@ -400,6 +414,11 @@ func (s *Store) SetRetentionPolicy(ctx context.Context, i Identity, repo, name, 
 		raw, e := json.Marshal(out)
 		if e != nil {
 			return nil, 0, e
+		}
+		if out.MinIdleSeconds != 0 {
+			if e = startRecording(ctx, tx, i.Tenant); e != nil {
+				return nil, 0, e
+			}
 		}
 		if _, e = tx.Exec(ctx, `INSERT INTO cratectl.retention_policies(tenant,repository,name,revision,configuration)VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant,repository,name)DO UPDATE SET revision=excluded.revision,configuration=excluded.configuration`, i.Tenant, repo, name, out.Revision, raw); e != nil {
 			return nil, 0, e
@@ -443,7 +462,7 @@ type RetentionPlan struct {
 	Schedule       *RetentionScheduleReceipt `json:"schedule,omitempty"`
 }
 
-func retentionStatus(policy RetentionPolicy, state ArtifactStatePreview, created time.Time, rank int64, validated bool, evaluated time.Time) string {
+func retentionStatus(policy RetentionPolicy, state ArtifactStatePreview, created time.Time, rank int64, validated bool, used, evaluated time.Time) string {
 	switch {
 	case state.Current.Deleted:
 		return "already_retired"
@@ -459,6 +478,8 @@ func retentionStatus(policy RetentionPolicy, state ArtifactStatePreview, created
 		return "newest"
 	case created.After(evaluated.Add(-time.Duration(policy.MinAgeSeconds) * time.Second)):
 		return "young"
+	case policy.MinIdleSeconds > 0 && used.After(evaluated.Add(-time.Duration(policy.MinIdleSeconds)*time.Second)):
+		return "in_use"
 	default:
 		return "eligible"
 	}
@@ -496,7 +517,7 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 	// A version's first publication orders it among its package's versions,
 	// counting retired files so that retiring part of a version never makes
 	// it newer; only versions with a current file count.
-	rows, e := tx.Query(ctx, `SELECT path,digest,size,created_at,validated,version_last,dense_rank() OVER(PARTITION BY unit_key ORDER BY version_first DESC,unit_version DESC) FROM (SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+` AS validated,`+units.key+` AS unit_key,`+units.versionOf()+` AS unit_version,min(a.created_at) OVER versions AS version_first,max(a.created_at) OVER versions AS version_last,`+retentionRetired+` AS retired FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` WINDOW versions AS(PARTITION BY `+units.key+`,`+units.versionOf()+`)) v WHERE NOT retired ORDER BY path LIMIT $2`, repo, budget+1)
+	rows, e := tx.Query(ctx, `SELECT path,digest,size,created_at,validated,version_last,version_used,dense_rank() OVER(PARTITION BY unit_key ORDER BY version_first DESC,unit_version DESC) FROM (SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+` AS validated,`+units.key+` AS unit_key,`+units.versionOf()+` AS unit_version,min(a.created_at) OVER versions AS version_first,max(a.created_at) OVER versions AS version_last,max(d.last_at) OVER versions AS version_used,`+retentionRetired+` AS retired FROM cratectl.artifacts a LEFT JOIN cratectl.artifact_downloads d ON (d.tenant,d.repository,d.path)=(a.tenant,a.repository,a.path) WHERE a.repository=$1 AND `+units.where+` WINDOW versions AS(PARTITION BY `+units.key+`,`+units.versionOf()+`)) v WHERE NOT retired ORDER BY path LIMIT $2`, repo, budget+1)
 	if e != nil {
 		return out, e
 	}
@@ -505,11 +526,13 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		validated bool
 		last      time.Time
 		rank      int64
+		// used is the last download of any file of the version.
+		used *time.Time
 	}
 	candidates := []candidate{}
 	for rows.Next() {
 		var c candidate
-		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.last, &c.rank); e != nil {
+		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.last, &c.used, &c.rank); e != nil {
 			rows.Close()
 			return out, e
 		}
@@ -522,6 +545,13 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 	}
 	if len(candidates) > budget {
 		return out, ErrRetentionBudget
+	}
+	// Downloads before recording began are unknown, so idle time starts there.
+	recorded := now
+	if out.Policy.MinIdleSeconds > 0 {
+		if e = tx.QueryRow(ctx, `SELECT COALESCE((SELECT since FROM cratectl.download_recording),clock_timestamp())`).Scan(&recorded); e != nil {
+			return out, e
+		}
 	}
 	bytes := 0
 	for n, c := range candidates {
@@ -540,7 +570,13 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		item.LifecycleRevision = state.Revision
 		item.Tags = preview.Tags
 		item.StrongParents = preview.StrongParents
-		item.Status = retentionStatus(out.Policy, preview, c.last, c.rank, c.validated, out.EvaluatedAt)
+		var used time.Time
+		if out.Policy.MinIdleSeconds > 0 {
+			if used = recorded; c.used != nil && c.used.After(used) {
+				used = *c.used
+			}
+		}
+		item.Status = retentionStatus(out.Policy, preview, c.last, c.rank, c.validated, used, out.EvaluatedAt)
 		if item.Status == "eligible" && record.Format == NixFormat {
 			referenced, e := nixReferencedInTx(ctx, tx, repo, item.Path)
 			if e != nil {

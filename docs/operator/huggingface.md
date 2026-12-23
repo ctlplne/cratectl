@@ -90,8 +90,9 @@ matter of its `README.md` (up to 256 KiB). A card's tags are its `tags`, its
 `dataset:NAME`, `base_model:NAME` and `task_categories:TASK`. Several
 filters must all match. Grants decide who may read, and no repository asks
 its readers to request access first: `--no-gated` lists every match and
-`--gated` lists none. Other Hub filters, such as `--sort downloads`, are
-refused. Narrow listings that match more than 1,000
+`--gated` lists none. `--sort downloads` orders by the
+[recorded downloads](downloads.md) of each repository's most downloaded file in
+the last 30 days. Other Hub filters, such as `--sort likes`, are refused. Narrow listings that match more than 1,000
 repositories with `--search` or `--author`.
 
 ## Behaviour

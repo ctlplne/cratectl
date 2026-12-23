@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15 on its own schema 23 database, and a Linux arm64 container",
+  "clients": {
+    "hf": "2.5.0",
+    "curl": "8.7.1 and 8.5.0"
+  },
+  "passed": [
+    "TestDownloadsAreRecordedOnceForEachTransfer, TestDownloadLogIsBoundedAndLosesNothing, TestRetentionKeepsVersionsInUse: macOS with race, Linux plain",
+    "TestDownloadsAreRecordedAcrossShutdownAndKill: macOS with race, Linux plain",
+    "TestHuggingFaceListingsFilterByCardMetadataWithStockHF: macOS with race, with counts and order after stock hf downloads",
+    "The retention tests of the package formats, macOS with race, except the one that needs micromamba",
+    "The store package on schema 23: 329 of 330 tests, plain. The other one uses a credential of a quarter second and failed at a load average above 140; it passed later",
+    "The retention workflow of the console in Chromium, 12 assertions",
+    "The retained lifecycle upgrade from schema 22, built from the accepted e092eee, on macOS: 121 assertions",
+    "TestCoreUpgradesAndRestoresWithNoNetwork from e092eee to schema 23 in a container without a network"
+  ],
+  "product_defect": "A server asked to stop ended its process while downloads were still running, so an orderly restart cut them off. It now waits for them, at most ten seconds. Without the wait the new test fails: curl reports a cut off transfer.",
+  "results": [
+    "A download counts once, from its first byte, for the repository that holds the file, its digest, the caller and the UTC day. Headers, resumed ranges, unchanged files and refusals do not count.",
+    "Readers see a file's total. Only administrators see who downloaded what, and only in their tenant.",
+    "With the database refusing records, downloads went on until the log was full. Then a new one was refused before its first byte, and nothing gathered was lost. Written directly, a download without its record is refused.",
+    "A policy with an idle time retired only versions without a recent download. It retired nothing as unused before recording began, and kept a file that was downloaded after the approval."
+  ],
+  "limits": [
+    "Native Linux CI has not run this.",
+    "The upgrades from schemas 2 to 21 and the native Linux upgrade workflow have not run with schema 23.",
+    "The cost of recording at the declared load profile is not measured."
+  ]
+}

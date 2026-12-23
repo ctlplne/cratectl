@@ -168,6 +168,9 @@ func run() error {
 		transfers := f.Int("transfer-concurrency", 16, "maximum admitted requests")
 		transferTimeout := f.Duration("transfer-timeout", 5*time.Minute, "request read/write deadline, 1 second–24 hours")
 		fills := f.Int("proxy-concurrency", 4, "maximum local proxy retrievals; reserve capacity for cached reads")
+		downloadRows := f.Int("download-log-rows", 10000, "download records a server gathers before a request writes them itself")
+		downloadDays := f.Int("download-record-days", 90, "days to keep daily download records; totals stay")
+		downloadDirect := f.Bool("download-log-direct", false, "write each download record before its first byte is sent")
 		tenantFills := f.Int("tenant-proxy-concurrency", 32, "maximum durable active retrievals per tenant across nodes")
 		proxyLease := f.Duration("proxy-lease", 150*time.Second, "renewed proxy retrieval lease; 1 second–5 minutes")
 		uploads := f.Int("tenant-upload-concurrency", 32, "maximum active OCI upload sessions per tenant")
@@ -401,6 +404,9 @@ func run() error {
 		if e := h.ConfigureOCIDelivery(*ociRedirects, upstream.RegistryDeliveryLimits{URLBytes: *ociURLBytes, QueryBytes: *ociQueryBytes, QueryPairs: *ociQueryPairs}); e != nil {
 			return e
 		}
+		if e := h.ConfigureDownloadLog(*downloadRows, *downloadDays, *downloadDirect); e != nil {
+			return e
+		}
 		if e := h.ConfigureConcurrency(*transfers, *fills, *tenantFills); e != nil {
 			return e
 		}
@@ -475,12 +481,20 @@ func run() error {
 		srv := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: *transferTimeout, WriteTimeout: *transferTimeout, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 		stop, cancel := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
+		// The process ends only after open transfers did, or ran out of time,
+		// and their downloads are recorded.
+		drained := make(chan struct{})
 		go func() {
+			defer close(drained)
 			<-stop.Done()
 			c, done := context.WithTimeout(context.Background(), 10*time.Second)
 			defer done()
 			srv.Shutdown(c)
 		}()
+		recording, endRecording := context.WithCancel(context.Background())
+		recorded := make(chan struct{})
+		go func() { defer close(recorded); h.RunDownloadLog(recording) }()
+		defer func() { endRecording(); <-recorded }()
 		fmt.Printf("cratectl listening on %s\n", *listen)
 		if *dev {
 			e = srv.ListenAndServe()
@@ -488,6 +502,7 @@ func run() error {
 			e = srv.ListenAndServeTLS(*cert, *key)
 		}
 		if errors.Is(e, http.ErrServerClosed) {
+			<-drained
 			return nil
 		}
 		return e

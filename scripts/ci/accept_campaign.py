@@ -72,7 +72,8 @@ def compatible_contract(name, original, current, schema):
         extended19 = extended.replace('schema 2–18 upgrade'.encode(), 'schema 2–19 upgrade'.encode()).replace(b'16 17 18; do', b'16 17 18 19; do')
         extended20 = extended19.replace('schema 2–19 upgrade'.encode(), 'schema 2–20 upgrade'.encode()).replace(b'17 18 19; do', b'17 18 19 20; do')
         extended21 = extended20.replace('schema 2–20 upgrade'.encode(), 'schema 2–21 upgrade'.encode()).replace(b'18 19 20; do', b'18 19 20 21; do')
-        if current in (patched, extended, extended19, extended20, extended21):
+        extended22 = extended21.replace('schema 2–21 upgrade'.encode(), 'schema 2–22 upgrade'.encode()).replace(b'19 20 21; do', b'19 20 21 22; do')
+        if current in (patched, extended, extended19, extended20, extended21, extended22):
             # Historical records retain their original job and database contract.
             approved = current
     elif name == 'scripts/ci/evidence_summary.py':
@@ -86,7 +87,7 @@ def compatible_contract(name, original, current, schema):
 def validate_baselines(baselines, schema):
     # Explicit reviewed schema generations only. Adding a migration does not
     # silently admit a missing historical daemon or a smaller older campaign.
-    require(schema in (17, 18, 19, 20, 21, 22) and isinstance(baselines, list)
+    require(schema in (17, 18, 19, 20, 21, 22, 23) and isinstance(baselines, list)
             and len(baselines) == schema - 1
             and all(isinstance(row, dict) for row in baselines)
             and [row.get('schema') for row in baselines] == [None, *range(2, schema)], 'unsupported_baseline_inventory')
@@ -106,10 +107,14 @@ def validate_baselines(baselines, schema):
         require(baselines[19] == {
             'schema': 20, 'source': '5a760529a5360259ae42239005ae9a95c27e9c72',
             'binary': '.cache/accepted-schema20-5a76052-production/cratectld'}, 'unqualified_schema20_baseline')
-    if schema == 22:
-        require(baselines[-1] == {
+    if schema >= 22:
+        require(baselines[20] == {
             'schema': 21, 'source': '9601b37e9ec49668fda127c38bc610a112f87016',
             'binary': '.cache/accepted-schema21-9601b37-production/cratectld'}, 'unqualified_schema21_baseline')
+    if schema == 23:
+        require(baselines[-1] == {
+            'schema': 22, 'source': 'e092eeedfc7e78dbe9907d7080c7f39e3e85641b',
+            'binary': '.cache/accepted-schema22-e092eee-production/cratectld'}, 'unqualified_schema22_baseline')
 
 
 def git_bytes(arguments):
