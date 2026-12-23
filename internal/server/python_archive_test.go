@@ -7,7 +7,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"strings"
 	"testing"
+
+	"ctlplne.dev/cratectl/internal/store"
 )
 
 func pythonWheelFixture(t testing.TB, core string, extra map[string]string) []byte {
@@ -129,4 +132,23 @@ func FuzzPythonArchive(f *testing.F) {
 			t.Fatal("archive coordinate escaped validation")
 		}
 	})
+}
+
+// Every request a selector can admit names one project, and its path begins
+// with the normalized name; an upload is unnamed until its form is read.
+func TestPythonRequestPathNamesOneProject(t *testing.T) {
+	const wheel = "Acme_Words-1.0.0-py3-none-any.whl"
+	digest := strings.Repeat("a", 64)
+	for p, want := range map[string]string{
+		"simple/acme-words/": "acme-words/", "simple/Acme.Words": "acme-words/", "files/" + wheel: "acme-words/" + wheel, "files/" + wheel + ".metadata": "acme-words/" + wheel,
+		"files/vault/hosted/" + digest + "/" + wheel: "acme-words/" + wheel, "files/acme-words-1.0.0.tar.gz": "acme-words/acme-words-1.0.0.tar.gz",
+		"": "", "simple": "", "simple/": "", "simple//": "", "search": "", "simple/acme-words/extra": "", "simple/../secret/": "", "files/": "", "files/../" + wheel: "", "files/readme.txt": "",
+	} {
+		if got := pythonRequestPath("GET", p); got != want {
+			t.Errorf("%q: %q, want %q", p, got, want)
+		}
+	}
+	if got := pythonRequestPath("POST", ""); got != store.UnnamedUpload || store.ValidSelector(got) {
+		t.Errorf("an upload's path is %q", got)
+	}
 }

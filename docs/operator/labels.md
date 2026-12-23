@@ -97,7 +97,7 @@ repository's bytes can leave the local disks; see
 ## Path selectors
 
 Path selectors give an actor access to part of a restricted generic, Maven,
-npm or OCI repository without a repository grant:
+npm, PyPI or OCI repository without a repository grant:
 
 ```sh
 curl --header @/private/admin.header --request PUT \
@@ -107,7 +107,7 @@ curl --header @/private/admin.header --request PUT \
 
 A selector ending in `/` matches every path below that directory; any other
 selector matches one exact path. Selected access only applies to
-path-addressed `/r/` requests and to npm or OCI requests that name one package or image.
+path-addressed `/r/` requests and to npm, PyPI or OCI requests that name one package, project or image.
 Listings, artifact pages and other protocols keep the repository hidden from
 a selected actor. `/api/v1/search` finds the paths that its path selectors
 name, but not those of expression selectors
@@ -124,6 +124,10 @@ In an npm repository, `@acme/` selects a scope and `@acme/words/` one package
 with its versions, tarballs and dist-tags
 ([ADR 0236](../adr/0236-npm-package-selectors.md)). Keep the final `/`. npm
 selectors stored before this release granted nothing and now take effect.
+
+In a PyPI repository, `acme-words/` selects the project of that normalized name
+([ADR 0243](../adr/0243-pypi-project-selectors.md)). PyPI selectors stored before
+this release now take effect.
 
 In an OCI repository, `acme/web/` selects the image of that name, and any
 image named below it, with its tags, manifests, layers and referrers

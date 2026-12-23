@@ -22,6 +22,34 @@ var pyName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`)
 func NormalizePython(name string) string {
 	return pyNormalize.ReplaceAllString(strings.ToLower(name), "-")
 }
+
+// pythonRequestPath is the path selectors match for a request that names one
+// project: NAME/ for its index and NAME/FILE for a file or its metadata, with
+// the normalized name (ADR 0243). An upload names its project only in the form
+// it sends, so pypi sets its path once it has read the form.
+func pythonRequestPath(method, p string) string {
+	if p == "" && method == http.MethodPost {
+		return store.UnnamedUpload
+	}
+	if project, index := strings.CutPrefix(p, "simple/"); index {
+		project = strings.TrimSuffix(project, "/")
+		if !pyName.MatchString(project) || len(project) > 200 {
+			return ""
+		}
+		return NormalizePython(project) + "/"
+	}
+	file, found := strings.CutPrefix(p, "files/")
+	if !found || !ValidPath(file) {
+		return ""
+	}
+	filename := path.Base(strings.TrimSuffix(file, ".metadata"))
+	name, _, _, err := pythonDistribution(filename)
+	if err != nil {
+		return ""
+	}
+	return name + "/" + filename
+}
+
 func (s *Server) pypi(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
 	if p == "search" {
 		s.pythonSearch(w, r, i, repo)
@@ -95,6 +123,7 @@ func (s *Server) pypi(w http.ResponseWriter, r *http.Request, i store.Identity, 
 			fail(w, 400, "invalid_metadata", "Include a valid package name, version and content.")
 			return
 		}
+		i.Path = name + "/" + filename
 		if !strings.HasSuffix(filename, ".whl") && !strings.HasSuffix(filename, ".tar.gz") && !strings.HasSuffix(filename, ".zip") {
 			fail(w, 400, "invalid_distribution", "Publish a wheel or source distribution.")
 			return

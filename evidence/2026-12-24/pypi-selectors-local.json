@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15",
+  "clients": {
+    "pip": "26.1.2",
+    "twine": "7.0.0"
+  },
+  "passed": [
+    "TestSelectorsScopePyPIProjectsWithStockPipAndTwine: with race",
+    "TestPythonRequestPathNamesOneProject",
+    "The npm, OCI, path and search selector journeys and the uv and Poetry journey, with race"
+  ],
+  "results": [
+    "With the selector acme-words/ stock pip took that project over HTTPS, directly and through a group. It got neither acme-wordsmith nor another project, their files, metadata or the project list.",
+    "Stock twine uploaded only to a project the writer may write. A form that named that project but carried another project's file was refused.",
+    "Revoking the selector ended access."
+  ],
+  "limits": [
+    "Not yet run on Linux.",
+    "uv and Poetry were not tried with selectors.",
+    "Other native protocols still ignore selectors."
+  ]
+}

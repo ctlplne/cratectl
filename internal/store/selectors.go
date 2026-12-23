@@ -18,7 +18,7 @@ const MaxPathSelectors = 32
 // paths of a restricted repository that a selector matches: a selector ending
 // in "/" matches every path below that directory, any other selector matches
 // one exact path. Selected access works only through path-addressed requests
-// and npm or OCI requests for one package or image; listings, search and the other formats'
+// and npm, PyPI or OCI requests for one package, project or image; listings, search and the other formats'
 // package indexes stay hidden.
 type PathSelector struct {
 	Selector string `json:"selector"`
@@ -90,9 +90,27 @@ func contentAttributes(format, p string) map[string]string {
 	return values
 }
 
+// UnnamedUpload is the path of an upload whose request does not name what it
+// publishes until its body is read. A writer with any writable selector may
+// send the body; whoever reads it must set the named path before publishing.
+// No selector matches this one.
+const UnnamedUpload = "\x00upload"
+
 func pathGrantInTx(ctx context.Context, tx pgx.Tx, i Identity, format, repo, action string) error {
-	if i.Path == "" {
+	switch i.Path {
+	case "":
 		return ErrDenied
+	case UnnamedUpload:
+		var writable bool
+		if i.CanWrite() {
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.repository_path_grants WHERE repository=$1 AND actor=$2 AND can_write)`, repo, i.Actor).Scan(&writable); err != nil {
+				return err
+			}
+		}
+		if !writable {
+			return ErrDenied
+		}
+		return nil
 	}
 	rows, err := tx.Query(ctx, `SELECT selector,can_write FROM cratectl.repository_path_grants WHERE repository=$1 AND actor=$2 LIMIT $3`, repo, i.Actor, MaxPathSelectors)
 	if err != nil {

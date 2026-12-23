@@ -570,7 +570,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		// directory instead of a cratectl token.
 		i, e = s.directoryLogin(r.Context(), user, tenant, password)
 	} else if e == nil && repositoryRequest {
-		i, repo, repoErr, e = s.DB.AuthenticateRepository(r.Context(), token, repositoryPath(parts), parts[1])
+		i, repo, repoErr, e = s.DB.AuthenticateRepository(r.Context(), token, repositoryPath(r.Method, parts), parts[1])
 		combined = e == nil
 	} else if e == nil {
 		i, e = s.DB.Authenticate(r.Context(), token)
@@ -622,7 +622,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "not_found", "Use the repository client configuration.")
 		return
 	}
-	i.Path = repositoryPath(parts)
+	i.Path = repositoryPath(r.Method, parts)
 	if combined {
 		e = repoErr
 	} else {
@@ -722,8 +722,9 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 
 // repositoryPath is the path a request reads or writes, so that a
 // path-selector grant can admit it: a generic or Maven path, or the one
-// package or image an npm or OCI request names. Every other route carries none.
-func repositoryPath(parts []string) string {
+// package, project or image an npm, PyPI or OCI request names. Every other
+// route carries none.
+func repositoryPath(method string, parts []string) string {
 	switch {
 	case len(parts) != 3:
 	case parts[0] == "r" && ValidPath(parts[2]):
@@ -732,6 +733,8 @@ func repositoryPath(parts []string) string {
 		return npmRequestPath(parts[2])
 	case parts[0] == "v2":
 		return ociRequestPath(parts[2])
+	case parts[0] == "pypi":
+		return pythonRequestPath(method, parts[2])
 	}
 	return ""
 }

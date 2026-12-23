@@ -34,5 +34,5 @@ A selector already stored on a restricted OCI repository granted nothing before
 this change and now grants what it says. Review those before upgrading.
 
 Tenant search does not show selected images. It checks the whole graph of an
-image, which the search of selected paths (ADR 0237) does not do. Other native
-protocols still ignore selectors. No schema change is needed.
+image, which the search of selected paths (ADR 0237) does not do. ADR 0243 adds
+PyPI; other native protocols still ignore selectors. No schema change is needed.
