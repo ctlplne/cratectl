@@ -60,5 +60,8 @@ RSA-OAEP with SHA-1. Two identity provider products are exercised with
 stock Chromium: Keycloak 26.8.3, and SimpleSAMLphp 2.5.6, whose default
 encryption cratectl admits and whose transient NameIDs need
 `actor_attribute` (`uid`). Signed AuthnRequests
-are not supported yet, one SP encryption key serves every tenant, and the
-replay guard is per process.
+are not supported yet, and one SP encryption key serves every tenant.
+
+A used request ID was first remembered by one process. Since ADR 0146 it is
+spent in the database, so every server of an installation refuses it, also
+after a restart.
