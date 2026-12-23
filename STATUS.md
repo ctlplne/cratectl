@@ -41,6 +41,9 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[Tenant isolation](evidence/2026-12-23/tenant-isolation-every-table-local.json).** The runtime login attacked another
+  tenant's rows in all 99 tables and at every schema version since the
+  second, and reached none. Passed locally; Linux remains.
 - **[Sign-in sessions](evidence/2026-12-23/sign-in-session-revocation-local.json).** An administrator can end the sessions
   that OIDC, SAML or a passkey opened with one call (ADR 0238). Withdrawing
   trust stops new sessions only. Passed locally with stock providers, a

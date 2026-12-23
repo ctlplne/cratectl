@@ -10097,7 +10097,8 @@
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-28/npm-postgres-race.txt",
-        "evidence/2026-12-21/mcp-a940de8c-local.json"
+        "evidence/2026-12-21/mcp-a940de8c-local.json",
+        "evidence/2026-12-23/tenant-isolation-every-table-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10105,8 +10106,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "At a940de8c on macOS arm64, the local run used real PostgreSQL. The manifest run on PostgreSQL 16.15 counted 99 tenant tables on schema 22. All 99 forced RLS and the nonsuperuser runtime role owned none and lacked BYPASSRLS. A second tenant could independently plan a repository of the same name. Evidence before the history reset is historical only.",
-      "next_action": "Repeat forced RLS checks during migration and restore. Confirm denial of cross-tenant data access for every new table."
+      "limits": "At a940de8c on macOS arm64, the local run used real PostgreSQL. The manifest run on PostgreSQL 16.15 counted 99 tenant tables on schema 22. All 99 forced RLS and the nonsuperuser runtime role owned none and lacked BYPASSRLS. A second tenant could independently plan a repository of the same name. Evidence before the history reset is historical only. On 2026-12-23 the runtime login attacked real rows of two tenants in all 99 tables of schema 22 and at every schema version from 2 to 21, in restored physical copies, locally, plain and race. It reached no row of the other tenant.",
+      "next_action": "Review against an accepted campaign that ran TestRuntimeRoleCannotCrossTenantsInAnyTable on both Linux architectures."
     },
     {
       "id": "J.STATE.JOURNAL",

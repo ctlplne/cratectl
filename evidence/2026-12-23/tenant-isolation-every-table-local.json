@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this test",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15",
+  "passed_plain_and_race": [
+    "TestRuntimeRoleCannotCrossTenantsInAnyTable"
+  ],
+  "method": "A disposable copy of the database loses its value constraints, unique indexes and triggers, so that every table can hold one row of each of two tenants. Policies and grants stay as migrated. The real runtime login then uses every privilege it holds.",
+  "results": [
+    "Schema 22: 705 attempts on 99 tables. As one tenant the login read, changed and deleted only its own row and could not insert or move a row into another tenant. Without a tenant it reached no row.",
+    "The same held at every schema version from 2 to 21, as an upgrade leaves it.",
+    "Each run used a physical copy of the database, as a restore does.",
+    "The login owns no table, cannot bypass row security, cannot truncate a table and cannot read a private table."
+  ],
+  "controls": [
+    "A deliberately permissive policy on one table was reported."
+  ],
+  "limits": [
+    "Not yet run on Linux.",
+    "The functions that run with the owner's rights are covered by their own tests, not by this one.",
+    "Schema version 1 alone does not start: version 2 completes its protection, and an upgrade applies all versions in one transaction."
+  ]
+}
