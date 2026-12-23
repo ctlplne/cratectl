@@ -1682,7 +1682,7 @@
         "evidence/2026-12-23/npm-pypi-recovery-local.json"
       ],
       "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
     },
     {
       "id": "FMT.NPM.PROXY",
@@ -1770,7 +1770,7 @@
         "evidence/2026-12-23/npm-pypi-recovery-local.json"
       ],
       "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Stock npm 11.16.0 installed semver 7.8.6, @sigstore/core 4.0.2 and ms 2.1.3 through a cratectl proxy of the public registry.npmjs.org, and npm audit signatures through the proxy verified their 3 registry signatures and 2 packages' attestations. Packuments carried the registry's signatures unchanged and attestation links on the proxy. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the npmproxy mode's 40 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists the versions it never fetched; the conventional route and the advertised tarball link store a version's bytes for review and are refused; held versions leave the metadata; and an allowed version returns. Linux CI at 2acf086 had failed the check that predated ADR 0173; the corrected check has not yet run on Linux. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
     },
     {
       "id": "FMT.NPM.GROUP",
@@ -1856,7 +1856,7 @@
         "evidence/2026-12-23/npm-pypi-recovery-local.json"
       ],
       "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
     },
     {
       "id": "FMT.NPM.REPLICATION",
@@ -2093,8 +2093,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -2103,10 +2103,11 @@
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock npm, pnpm and Yarn showed the reader, writer, revocation, denial and tenant cases (TestNPMRepositoriesWithStockPnpmAndYarn), npm kept its access rules after a kill (TestNPMSurviveDaemonRestartAndInterruptedTransfers), and competing grant changes followed the journal's order (TestCompetingGrantChangesAcrossServers). Repair, retention and collection have their own rows. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Repeat with further npm clients."
     },
     {
       "id": "FMT.NPM.LIFECYCLE",
@@ -2301,7 +2302,7 @@
         "evidence/2026-12-23/npm-pypi-recovery-local.json"
       ],
       "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
     },
     {
       "id": "FMT.PYPI.PROXY",
@@ -2390,7 +2391,7 @@
         "evidence/2026-12-23/npm-pypi-recovery-local.json"
       ],
       "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the pypiproxy mode's 30 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists files it never fetched; a download stores the bytes for review and is refused; held files leave the index; and an allowed file returns with its PEP 658 sidecar. The corrected check has not yet run on Linux. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
     },
     {
       "id": "FMT.PYPI.GROUP",
@@ -2477,7 +2478,7 @@
         "evidence/2026-12-23/npm-pypi-recovery-local.json"
       ],
       "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
     },
     {
       "id": "FMT.PYPI.REPLICATION",
@@ -2719,8 +2720,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -2729,10 +2730,11 @@
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-20/pypi-clients-276c538-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock pip, twine, uv and Poetry showed the reader, writer, revocation, denial and tenant cases (TestPyPIRepositoriesWithStockUVAndPoetry), pip and twine kept their access rules after a kill (TestPyPISurviveDaemonRestartAndInterruptedTransfers), and competing grant changes followed the journal's order (TestCompetingGrantChangesAcrossServers). Repair, retention and collection have their own rows. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Repeat with further Python clients."
     },
     {
       "id": "FMT.PYPI.LIFECYCLE",
@@ -19055,7 +19057,7 @@
         "evidence/2026-12-23/generic-process-local.json"
       ],
       "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only.",
-      "next_action": "Review against an accepted campaign that ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
     },
     {
       "id": "FMT.GENERIC.PROXY",
@@ -19131,7 +19133,7 @@
         "evidence/2026-12-23/generic-process-local.json"
       ],
       "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. Development evidence at 101c15d (local macOS, real PostgreSQL, race): contenders join a slow live renewed lease, while tenant fetch saturation refuses promptly. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only.",
-      "next_action": "Review against an accepted campaign that ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
     },
     {
       "id": "FMT.GENERIC.GROUP",
@@ -19206,7 +19208,7 @@
         "evidence/2026-12-23/generic-process-local.json"
       ],
       "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only.",
-      "next_action": "Review against an accepted campaign that ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
+      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
     },
     {
       "id": "FMT.GENERIC.REPLICATION",
@@ -19415,7 +19417,9 @@
       "clients": [
         "curl"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19431,15 +19435,16 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "a848b9d7e3bc12b99d5269ed4e7669bf7e055e2c",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
-        "evidence/2026-12-23/generic-process-local.json"
+        "evidence/2026-12-23/generic-process-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only.",
-      "next_action": "Review against an accepted campaign that ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
+      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock curl showed grants, their withdrawal, denials and tenant separation around five kills of the server (TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl). Competing grant changes followed the journal's order (TestCompetingGrantChangesAcrossServers). No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Repeat with further HTTP clients."
     },
     {
       "id": "FMT.GENERIC.LIFECYCLE",
@@ -24322,8 +24327,8 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-12-16/repo-ownership-ef4a6b9-curl-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
@@ -24332,10 +24337,11 @@
         "evidence/2026-12-18/repo-ownership-dd02045-scim-owner-teams-local.json",
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
         "evidence/2026-12-19/github-72209eb-exact-accepted.json",
-        "evidence/2026-12-23/grant-concurrency-local.json"
+        "evidence/2026-12-23/grant-concurrency-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes. At ef4a6b9. Team principals, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 106 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at accd78a: the full real-Chromium console suite (23 workflows, 189 assertions, clean build; evidence/2026-12-18/console-41186fe324.json) set an owner on a repository in its settings and cleared it again, each checked through the owners API. Linux CI at 70641e4 (run 50227590342): the 106 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. SCIM owner teams at dd02045: The stock SCIM client provisioned writers bob and carol in the role-mapped Engineering group and bob alone in Platform. Before Platform was made an owner team of a restricted repository, bob's label change was refused (403), as was his attempt to set teams. After an administrator set teams [Platform], bob labelled the repository and granted a reader, who then read its content with stock curl. carol, and bob on another repository, were refused. After SCIM removed bob from Platform, his label change was refused while his writer credential still worked. Re-adding him restored ownership, and clearing the teams ended it. Linux CI at 2acf086 (run 50498956479): the 6 journeys behind this row's local evidence (TestArtifactPropertiesFromMatrixParametersWithCurlAndMaven, TestRepositoryOwnerTeamsFollowSCIMGroupsWithStockClients, TestRepositoryOwnersManageGrantsPolicyAndLabelsWithCurl, TestRepositoryTemplatesCreateWorkingRepositoriesWithStockClients, TestSCIMProvisioningCredentialReachesOnlySCIM, TestSCIMProvisionsAccounts) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, schema 22 is accepted at 72209eb, and the campaign accepted there (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed (the Nexus and Vagrant journeys on amd64 only, as the candidate's workflow declares). The journeys above show the row's permission and tenant refusals, its policy cases and its recovery with the stock clients they name. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. On 2026-12-23 this row returned to implementing: DEFECT.0258 let an owner removed during its own request still change grants and the review policy. The repair passed locally.",
-      "next_action": "Review again at the next accepted campaign that includes the repair of DEFECT.0258."
+      "limits": "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes. At ef4a6b9. Team principals, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 106 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at accd78a: the full real-Chromium console suite (23 workflows, 189 assertions, clean build; evidence/2026-12-18/console-41186fe324.json) set an owner on a repository in its settings and cleared it again, each checked through the owners API. Linux CI at 70641e4 (run 50227590342): the 106 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. SCIM owner teams at dd02045: The stock SCIM client provisioned writers bob and carol in the role-mapped Engineering group and bob alone in Platform. Before Platform was made an owner team of a restricted repository, bob's label change was refused (403), as was his attempt to set teams. After an administrator set teams [Platform], bob labelled the repository and granted a reader, who then read its content with stock curl. carol, and bob on another repository, were refused. After SCIM removed bob from Platform, his label change was refused while his writer credential still worked. Re-adding him restored ownership, and clearing the teams ended it. Linux CI at 2acf086 (run 50498956479): the 6 journeys behind this row's local evidence (TestArtifactPropertiesFromMatrixParametersWithCurlAndMaven, TestRepositoryOwnerTeamsFollowSCIMGroupsWithStockClients, TestRepositoryOwnersManageGrantsPolicyAndLabelsWithCurl, TestRepositoryTemplatesCreateWorkingRepositoriesWithStockClients, TestSCIMProvisioningCredentialReachesOnlySCIM, TestSCIMProvisionsAccounts) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, schema 22 is accepted at 72209eb, and the campaign accepted there (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed (the Nexus and Vagrant journeys on amd64 only, as the candidate's workflow declares). The journeys above show the row's permission and tenant refusals, its policy cases and its recovery with the stock clients they name. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. On 2026-12-23 this row returned to implementing: DEFECT.0258 let an owner removed during its own request still change grants and the review policy. The repair passed locally. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. An owner removed while its own request ran changed nothing (TestOwnerRemovedDuringItsRequestChangesNothing), which replays the repair of DEFECT.0258. The owner and owner team journeys passed again. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Race owner teams against changes of their group."
     },
     {
       "id": "REPO.SELECTORS",
@@ -24481,7 +24487,9 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.PRECEDENCE",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -24494,16 +24502,17 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-23/source-rules-local.json"
+        "evidence/2026-12-23/source-rules-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants.",
-      "next_action": "Review against an accepted campaign that ran TestSourceRulesHoldAcrossOutagesAndDaemonRestarts, together with the native formats' own journeys for this rule."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Members answered in order, only a 404 passed to the next, and a failing member stopped the group, also after a kill and while the order was changed (TestSourceRulesHoldAcrossOutagesAndDaemonRestarts). npm and PyPI groups showed the same with stock npm, pip and twine (TestNPMSurviveDaemonRestartAndInterruptedTransfers, TestPyPISurviveDaemonRestartAndInterruptedTransfers). No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Add the rule to each new format's group journey."
     },
     {
       "id": "REPO.NAMESPACE-OWNERSHIP",
@@ -24533,7 +24542,9 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.NAMESPACE-OWNERSHIP",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -24546,16 +24557,17 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-23/source-rules-local.json"
+        "evidence/2026-12-23/source-rules-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants.",
-      "next_action": "Review against an accepted campaign that ran TestSourceRulesHoldAcrossOutagesAndDaemonRestarts, together with the native formats' own journeys for this rule."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A reserved name was served only by its owner, before and after publication and during an outage, and its sources were never asked for it (TestSourceRulesHoldAcrossOutagesAndDaemonRestarts). npm and PyPI groups showed the same with stock npm, pip and twine (TestNPMSurviveDaemonRestartAndInterruptedTransfers, TestPyPISurviveDaemonRestartAndInterruptedTransfers). No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Add the rule to each new format's group journey."
     },
     {
       "id": "REPO.DEPENDENCY-CONFUSION",
@@ -24689,7 +24701,9 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.NEGATIVE-CACHE",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -24702,17 +24716,18 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-23/source-rules-local.json",
-        "evidence/2026-12-23/remembered-absence-local.json"
+        "evidence/2026-12-23/remembered-absence-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. DEFECT.0256, found on 2026-12-23, is repaired: a removed file could return from the cache when a client demanded a recheck during an outage. The repair has run on macOS only.",
-      "next_action": "Review against an accepted campaign that ran TestSourceRulesHoldAcrossOutagesAndDaemonRestarts, together with the native formats' own journeys for this rule."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. DEFECT.0256, found on 2026-12-23, is repaired: a removed file could return from the cache when a client demanded a recheck during an outage. The repair has run on macOS only. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A remembered 404 asked the origin once, lapsed after its time, never crossed tenants and never stood in for an outage (TestSourceRulesHoldAcrossOutagesAndDaemonRestarts). TestRememberedAbsenceSurvivesAFailedRecheck replays the repair of DEFECT.0256. npm and PyPI groups showed the same with stock npm, pip and twine (TestNPMSurviveDaemonRestartAndInterruptedTransfers, TestPyPISurviveDaemonRestartAndInterruptedTransfers). No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Add the rule to each new format's proxy journey."
     },
     {
       "id": "REPO.STALE-POLICY",
@@ -25063,7 +25078,9 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.RESTORE",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -25076,17 +25093,18 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": null,
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clean-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
         "evidence/2026-12-23/competing-lifecycle-local.json",
-        "evidence/2026-12-23/linux-ci-e092eee-integration.json"
+        "evidence/2026-12-23/linux-ci-e092eee-integration.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "The first record of this row predates the implementation. The accepted campaign at e092eee ran 21 deletion and restore tests, most with a stock client, on both Linux architectures, plain and race. On 2026-12-23 competing deletions, restores and holds across two daemons and a kill of both passed locally.",
-      "next_action": "Review against an accepted campaign that ran TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts.",
+      "limits": "The first record of this row predates the implementation. The accepted campaign at e092eee ran 21 deletion and restore tests, most with a stock client, on both Linux architectures, plain and race. On 2026-12-23 competing deletions, restores and holds across two daemons and a kill of both passed locally. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A deleted file came back with its exact bytes after both servers were killed, only for an administrator of its tenant, and a restore did not lift a denial (TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts). The restore journeys of the formats passed with their clients. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Repeat competing changes on independent hosts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
@@ -25189,7 +25207,9 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.DELETE",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -25202,18 +25222,19 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": null,
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clean-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
         "evidence/2026-12-17/repo-delete-61131cd-purge-local.json",
         "evidence/2026-12-23/competing-lifecycle-local.json",
-        "evidence/2026-12-23/linux-ci-e092eee-integration.json"
+        "evidence/2026-12-23/linux-ci-e092eee-integration.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "The first record of this row predates the implementation. Purge at 61131cd: Physical collection of retired content (ADR 0156): four generic files were retired and one held; after their retirement aged past an hour, a purge preview listed the two unheld ones in path order and counted one held and one recent retirement as skipped; invalid, OCI and reader requests were refused and a stale preview digest got 409; the apply marked both purged in one journaled transaction and replayed under its Idempotency-Key; restore then answered 410 and republication of the purged path was refused. After an inventory, CAS reclamation listed and removed only the purged file whose bytes nothing else named; the purged file whose bytes another repository's live file names, the held and the recent retirements kept their bytes, and stock curl downloaded the other repository's copy with exact bytes. A replica's purged copy stayed retired when its source presented the path again, and the pass completed. The accepted campaign at e092eee ran 21 deletion and restore tests, most with a stock client, on both Linux architectures, plain and race. On 2026-12-23 competing deletions, restores and holds across two daemons and a kill of both passed locally.",
-      "next_action": "Review against an accepted campaign that ran TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts.",
+      "limits": "The first record of this row predates the implementation. Purge at 61131cd: Physical collection of retired content (ADR 0156): four generic files were retired and one held; after their retirement aged past an hour, a purge preview listed the two unheld ones in path order and counted one held and one recent retirement as skipped; invalid, OCI and reader requests were refused and a stale preview digest got 409; the apply marked both purged in one journaled transaction and replayed under its Idempotency-Key; restore then answered 410 and republication of the purged path was refused. After an inventory, CAS reclamation listed and removed only the purged file whose bytes nothing else named; the purged file whose bytes another repository's live file names, the held and the recent retirements kept their bytes, and stock curl downloaded the other repository's copy with exact bytes. A replica's purged copy stayed retired when its source presented the path again, and the pass completed. The accepted campaign at e092eee ran 21 deletion and restore tests, most with a stock client, on both Linux architectures, plain and race. On 2026-12-23 competing deletions, restores and holds across two daemons and a kill of both passed locally. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Competing deletions, restores and holds across two servers had one winner, and the result outlived a kill of both (TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts). The deletion journeys of the formats passed with their clients. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Repeat competing changes on independent hosts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
@@ -25682,7 +25703,10 @@
       "dependencies": [],
       "acceptance_journey": "J.AUTH.SAML",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Keycloak": "26.8.3",
+        "SimpleSAMLphp": "2.5.6"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -25695,8 +25719,8 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "e89c5c82e7e0f8dc691480280834ba96bb178601",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-12-16/auth-saml-df71146-keycloak-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
@@ -25706,10 +25730,11 @@
         "evidence/2026-12-21/linux-ci-155ef30-integration.json",
         "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
         "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
-        "evidence/2026-12-21/saml-e89c5c82-local.json"
+        "evidence/2026-12-21/saml-e89c5c82-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "With stock Keycloak 26.8.3 (on Temurin 21.0.13.1, realm imported into an in-memory database, signed responses and assertions) and Playwright's stock Chromium: kilgore, in group authors mapped to writer, signed in on Keycloak's login page and the console connected as kilgore with role Writer, the credential removed from the address; trout, in no mapped group, got a refusal naming the missing mapping. The captured SAMLResponse with its RelayState, posted again, was refused as already used, and the same response with its NameID changed was refused because its signature did not verify. cratectl served SP metadata naming its assertion consumer service. At df71146. Encrypted assertions, other providers and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 50 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialExpiringDuringBulkMutationRollsBack, TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation, TestEmergencyAccessWithCratectld, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Encrypted assertions at 51ac615: Requiring encrypted assertions was refused (409 saml_encryption_unavailable) until the service had its SAML encryption key; then the tenant's SP metadata published the encryption certificate, stock Keycloak 26.8.3 encrypted the tenant's assertions to it (AES-256-GCM, RSA-OAEP), and stock Chromium signed kilgore in through them with the Writer role. The captured response carried only an encrypted assertion; posted again it was refused as already used, and with its ciphertext altered it was refused because it did not verify. The plaintext tenant's sign-in, unmapped account, replay and tampering checks passed in the same run. Second provider at fb14cca: Stock SimpleSAMLphp 2.5.6, a second identity provider product, ran under PHP 8.6's built-in server with its metadata, signing key and a user-password source. Through stock Chromium, kilgore (groups authors) signed in to one tenant as a writer with a plaintext signed assertion, trout (no group) was refused as in no mapped group, and the captured response was refused as already used; a second tenant that requires encryption signed kilgore in through an assertion SimpleSAMLphp encrypted to cratectl's SP certificate, and its response replayed was refused. SimpleSAMLphp issued transient NameIDs, so the actor came from the uid attribute. The Keycloak journey, now with its login selectors passed in, passed in the same run. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestSAMLSignInWithStockKeycloak, TestSAMLSignInWithStockSimpleSAMLphp) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 2 journeys behind this row's local evidence (TestSAMLSignInWithStockKeycloak, TestSAMLSignInWithStockSimpleSAMLphp) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. Review at 7f7b1b9 (2026-12-21, verification-review.json). The second provider and encrypted assertion journeys passed. The two tenant configurations exercised separate successful logins. The evidence lacks a direct cross-tenant refusal and restart recovery for this sign-in path. ADR 0144 also records a per-process replay guard and unsigned authentication requests. At e89c5c82, Chromium 156.0.8078.4 signed in through Keycloak 26.8.3 and SimpleSAMLphp 2.5.6. In both phases, independent group mappings gave the expected roles and refused both opposite-tenant logins with 403 before and after daemon restart. Local macOS arm64, fresh logins only. A used SAML request is spent in the database since ADR 0146: TestSignInChallengeIsSpentOnceAcrossServers shows a second and a later server refusing it, and one winner in a race; it passed on macOS, plain and under race. ADR 0144 had still called the guard per process. AuthnRequests stay unsigned.",
-      "next_action": "Review against the next accepted campaign, which must run TestSignInChallengeIsSpentOnceAcrossServers. Both restart journeys passed in the one accepted at e092eee.",
+      "limits": "With stock Keycloak 26.8.3 (on Temurin 21.0.13.1, realm imported into an in-memory database, signed responses and assertions) and Playwright's stock Chromium: kilgore, in group authors mapped to writer, signed in on Keycloak's login page and the console connected as kilgore with role Writer, the credential removed from the address; trout, in no mapped group, got a refusal naming the missing mapping. The captured SAMLResponse with its RelayState, posted again, was refused as already used, and the same response with its NameID changed was refused because its signature did not verify. cratectl served SP metadata naming its assertion consumer service. At df71146. Encrypted assertions, other providers and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 50 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialExpiringDuringBulkMutationRollsBack, TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation, TestEmergencyAccessWithCratectld, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Encrypted assertions at 51ac615: Requiring encrypted assertions was refused (409 saml_encryption_unavailable) until the service had its SAML encryption key; then the tenant's SP metadata published the encryption certificate, stock Keycloak 26.8.3 encrypted the tenant's assertions to it (AES-256-GCM, RSA-OAEP), and stock Chromium signed kilgore in through them with the Writer role. The captured response carried only an encrypted assertion; posted again it was refused as already used, and with its ciphertext altered it was refused because it did not verify. The plaintext tenant's sign-in, unmapped account, replay and tampering checks passed in the same run. Second provider at fb14cca: Stock SimpleSAMLphp 2.5.6, a second identity provider product, ran under PHP 8.6's built-in server with its metadata, signing key and a user-password source. Through stock Chromium, kilgore (groups authors) signed in to one tenant as a writer with a plaintext signed assertion, trout (no group) was refused as in no mapped group, and the captured response was refused as already used; a second tenant that requires encryption signed kilgore in through an assertion SimpleSAMLphp encrypted to cratectl's SP certificate, and its response replayed was refused. SimpleSAMLphp issued transient NameIDs, so the actor came from the uid attribute. The Keycloak journey, now with its login selectors passed in, passed in the same run. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestSAMLSignInWithStockKeycloak, TestSAMLSignInWithStockSimpleSAMLphp) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 2 journeys behind this row's local evidence (TestSAMLSignInWithStockKeycloak, TestSAMLSignInWithStockSimpleSAMLphp) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. Review at 7f7b1b9 (2026-12-21, verification-review.json). The second provider and encrypted assertion journeys passed. The two tenant configurations exercised separate successful logins. The evidence lacks a direct cross-tenant refusal and restart recovery for this sign-in path. ADR 0144 also records a per-process replay guard and unsigned authentication requests. At e89c5c82, Chromium 156.0.8078.4 signed in through Keycloak 26.8.3 and SimpleSAMLphp 2.5.6. In both phases, independent group mappings gave the expected roles and refused both opposite-tenant logins with 403 before and after daemon restart. Local macOS arm64, fresh logins only. A used SAML request is spent in the database since ADR 0146: TestSignInChallengeIsSpentOnceAcrossServers shows a second and a later server refusing it, and one winner in a race; it passed on macOS, plain and under race. ADR 0144 had still called the guard per process. AuthnRequests stay unsigned. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A used sign-in is refused by every server (TestSignInChallengeIsSpentOnceAcrossServers), the one item missing at e092eee. Both providers signed in, mapped roles, refused the other tenant and recovered after a restart. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Sign authentication requests for providers that require it (ADR 0144).",
       "scope_boundary": "Consume an external SAML provider for cratectl sign-in; no identity-provider service or estate-wide identity lifecycle.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
@@ -26190,8 +26215,8 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "d7a003e4be096031d1f6c24a100bc170bf4637d4",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
         "evidence/2026-12-04/lifecycle-fc01979ec0.json",
@@ -26203,10 +26228,11 @@
         "evidence/2026-12-21/credentials-7f7b1b9-review.json",
         "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
         "evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json",
-        "evidence/2026-12-23/sign-in-session-revocation-local.json"
+        "evidence/2026-12-23/sign-in-session-revocation-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool. Review of 7f7b1b9 on 2026-12-21. The service credential journey in both phases and on both architectures covered immediate and grace revocation, refusal of an earlier transfer grant, tenant separation, administrator protection and independent server state. SCIM covered deactivation and group changes. The main workflow ran the credential console on amd64. The controlled upgrade gap is covered by 9601b37 and the schema 22 upgrade jobs. The earlier token evidence predates current browser sign-in methods. It does not demonstrate the lifecycle of already issued federated or passkey sessions across trust changes and daemon restart. Local 25c78191 repeated credential administration with stock hf and the current Go grant revocation and tenant isolation case. The service-token tests do not cover every sign-in session. At d7a003e4 the old service credential was refused by both CLI and package reads after restart, and a replay after revocation returned only the original metadata. On 2026-12-23 sign-in sessions were exercised locally on macOS: withdrawn trust stops new sessions and leaves open ones, also over a daemon restart, and the new session revocation ends them at once and durably. Sessions opened through stock Dex, SimpleSAMLphp and Keycloak and with a Chromium passkey were ended, one call stops at 1,000, and the console offers the action. Linux remains.",
-      "next_action": "Replay the service credential and sign-in session journeys in an accepted campaign.",
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool. Review of 7f7b1b9 on 2026-12-21. The service credential journey in both phases and on both architectures covered immediate and grace revocation, refusal of an earlier transfer grant, tenant separation, administrator protection and independent server state. SCIM covered deactivation and group changes. The main workflow ran the credential console on amd64. The controlled upgrade gap is covered by 9601b37 and the schema 22 upgrade jobs. The earlier token evidence predates current browser sign-in methods. It does not demonstrate the lifecycle of already issued federated or passkey sessions across trust changes and daemon restart. Local 25c78191 repeated credential administration with stock hf and the current Go grant revocation and tenant isolation case. The service-token tests do not cover every sign-in session. At d7a003e4 the old service credential was refused by both CLI and package reads after restart, and a replay after revocation returned only the original metadata. On 2026-12-23 sign-in sessions were exercised locally on macOS: withdrawn trust stops new sessions and leaves open ones, also over a daemon restart, and the new session revocation ends them at once and durably. Sessions opened through stock Dex, SimpleSAMLphp and Keycloak and with a Chromium passkey were ended, one call stops at 1,000, and the console offers the action. Linux remains. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Service credentials, provisioned accounts and sign-in sessions all end on request, for good and across restarts (TestSignInSessionsEndAcrossTrustChangesAndDaemonRestart, TestCredentialRotationLostResponseRecoversAfterDaemonRestart, TestSCIMProvisionsAccounts), and the console suite ended sessions in Chromium on amd64. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Extend revocation to further identity providers.",
       "scope_boundary": "Revoke cratectl tokens/sessions/grants and enforce current external identity trust for repository access; no CA/SSH/fleet credential revocation service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
@@ -29191,7 +29217,9 @@
       "dependencies": [],
       "acceptance_journey": "J.STATE.POSTGRES-RLS",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "PostgreSQL": "16.16"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -29204,8 +29232,8 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -29219,10 +29247,11 @@
         "evidence/2026-11-07/github-fbe3bf9-final-checkpoint.json",
         "evidence/2026-11-07/go-export-portability-development.json",
         "evidence/2026-12-21/mcp-a940de8c-local.json",
-        "evidence/2026-12-23/tenant-isolation-every-table-local.json"
+        "evidence/2026-12-23/tenant-isolation-every-table-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Repository grants and digest-alias decisions plus forced-RLS integration proof only. Full selectors, identity/federation, all concurrency/fault and production migration paths remain open. At a940de8c on macOS arm64, the local run used real PostgreSQL. The manifest run on PostgreSQL 16.15 counted 99 tenant tables on schema 22. All 99 forced RLS and the nonsuperuser runtime role owned none and lacked BYPASSRLS. A second tenant could independently plan a repository of the same name. Evidence before the history reset is historical only. On 2026-12-23 the runtime login attacked real rows of two tenants in all 99 tables of schema 22 and at every schema version from 2 to 21, in restored physical copies, locally, plain and race. It reached no row of the other tenant.",
-      "next_action": "Review against an accepted campaign that ran TestRuntimeRoleCannotCrossTenantsInAnyTable on both Linux architectures."
+      "limits": "Repository grants and digest-alias decisions plus forced-RLS integration proof only. Full selectors, identity/federation, all concurrency/fault and production migration paths remain open. At a940de8c on macOS arm64, the local run used real PostgreSQL. The manifest run on PostgreSQL 16.15 counted 99 tenant tables on schema 22. All 99 forced RLS and the nonsuperuser runtime role owned none and lacked BYPASSRLS. A second tenant could independently plan a repository of the same name. Evidence before the history reset is historical only. On 2026-12-23 the runtime login attacked real rows of two tenants in all 99 tables of schema 22 and at every schema version from 2 to 21, in restored physical copies, locally, plain and race. It reached no row of the other tenant. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. The runtime login attacked real rows of two tenants in every tenant table and at every schema version, and reached none of the other tenant (TestRuntimeRoleCannotCrossTenantsInAnyTable). Grants and selectors have their own rows. A policy denial does not apply to a database rule. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Repeat at each new schema version."
     },
     {
       "id": "STATE.JOURNAL",
@@ -29321,7 +29350,9 @@
       "dependencies": [],
       "acceptance_journey": "J.STATE.PUBLICATION",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -29334,15 +29365,16 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
+      "state": "verified",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-12-21/mcp-integration-93c418a-local.json",
-        "evidence/2026-12-23/contested-publication-local.json"
+        "evidence/2026-12-23/contested-publication-local.json",
+        "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
       ],
-      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification. At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The restricted generic fixture published bytes, withheld pending content, recorded an approval and read back the original bytes after two daemon stops and a delete and restore cycle. Evidence before the history reset is historical only. On 2026-12-23 two daemons with separate object directories, one database and one bucket received conflicting bytes for the same new path at the same moment, locally, plain and race: one won and both served its bytes. An upload cut off by a node's death left the path free.",
-      "next_action": "Review against an accepted campaign that ran the contested and interrupted publication steps of TestClusterNodesShareStateFailOverAndRecover. Repeat them on independent hosts."
+      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification. At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The restricted generic fixture published bytes, withheld pending content, recorded an approval and read back the original bytes after two daemon stops and a delete and restore cycle. Evidence before the history reset is historical only. On 2026-12-23 two daemons with separate object directories, one database and one bucket received conflicting bytes for the same new path at the same moment, locally, plain and race: one won and both served its bytes. An upload cut off by a node's death left the path free. Verified at f7d9d94 (verification review, 2026-12-24; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at f7d9d94 (run 51377883816) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Two nodes that received different bytes for one path at the same moment kept one and both served it, and an upload cut off by a node's death left the path free (TestClusterNodesShareStateFailOverAndRecover). The restart journeys of the formats show the same with their clients. Independent hosts belong to OPS.CLUSTER. No open defect affects the row; evidence/2026-12-24/github-f7d9d94-exact-accepted.json.",
+      "next_action": "Repeat contested publication on independent hosts."
     },
     {
       "id": "STATE.IDEMPOTENCY",

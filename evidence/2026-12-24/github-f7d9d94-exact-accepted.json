@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+  "observed_at": "2026-12-23T20:51:37+00:00",
+  "state": "accepted",
+  "source_schema": 22,
+  "runs": {
+    "assurance": [
+      51382289528
+    ],
+    "cargo": [
+      51382300153
+    ],
+    "ci-identity": [
+      51382308930
+    ],
+    "composer-hosted": [
+      51382315732
+    ],
+    "conda-hosted": [
+      51382324599
+    ],
+    "conda-proxy": [
+      51382279048
+    ],
+    "cran-hosted": [
+      51382335697
+    ],
+    "editors": [
+      51382344799
+    ],
+    "go": [
+      51382232741
+    ],
+    "jvm": [
+      51382240863
+    ],
+    "library": [
+      51382372185
+    ],
+    "linux-install": [
+      51382355127
+    ],
+    "main": [
+      51377150111,
+      51377883816
+    ],
+    "npm-search": [
+      51382364667
+    ],
+    "nuget-proxy": [
+      51382381168
+    ],
+    "oci": [
+      51382246890
+    ],
+    "portable": [
+      51382265488
+    ],
+    "terraform-provider": [
+      51382391899
+    ],
+    "upgrades": [
+      51382254909
+    ]
+  },
+  "job_count": 53,
+  "source_inventory": {
+    "integration_functions": 877,
+    "named_go_functions": 121,
+    "fuzz_targets": 78,
+    "inventory_sha256": "023ff9ab0785b6b01d90cc01b4f9ae2f04789674cbc4143a85d626b44659939e"
+  },
+  "acceptance": {
+    "run_id": 51433939398,
+    "verifier": "b987e87727b7cfde33ee02ee54c71c389c8a7554",
+    "url": "https://github.com/ctlplne/cratectl/actions/runs/51433939398",
+    "github_artifact_id": 17706565110,
+    "github_artifact_digest": "sha256:d56e267512e0c46903b195e23f839cc8452dd5d9d8252b1ed6d11deded6bd863",
+    "original_verdict": {
+      "path": "evidence/2026-12-24/ci-campaign-verdict-f7d9d94-b987e87.json",
+      "sha256": "dbe3e2e77e77a80c3bbd694cd2b4b85cf6dddf6a6aa278f8165a74c22e155125"
+    }
+  },
+  "independent_check": "A local run of the same verifier gave the same verdict apart from the verifier run ID. Both native integration logs were downloaded again and match its SHA-256.",
+  "unselected_runtime": [
+    {
+      "run_id": 51377150111,
+      "scope": "runtime",
+      "jobs": 3
+    }
+  ],
+  "unselected_workflows": [
+    "browser",
+    "cargo-public",
+    "cocoapods-macos",
+    "compose",
+    "debian-apt",
+    "maven-index",
+    "nuget-public",
+    "oci-catalog",
+    "offline-media",
+    "python-search",
+    "strict",
+    "windows"
+  ],
+  "whole_accepted": true,
+  "limits": [
+    "Workflows listed as unselected did not run at this commit, macOS CocoaPods and Swift among them.",
+    "The candidate's own verifier refused the campaign, because the reviewed number of console checks was still 211. f58e73f9 had added one named check, for ending sign-in sessions, and all 212 passed. b987e877 corrected the number and changed nothing else.",
+    "DEFECT.0259 and DEFECT.0260 were found after this commit and are part of it."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

@@ -5017,6 +5017,233 @@
       "reasons": [
         "reviewed again on 2026-12-23: DEFECT.0258 let an owner removed during its own request still change grants and the review policy, so criterion 4 did not hold at this candidate"
       ]
+    },
+    {
+      "id": "AUTH.SAML",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "TestSignInChallengeIsSpentOnceAcrossServers ran in both phases on both architectures, which closes the only gap named at e092eee.",
+        "Both restart journeys and both sign-in journeys passed again."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "AUTH.REVOCATION",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "The sign-in session journeys, missing at 7f7b1b9, ran in both phases on both architectures.",
+        "The console check that ends sessions passed on Linux amd64."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "STATE.POSTGRES-RLS",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "TestRuntimeRoleCannotCrossTenantsInAnyTable ran in both phases on both architectures and covers every tenant table, not the subset the first record named.",
+        "Upgrades from every schema version passed in the controlled upgrade workflow."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "STATE.PUBLICATION",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "The contested and interrupted publication steps ran in both phases on both architectures.",
+        "The format journeys with interrupted uploads and killed servers passed in the same campaign."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "REPO.OWNERSHIP",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "The repair of DEFECT.0258 is part of the candidate, and its regression test ran in both phases on both architectures.",
+        "The journeys that verified this row at 72209eb passed again."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "REPO.PRECEDENCE",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "TestSourceRulesHoldAcrossOutagesAndDaemonRestarts ran in both phases on both architectures.",
+        "The group journeys of the native formats passed in the same campaign."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "REPO.NAMESPACE-OWNERSHIP",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "TestSourceRulesHoldAcrossOutagesAndDaemonRestarts ran in both phases on both architectures.",
+        "The group journeys of the native formats show the rule with their own names."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "REPO.NEGATIVE-CACHE",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "TestSourceRulesHoldAcrossOutagesAndDaemonRestarts and TestRememberedAbsenceSurvivesAFailedRecheck ran in both phases on both architectures.",
+        "DEFECT.0256 and DEFECT.0257 are repaired in the candidate and replayed there."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "REPO.DELETE",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts ran in both phases on both architectures, the one item missing at e092eee."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "REPO.RESTORE",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts ran in both phases on both architectures, the one item missing at e092eee."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.AUTHORIZATION",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "The process journey with stock curl ran in both phases on both architectures."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.AUTHORIZATION",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "The recovery journey, missing at e092eee, ran in both phases on both architectures.",
+        "Grant races are covered by TestCompetingGrantChangesAcrossServers."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.AUTHORIZATION",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "verified",
+      "reasons": [
+        "The recovery journey, missing at e092eee, ran in both phases on both architectures.",
+        "Grant races are covered by TestCompetingGrantChangesAcrossServers."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.HOSTED",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestNPMSurviveDaemonRestartAndInterruptedTransfers ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.PROXY",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestNPMSurviveDaemonRestartAndInterruptedTransfers ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.GROUP",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestNPMSurviveDaemonRestartAndInterruptedTransfers ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.HOSTED",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestPyPISurviveDaemonRestartAndInterruptedTransfers ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.PROXY",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestPyPISurviveDaemonRestartAndInterruptedTransfers ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.GROUP",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestPyPISurviveDaemonRestartAndInterruptedTransfers ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.HOSTED",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.PROXY",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.GROUP",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl ran in both phases on both architectures.",
+        "DEFECT.0259 is part of this candidate: an orderly stop of the server cuts off running downloads. The row moves bytes, so criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
+    },
+    {
+      "id": "REPO.STALE-POLICY",
+      "candidate": "f7d9d949d5a3db8ebe2b356030175b0c636be1f5",
+      "decision": "not verified",
+      "reasons": [
+        "TestSourceRulesHoldAcrossOutagesAndDaemonRestarts ran in both phases on both architectures.",
+        "DEFECT.0260 is part of this candidate: a cached OCI graph could be read only once in an outage. Criterion 4 does not hold."
+      ],
+      "campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
     }
   ],
   "amendments": [
@@ -5027,5 +5254,5 @@
       "reason": "The conformance suite drives the campaign's production binary as a separate process, as an operator runs it, so it never runs under the race detector; the campaign runs it once per architecture and its verifier requires exactly one conformance report each. Race coverage of the server paths comes from the Go journeys. Decisions logged before this amendment stand on the reasons recorded with them."
     }
   ],
-  "latest_campaign": "evidence/2026-12-23/github-e092eee-exact-accepted.json"
+  "latest_campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"
 }

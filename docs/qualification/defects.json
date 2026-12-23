@@ -2598,32 +2598,32 @@
     {
       "id": "DEFECT.0256",
       "summary": "A file its origin had removed was served again, or a PyPI group hid its hosted member's package, when a client demanded a recheck during an outage while the origin's 404 was still remembered.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on both native Linux architectures at f7d9d94",
       "candidate": "a3cf2c18b499ac5d79b27d871639880cf3db061e",
       "first_failure": "evidence/2026-12-23/remembered-absence-local.json",
       "repair": "A 404 ends the stale window, and a demanded recheck that fails for a transient reason leaves the remembered 404 and its time unchanged.",
-      "replay": "evidence/2026-12-23/remembered-absence-local.json",
-      "limits": "Replayed on macOS only. Native Linux CI has not replayed it. All earlier candidates have this defect."
+      "replay": "evidence/2026-12-24/linux-ci-f7d9d94-integration.json",
+      "limits": "Replayed plain and race on Linux amd64 and arm64 at f7d9d949. All earlier candidates have this defect."
     },
     {
       "id": "DEFECT.0257",
       "summary": "The npm recovery journey expected a refusal while the origin's 404 was still remembered for its one second. A fast restart finished within it.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on both native Linux architectures at f7d9d94",
       "candidate": "a3cf2c18b499ac5d79b27d871639880cf3db061e",
       "first_failure": "evidence/2026-12-23/remembered-absence-local.json",
       "repair": "The npm and PyPI journeys wait until that second is over.",
-      "replay": "evidence/2026-12-23/remembered-absence-local.json",
-      "limits": "A fixture defect. Native Linux CI has not replayed it."
+      "replay": "evidence/2026-12-24/linux-ci-f7d9d94-integration.json",
+      "limits": "A fixture defect. Replayed plain and race on Linux amd64 and arm64 at f7d9d949."
     },
     {
       "id": "DEFECT.0258",
       "summary": "A repository owner removed while its grant or review policy request was under way could still make the change, and so give itself write access or lift required review. A refused owner team list also left the owners replaced.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on both native Linux architectures at f7d9d94",
       "candidate": "a3cf2c18b499ac5d79b27d871639880cf3db061e",
       "first_failure": "evidence/2026-12-23/grant-concurrency-local.json",
       "repair": "Ownership is checked again in the change's own transaction. Owners and owner teams change in one transaction.",
-      "replay": "evidence/2026-12-23/grant-concurrency-local.json",
-      "limits": "Replayed on macOS only. Native Linux CI has not replayed it. All earlier candidates with repository owners have this defect."
+      "replay": "evidence/2026-12-24/linux-ci-f7d9d94-integration.json",
+      "limits": "Replayed plain and race on Linux amd64 and arm64 at f7d9d949. All earlier candidates with repository owners have this defect."
     },
     {
       "id": "DEFECT.0259",
@@ -2639,7 +2639,7 @@
       "id": "DEFECT.0260",
       "summary": "While its registry was down, a proxy served each cached OCI image only once; later pulls got 503 although every copy was within its stale window.",
       "state": "repaired and replayed locally",
-      "candidate": "e67fb199c24a55354585c8e7f7ff3dda72cc38dd",
+      "candidate": "22552d75bf8a5e61242f2939a94499ff0998ca7f",
       "first_failure": "evidence/2026-12-24/foundation-restart-local.json",
       "repair": "A graph member that failed temporarily in the same outage counts by its own stale window. Any other failure still blocks the graph.",
       "replay": "evidence/2026-12-24/foundation-restart-local.json",

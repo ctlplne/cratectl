@@ -6,13 +6,19 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
-## 2026-12-22 progress
+## 2026-12-24 progress
 
-254 capabilities are verified at their recorded candidates, 190 are
+267 capabilities are verified at their recorded candidates, 177 are
 implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Campaign accepted at `f7d9d94`](evidence/2026-12-24/github-f7d9d94-exact-accepted.json).** The hosted verifier
+  accepted 53 jobs in 20 runs, all on their first attempt. Reviews against
+  it verified 13 capabilities: SAML, revocation, tenant isolation in the
+  database, publication, ownership, source rules, deletion, restore and
+  three access rows. npm, PyPI and generic repositories wait for the
+  repair of DEFECT.0259 to reach a campaign.
 - **[Campaign accepted at `e092eee`](evidence/2026-12-23/github-e092eee-exact-accepted.json).** The hosted verifier
   accepted 53 jobs in 20 runs, all on their first attempt. Reviews against
   it verified 22 capabilities, among them all of Hex and the machine
