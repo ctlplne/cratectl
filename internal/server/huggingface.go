@@ -312,17 +312,18 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 	q := r.URL.Query()
 	for key, values := range q {
 		repeated := key == "filter" || key == "expand"
-		if !repeated && !slices.Contains([]string{"search", "author", "limit", "cursor", "sort", "direction", "pipeline_tag", "full", "cardData"}, key) ||
+		if !repeated && !slices.Contains([]string{"search", "author", "limit", "cursor", "sort", "direction", "pipeline_tag", "full", "cardData", "gated"}, key) ||
 			!repeated && len(values) != 1 || len(values) > hfListFilters {
-			fail(w, 400, "unsupported_filter", "cratectl lists repositories by search, author, filter (card tags), pipeline_tag, sort=lastModified, direction and limit; other Hub filters are not supported.")
+			fail(w, 400, "unsupported_filter", "cratectl lists repositories by search, author, filter (card tags), pipeline_tag, gated, sort=lastModified, direction and limit; other Hub filters are not supported.")
 			return
 		}
 	}
 	filters, pipeline := q["filter"], q.Get("pipeline_tag")
 	full, fullOK := hfFlag(q.Get("full"))
 	cardData, cardDataOK := hfFlag(q.Get("cardData"))
+	gated, gatedOK := hfFlag(q.Get("gated"))
 	expand := q["expand"]
-	valid := fullOK && cardDataOK && (pipeline == "" || hfhub.ValidCardTag(pipeline))
+	valid := fullOK && cardDataOK && gatedOK && (pipeline == "" || hfhub.ValidCardTag(pipeline))
 	for _, filter := range filters {
 		valid = valid && hfhub.ValidCardTag(filter)
 	}
@@ -330,7 +331,7 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 		valid = valid && hfListProperties[property]
 	}
 	if !valid {
-		fail(w, 400, "unsupported_filter", "Filter by card tags and pipeline_tag of at most 128 bytes, and expand only author, cardData, lastModified, library_name, pipeline_tag, private, sha or tags.")
+		fail(w, 400, "unsupported_filter", "Filter by card tags and pipeline_tag of at most 128 bytes, and expand only author, cardData, gated, lastModified, library_name, pipeline_tag, private, sha or tags.")
 		return
 	}
 	withCards := len(filters) > 0 || pipeline != "" || full || cardData || len(expand) > 0
@@ -358,6 +359,11 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 	case err != nil:
 		respondErr(w, err)
 		return
+	}
+	if gated {
+		// Grants decide who may read a repository. None asks its readers to
+		// request access first, which is what the Hub calls gated.
+		listings = nil
 	}
 	cards := map[string]hfhub.Card{}
 	if withCards {
@@ -396,7 +402,7 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 	out := make([]map[string]any, 0, end-offset)
 	for _, l := range listings[offset:end] {
 		namespace, _, _ := strings.Cut(l.ID, "/")
-		entry := map[string]any{"id": l.ID, "author": namespace, "sha": l.Revision.ID, "private": false,
+		entry := map[string]any{"id": l.ID, "author": namespace, "sha": l.Revision.ID, "private": false, "gated": false,
 			"lastModified": l.Revision.Created.UTC().Format(hfTimeLayout)}
 		if withCards {
 			card := cards[l.ID]
@@ -427,7 +433,7 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 const hfListFilters = 16
 
 // hfListProperties are the listing properties expand may name.
-var hfListProperties = map[string]bool{"author": true, "cardData": true, "lastModified": true, "library_name": true, "pipeline_tag": true,
+var hfListProperties = map[string]bool{"author": true, "cardData": true, "gated": true, "lastModified": true, "library_name": true, "pipeline_tag": true,
 	"private": true, "sha": true, "tags": true}
 
 // hfFlag reads a boolean listing parameter as huggingface_hub sends it.

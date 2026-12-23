@@ -334,7 +334,7 @@ print(json.dumps({"sha": info.sha, "files": files, "tree": tree, "config": cfg, 
 	if out, err := hf(repo, reader, "models", "ls", "--filter", "text-classification", "-q"); err != nil || ids(out) != "" {
 		t.Fatal("a card filter", err, out)
 	}
-	if out, err := hf(repo, reader, "models", "ls", "--gated", "-q"); err == nil {
+	if out, err := hf(repo, reader, "models", "ls", "--sort", "downloads", "-q"); err == nil {
 		t.Fatal("an unsupported filter was ignored", out)
 	}
 	paged := `
@@ -887,6 +887,8 @@ func TestHuggingFaceListingsFilterByCardMetadataWithStockHF(t *testing.T) {
 		"language":        {[]string{"models", "ls", "--filter", "en", "-q"}, "demo/clf"},
 		"pipeline tag":    {[]string{"models", "ls", "--pipeline-tag", "text-classification", "-q"}, "demo/clf"},
 		"no match":        {[]string{"models", "ls", "--filter", "missing", "-q"}, ""},
+		"not gated":       {[]string{"models", "ls", "--no-gated", "--filter", "demo", "-q"}, "demo/clf,demo/gen"},
+		"gated":           {[]string{"models", "ls", "--gated", "-q"}, ""},
 		"dataset task":    {[]string{"datasets", "ls", "--filter", "task_categories:text-classification", "-q"}, "demo/corpus"},
 	} {
 		if out, err := hf(reader, c.args...); err != nil || ids(out) != c.want {

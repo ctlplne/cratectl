@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-23",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64, PostgreSQL 16.15, stock hf 2.5.0",
+  "passed_plain": [
+    "Every Hugging Face journey"
+  ],
+  "passed_race": [
+    "TestHuggingFaceListingsFilterByCardMetadataWithStockHF"
+  ],
+  "results": [
+    "hf models ls --no-gated lists every match and --gated lists none, because grants decide who may read and no repository asks its readers to request access.",
+    "A Hub filter that cratectl does not implement, such as --sort downloads, is still refused."
+  ],
+  "limits": [
+    "Download counts remain open.",
+    "Not yet run on Linux."
+  ]
+}
