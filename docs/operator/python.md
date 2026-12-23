@@ -59,7 +59,9 @@ Metadata refresh never changes an already issued pinned URL's binding.
 A mode `group` repository combines an ordered list of hosted/proxy members.
 The first source owns each filename collision; denied or quarantined files cannot
 fall through. Reserve an exact normalized project with a namespace owner such as
-`"private-project/": "internal-python"`. Readers need grants to all selected
+`"private-project/": "internal-python"`. While a proxy member's origin is down,
+a project the proxy has not cached stops the lookup, even when a hosted member
+has it. A namespace owner keeps your own projects installable. Readers need grants to all selected
 members. Publish and change yanks on a hosted member.
 
 To diagnose a failed locked install, check the current group grant,
