@@ -260,19 +260,23 @@ def editor_file_cases(package, body):
     return file_tests(package, body) if re.findall(r'^//go:build (.+)$', body, re.M) in EDITOR_CONSTRAINTS else set()
 
 
-def native_outcomes(text, source, arch):
-    """Bind each named outcome to the make step that actually emitted it."""
+def native_outcomes(text, source, arch, phase='integration'):
+    """Bind each named outcome to the make step that actually emitted it.
+
+    The plain and race passes have a job each, and each must name every case.
+    """
     excluded = []
     if '.github/workflows/ci.yml' in source.paths and b'not_native:' in source('.github/workflows/ci.yml'):
         excluded = declared_not_native(source, arch)
     cases = {(p, name) for p, name in source.native_cases if name not in excluded}
     require(cases and len(cases) + len(excluded) == len(source.native_cases)
             and len(set(excluded)) == len(excluded), 'native_exclusion_inventory')
-    return step_outcomes(text, cases, 'integration')
+    return step_outcomes(text, cases, 'integration', (phase,))
 
 
-def step_outcomes(text, cases, target):
-    """Require every case once in `make TARGET` and once in `make TARGET-race`."""
+def step_outcomes(text, cases, target, expected=None):
+    """Require every case once in each expected make step: TARGET and TARGET-race unless named."""
+    expected = expected or (target, target + '-race')
     counts = Counter(p for p, _ in cases)
     phases = {}
     phase = None
@@ -297,7 +301,7 @@ def step_outcomes(text, cases, target):
             _, totals = phases[phase]
             require(summary[1] not in totals, 'native_package_duplicate')
             totals[summary[1]] = int(summary[2])
-    require(list(phases) == [target, target + '-race'], 'native_step_inventory')
+    require(tuple(phases) == expected, 'native_step_inventory')
     for seen, totals in phases.values():
         require(seen == cases and totals == counts, 'native_case_inventory')
     return sorted(cases)
@@ -313,8 +317,8 @@ def check_log(raw, spec, source):
     text = raw.decode('utf-8', errors='replace')
     require(not re.search(r'--- (?:FAIL|SKIP|UNFINISHED):', text), 'native_test_failure_or_skip')
     kind = spec['kind']
-    if kind == 'native' and getattr(source, 'native_cases', None) is not None:
-        native_outcomes(text, source, spec['arch'])
+    if kind in ('native', 'native-race') and getattr(source, 'native_cases', None) is not None:
+        native_outcomes(text, source, spec['arch'], 'integration-race' if kind == 'native-race' else 'integration')
     if stock_analyzers(spec, source):
         require(len(re.findall(r'(?m)^\S+ --- PASS: TestScannerSandboxRunsStockAnalyzers \([0-9.]+s\)$', text)) == 2,
                 'stock_analyzer_inventory')
@@ -467,20 +471,22 @@ def check_log(raw, spec, source):
         actual = re.findall(r'(?m)^\S+ --- PASS: (TestSwift\S+) \([0-9.]+s\)$', text)
         totals = re.findall(r'(?m)^\S+ PASS: (\d+) tests, 0 failures, 0 skips$', text)
         require(Counter(actual) == expected and totals == [str(len(names)), '2'], 'swift_macos_registry_inventory')
-    if kind == 'native' and 'scripts/ci/bootstrap_linux.sh' in source.paths:
+    if kind in ('native', 'native-race') and 'scripts/ci/bootstrap_linux.sh' in source.paths:
         machine = {'amd64': 'x86_64', 'arm64': 'aarch64'}[spec['arch']]
         versions = re.findall(r'(?m)^\S+ PASS: Swift (.+)$', text)
         require(versions == [f'6.4.3 (swift-6.4.3-RELEASE) on {machine}-unknown-linux-gnu'], 'swift_linux_release')
-    if kind in ('native', 'go'):
-        # Each package passes twice, plainly and under the race detector. From
+    if kind in ('native', 'native-race', 'go'):
+        # Each package passes once in the plain job and once in the race job;
+        # the Go module job runs both passes itself. From
         # e6ab856 the native integration targets summarize each package through
         # scripts/ci/go_test_outcomes.py instead of go test's ok line; a log
         # proves one form exactly, and a mix or a missing pass refuses.
-        packages = ('server', 'store') + (('conformance',) if kind == 'native' else ())
+        packages = ('server', 'store') + (('conformance',) if kind != 'go' else ())
+        passes = [2 if kind == 'go' else 1] * len(packages)
         legacy = [len(re.findall(r'\bok\s+ctlplne\.dev/cratectl/internal/' + p + r'\s', text)) for p in packages]
         summarized = [len(re.findall(r'(?m)\bPASS ctlplne\.dev/cratectl/internal/' + p + r' \([0-9.]+s\): [1-9][0-9]{0,5} passed, 0 failed, 0 skipped$', text))
                       for p in packages]
-        require(legacy == [2] * len(packages) and not any(summarized) or summarized == [2] * len(packages) and not any(legacy),
+        require(legacy == passes and not any(summarized) or summarized == passes and not any(legacy),
                 'native_package_success_inventory')
     if kind == 'fuzz':
         count = source.inventory['fuzz_targets']
@@ -488,7 +494,7 @@ def check_log(raw, spec, source):
         machine = {'amd64': 'x86_64', 'arm64': 'aarch64', 'darwin-arm64': 'arm64'}[spec['arch']]
         require('PASS: ' + str(count) + ' bounded native Go fuzz targets' in text
                 and 'Native ' + system + ' ' + machine + ': ' + str(count) + ' Go fuzz targets, 5 seconds each' in text, 'native_fuzz_inventory')
-    needs_ports = kind in ('native', 'go', 'gradle', 'ivy', 'sbt', 'oci', 'upgrades', 'producer') or kind.startswith('browser-')
+    needs_ports = kind in ('native', 'native-race', 'go', 'gradle', 'ivy', 'sbt', 'oci', 'upgrades', 'producer') or kind.startswith('browser-')
     if needs_ports and 'scripts/ci/prepare_owned_ports.py' in source.paths:
         observations = []
         for line in text.splitlines():

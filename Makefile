@@ -110,11 +110,11 @@ integration: build build-mcp-qualification
 	# The server package exceeds go test's default 10-minute timeout on CI runners;
 	# under the race detector on arm64 runners it now takes more than 45 minutes.
 	@mkdir -p .cache
-	$(GO) test -p=1 -count=1 -timeout=150m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
+	$(GO) test -p=1 -count=1 -timeout=180m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
 	python3 scripts/test_sql_timing.py
 integration-race: build build-mcp-qualification-race
 	@mkdir -p .cache
-	$(GO) test -p=1 -race -count=1 -timeout=150m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
+	$(GO) test -p=1 -race -count=1 -timeout=180m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
 # The editor and agent plugin journeys drive stock clients found through
 # CRATECTL_CODIUM, CRATECTL_VSCE, CRATECTL_IDEA_HOME and CRATECTL_JFROG, each an
 # absolute path. scripts/ci/editor_clients.sh installs pinned ones on a runner.

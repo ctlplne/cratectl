@@ -405,12 +405,12 @@ class CampaignAcceptance(unittest.TestCase):
                 acceptance.validate_portable_pairs(pairs, runners)
 
     def test_catalog_covers_every_existing_native_job_template(self):
-        expected = {'main': 9, 'go': 2, 'jvm': 8, 'oci': 2, 'upgrades': 2, 'portable': 2, 'library': 2, 'browser': 3,
+        expected = {'main': 11, 'go': 2, 'jvm': 8, 'oci': 2, 'upgrades': 2, 'portable': 2, 'library': 2, 'browser': 3,
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
                     'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2, 'assurance': 2}
-        self.assertEqual(sum(expected.values()), 75)
+        self.assertEqual(sum(expected.values()), 77)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -528,28 +528,31 @@ class CampaignAcceptance(unittest.TestCase):
 
     def test_native_package_passes_are_counted_per_package_in_either_form(self):
         source = Source()
-        spec = next(s for s in jobs('main').values() if s['kind'] == 'native')
-        legacy = ''.join(f'ok  \tctlplne.dev/cratectl/internal/{p}\t1.0s\n' for p in ('store', 'server', 'conformance', 'observability')) * 2
+        legacy = ''.join(f'ok  \tctlplne.dev/cratectl/internal/{p}\t1.0s\n' for p in ('store', 'server', 'conformance', 'observability'))
         summarized = ''.join(f'2026-12-19T23:02:11.0Z PASS ctlplne.dev/cratectl/internal/{p} ({s}s): {n} passed, 0 failed, 0 skipped\n'
                              for p, s, n in (('store', '528.46', 307), ('server', '5323.09', 650), ('conformance', '24.73', 3),
-                                             ('observability', '6.64', 13))) * 2
-        acceptance.check_log(legacy.encode(), spec, source)
-        acceptance.check_log(summarized.encode(), spec, source)
+                                             ('observability', '6.64', 13)))
+        specs = [s for s in jobs('main').values() if s['kind'] in ('native', 'native-race')]
+        self.assertEqual(len(specs), 4)
+        for spec in specs:
+            acceptance.check_log(legacy.encode(), spec, source)
+            acceptance.check_log(summarized.encode(), spec, source)
         store_line = summarized.splitlines(keepends=True)[0]
         for raw in [summarized.replace('650 passed, 0 failed', '649 passed, 1 failed', 1),
                     summarized.replace('307 passed, 0 failed, 0 skipped', '306 passed, 0 failed, 1 skipped', 1),
                     summarized.replace('PASS ctlplne.dev/cratectl/internal/conformance', 'FAIL ctlplne.dev/cratectl/internal/conformance', 1),
                     summarized.replace('): 3 passed', '): 0 passed', 1),
-                    summarized + legacy, store_line * 6, summarized.split('PASS ctlplne.dev/cratectl/internal/server', 1)[0],
+                    summarized + legacy, summarized * 2, legacy * 2, store_line * 3, summarized.split('PASS ctlplne.dev/cratectl/internal/server', 1)[0],
                     legacy.replace('internal/server', 'internal/servers', 1), legacy + store_line]:
-            with self.subTest(raw=raw[:120]), self.assertRaises(EvidenceError):
-                acceptance.check_log(raw.encode(), spec, source)
+            for spec in specs:
+                with self.subTest(raw=raw[:120], kind=spec['kind']), self.assertRaises(EvidenceError):
+                    acceptance.check_log(raw.encode(), spec, source)
 
     def test_native_log_binds_each_test_to_its_package_and_phase(self):
         source = Source()
         packages = ('store', 'server', 'conformance', 'observability')
         source.native_cases = {(p, 'TestShared') for p in packages} | {('server', 'FuzzMetadata')}
-        spec = next(s for s in jobs('main').values() if s['kind'] == 'native')
+        specs = {s['kind']: s for s in jobs('main').values() if s['kind'] in ('native', 'native-race')}
         stamp = '2026-12-21T01:04:02.0Z '
         lines = [f'--- PASS: {name} (0.10s) [ctlplne.dev/cratectl/internal/{p}]'
                  for p, name in sorted(source.native_cases)]
@@ -559,14 +562,16 @@ class CampaignAcceptance(unittest.TestCase):
             return ''.join(stamp + line + '\n' for line in ['##[group]Run make ' + name, *output])
         normal = phase('integration', lines)
         race = phase('integration-race', lines)
-        acceptance.check_log((normal + race).encode(), spec, source)
-        for bad in (normal + normal, race + normal, normal + race.replace(lines[0], ''),
-                    normal + race.replace(lines[0], lines[1]), normal + race.replace('FuzzMetadata', 'TestOther'),
-                    normal + race.replace('2 passed', '1 passed'), normal + race.replace(lines[-1], ''),
-                    normal + race.replace('/observability]', '/store]'), normal + race + stamp + lines[0],
-                    normal + race + stamp + '--- UNFINISHED: TestOther [ctlplne.dev/cratectl/internal/server]'):
-            with self.subTest(bad=bad[-120:]), self.assertRaises(EvidenceError):
-                acceptance.check_log(bad.encode(), spec, source)
+        # Each job proves its own pass in full; neither can stand for the other.
+        for kind, good, other in (('native', normal, race), ('native-race', race, normal)):
+            acceptance.check_log(good.encode(), specs[kind], source)
+            for bad in ('', other, good + good, good + other, good.replace(lines[0], ''),
+                        good.replace(lines[0], lines[1]), good.replace('FuzzMetadata', 'TestOther'),
+                        good.replace('2 passed', '1 passed'), good.replace(lines[-1], ''),
+                        good.replace('/observability]', '/store]'), good + stamp + lines[0],
+                        good + stamp + '--- UNFINISHED: TestOther [ctlplne.dev/cratectl/internal/server]'):
+                with self.subTest(kind=kind, bad=bad[-120:]), self.assertRaises(EvidenceError):
+                    acceptance.check_log(bad.encode(), specs[kind], source)
 
     def test_native_cases_follow_build_tags_and_declared_architecture(self):
         body = "func TestHosted(t *testing.T) {}\nfunc FuzzData(f *testing.F) {}\n"
@@ -585,13 +590,13 @@ class CampaignAcceptance(unittest.TestCase):
                 return (b" - arch: amd64\n   runner: ubuntu-24.04\n   not_native: ''\n"
                         b" - arch: arm64\n   runner: ubuntu-24.04-arm\n   not_native: '^(TestVagrant)$'\n")
 
-        log = ''.join(f'2026-12-21T00:00:00Z ##[group]Run make {step}\n'
-                      '2026-12-21T00:00:01Z --- PASS: TestHosted (1.00s) [ctlplne.dev/cratectl/internal/server]\n'
-                      '2026-12-21T00:00:02Z PASS ctlplne.dev/cratectl/internal/server (1.00s): 1 passed, 0 failed, 0 skipped\n'
-                      for step in ('integration', 'integration-race'))
-        self.assertEqual(acceptance.native_outcomes(log, Scoped(), 'arm64'), [('server', 'TestHosted')])
-        with self.assertRaises(EvidenceError):
-            acceptance.native_outcomes(log, Scoped(), 'amd64')
+        for step in ('integration', 'integration-race'):
+            log = (f'2026-12-21T00:00:00Z ##[group]Run make {step} BINDIR=.cache/ci-build\n'
+                   '2026-12-21T00:00:01Z --- PASS: TestHosted (1.00s) [ctlplne.dev/cratectl/internal/server]\n'
+                   '2026-12-21T00:00:02Z PASS ctlplne.dev/cratectl/internal/server (1.00s): 1 passed, 0 failed, 0 skipped\n')
+            self.assertEqual(acceptance.native_outcomes(log, Scoped(), 'arm64', step), [('server', 'TestHosted')])
+            with self.assertRaises(EvidenceError):
+                acceptance.native_outcomes(log, Scoped(), 'amd64', step)
 
     def test_editor_log_names_every_tagged_journey_and_client_release(self):
         source = Source()
@@ -716,9 +721,9 @@ class CampaignAcceptance(unittest.TestCase):
         source.paths = {path}
         bootstrap = (ROOT / path).read_text()
         check = bootstrap[bootstrap.index('  swift_version='):bootstrap.index('\nfi\n.cache/postgresql', bootstrap.index('  swift_version='))]
-        log = ''.join(f'ok  \tctlplne.dev/cratectl/internal/{p}\t1.0s\n' for p in ('store', 'server', 'conformance')) * 2
+        log = ''.join(f'ok  \tctlplne.dev/cratectl/internal/{p}\t1.0s\n' for p in ('store', 'server', 'conformance'))
         for spec in jobs('main').values():
-            if spec['kind'] != 'native':
+            if spec['kind'] not in ('native', 'native-race'):
                 continue
             arch = spec['arch']
             cpu = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]

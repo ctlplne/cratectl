@@ -84,3 +84,13 @@ for two, and eight campaigns in a row lost at least one. The macOS unit job now
 also runs the fuzz targets, so a candidate needs one macOS runner. Both sets of
 steps are still required, the log must still show the whole fuzz inventory on
 macOS, and every run must still succeed on its first attempt.
+
+## Plain and race passes in separate jobs (2026-12-23)
+
+The plain and race integration passes ran one after the other in one job. They
+grew to 146 minutes each at most, against a limit of 150 minutes for one test
+package and 330 for the job, which used 288. Each pass now has its own Linux job
+on each architecture, with its own fresh database and stock clients. The
+verifier reads every test by name from each of the four logs, and a log of one
+pass cannot stand for the other. The limit for one test package is 180 minutes.
+It stops a hung test and is not a performance budget.

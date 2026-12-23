@@ -80,13 +80,16 @@ def jobs(family, schema=17, requirement_portability=False):
             add('Bounded native Go fuzz (' + arch + ')', arch, fuzz, kind='fuzz')
     for arch in ('amd64', 'arm64'):
         if family == 'main':
-            required = ['Real PostgreSQL integration and timing', 'Real PostgreSQL integration with Go race detector',
+            required = ['Real PostgreSQL integration and timing',
                         'Stock client compatibility on real registry', 'Native lifecycle with curl, npm, pip, twine and Maven',
                         'Blank database initialization and trusted TLS client journey', 'Durable jobs and interrupted upload leases',
                         'Filesystem inventory and integrity sweeps', 'Cross-reference legal-hold matters', 'Prepare bounded native evidence summary']
             if arch == 'amd64':
                 required.append('Chromium console workflows and accessibility')
             add('Real PostgreSQL and stock clients (' + arch + ')', arch, required, 'ci-summary-' + arch, 'native')
+            # The same tests under the race detector, on a runner of their own.
+            add('Real PostgreSQL with Go race detector (' + arch + ')', arch,
+                ['Prepare checked stock clients and fresh database', 'Real PostgreSQL integration with Go race detector'], kind='native-race')
         elif family == 'go':
             add('Stock Go hosted and group modules (' + arch + ')', arch,
                 ['Real PostgreSQL Go module regressions', 'Real PostgreSQL Go module regressions with race detector',
