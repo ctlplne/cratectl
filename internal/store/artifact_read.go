@@ -82,8 +82,11 @@ func readArtifact(ctx context.Context, tx pgx.Tx, repo, path string, review bool
 	if b.metadataBytes < 0 {
 		return a, ErrMetadataLimit
 	}
-	if !b.retained && (a.Decision == "denied" || (review && a.Decision != "allowed")) {
-		return a, ErrDenied
+	if !b.retained && a.Decision == "denied" {
+		return a, ErrContentDenied
+	}
+	if !b.retained && review && a.Decision != "allowed" {
+		return a, ErrReviewRequired
 	}
 	if b.cacheRepository != "" {
 		var exists bool

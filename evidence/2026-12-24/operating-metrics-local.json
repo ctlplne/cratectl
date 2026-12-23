@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15 on its own schema 23 database, and a Linux arm64 container with PostgreSQL 16",
+  "clients": {
+    "curl": "8.7.1 and 8.5.0",
+    "promtool": "3.1.0"
+  },
+  "passed": [
+    "TestOperatingMetricsFollowARealServerWithStockCurl: macOS plain and with race, Linux plain",
+    "TestBusyTenantLeavesRoomForOthers with the share metrics: macOS plain and with race, Linux plain",
+    "The store package on schema 23, plain",
+    "313 server tests of policy, proxies, integrity and formats, plain, none failed",
+    "make lint and the unit tests of the changed packages",
+    "TestCoreUpgradesAndRestoresWithNoNetwork from e092eee to schema 23 in a container without a network",
+    "The retained lifecycle upgrade to schema 23 from every schema 2 to 22, on macOS with historical servers built from their pinned commits: 43 to 121 assertions each",
+    "Schema adoption (13), repair (44), recurring schedule (31), retention (37) and scheduled retirement (59) journeys on macOS",
+    "promtool check metrics accepted a scrape, and promtool check rules accepted the five documented alert rules"
+  ],
+  "results": [
+    "GOAL section 16 names twelve signals. Five had no metric: tenant shares, cache answers, storage integrity, policy refusals and recovery. All twelve now have one, in Prometheus and OTLP.",
+    "With a real server, a worker and curl, the metrics followed cache fills, hits, stale and absent answers, policy refusals by reason, a deleted stored file and its repair, a failed job, and a fetch whose server was killed.",
+    "A caller without permission is not counted as a policy refusal. In a build that counted them so, the test failed.",
+    "One lost file that several repositories list counts as one damaged object."
+  ],
+  "cost": "With a million integrity checks, a million jobs and 200,000 artifacts, the recovery read took 33 ms at first and about 5 ms after, on a Mac. The index that finds an object's latest check took 140 MB for a million checks.",
+  "limits": [
+    "Native Linux CI has not run this.",
+    "The race detector ran only on the two named journeys, not on the 313 tests.",
+    "Six selected tests of real VSCodium and JetBrains clients did not run here. They belong to the editor workflow.",
+    "The cost at the declared load profile, and of keeping the new indexes current during large integrity sweeps, is not measured.",
+    "Damage is only as current as the integrity checks. Without a schedule none is reported."
+  ]
+}

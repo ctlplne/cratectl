@@ -167,6 +167,28 @@ func (m *Metrics) OTLPRequest(now time.Time, instance string) ([]byte, error) {
 		}
 		metrics = append(metrics, gauge("cratectl.jobs.waiting", "Jobs waiting to run, by queue, across tenants.", "{job}", waiting))
 	}
+	series := m.activitySeries()
+	if h, configured, readable := m.recoveryHealth(); configured && readable {
+		series = append(series, recoverySeries(h)...)
+	}
+	for _, one := range series {
+		points := make([]otlpNumber, len(one.points))
+		for n, p := range one.points {
+			points[n] = otlpNumber{TimeUnixNano: at, AsInt: strconv.FormatUint(p.value, 10)}
+			if one.label != "" {
+				points[n].Attributes = attributes(one.label, p.label)
+			}
+			if one.counter {
+				points[n].StartTimeUnixNano = start
+			}
+		}
+		name := "cratectl." + strings.ReplaceAll(strings.TrimSuffix(one.name, "_total"), "_", ".")
+		if one.counter {
+			metrics = append(metrics, sum(name, one.help, one.unit, points))
+		} else {
+			metrics = append(metrics, gauge(name, one.help, one.unit, points))
+		}
+	}
 	request := map[string]any{"resourceMetrics": []any{map[string]any{
 		"resource":     map[string]any{"attributes": attributes("service.name", "cratectld", "service.instance.id", instance)},
 		"scopeMetrics": []any{map[string]any{"scope": map[string]string{"name": "ctlplne.dev/cratectl/observability"}, "metrics": metrics}},

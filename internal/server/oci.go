@@ -77,6 +77,7 @@ func (s *Server) oci(w http.ResponseWriter, r *http.Request, i store.Identity, r
 					return
 				}
 				if !allowed {
+					policyWithheld(w, "signature")
 					writeJSON(w, http.StatusForbidden, map[string]any{"errors": []map[string]any{{"code": "DENIED", "message": "the image lacks verified signatures or attestations required by this repository's policy", "detail": map[string]any{"missing_predicates": report.Missing}}}})
 					return
 				}

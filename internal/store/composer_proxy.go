@@ -273,7 +273,7 @@ WHERE a.repository=$1 AND a.path=$2),'')`, path
 			return err
 		}
 		if decision == "denied" {
-			return ErrDenied
+			return ErrContentDenied
 		}
 		entry, err = composerProxyBinding(ctx, tx, r, coordinate, digest, firstFetch, catalogDigest, limit, byteLimit, admissions)
 		return err

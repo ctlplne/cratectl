@@ -201,7 +201,7 @@ func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.
 				resolved, err = s.swiftProxyRelease(ctx, i, proxy, id, version, force)
 				source = proxy
 				if err == nil && proxy.RequireReview && resolved.artifact.Decision != "allowed" {
-					err = store.ErrDenied
+					err = store.ErrReviewRequired
 				}
 			}
 		}

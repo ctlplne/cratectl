@@ -80,6 +80,31 @@ var goRequirementExportSchema string
 var Name = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 var ErrConflict = errors.New("conflict")
 var ErrDenied = errors.New("policy denied")
+
+// withheld is an ErrDenied that policy caused, not the caller's permissions.
+type withheld string
+
+func (w withheld) Error() string        { return "policy denied: " + string(w) }
+func (w withheld) Is(target error) bool { return target == ErrDenied }
+
+// ErrContentDenied refuses content whose decision is denied, and
+// ErrReviewRequired content not yet allowed where review is required. Both
+// are ErrDenied.
+var (
+	ErrContentDenied  error = withheld("denied")
+	ErrReviewRequired error = withheld("review_required")
+)
+
+// WithheldReason names why policy withheld content, or is empty when err is
+// another refusal.
+func WithheldReason(err error) string {
+	var w withheld
+	if errors.As(err, &w) {
+		return string(w)
+	}
+	return ""
+}
+
 var ErrNotFound = errors.New("not found")
 var ErrUnauthenticated = errors.New("credential expired or revoked")
 

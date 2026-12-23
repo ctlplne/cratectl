@@ -471,6 +471,16 @@ func run() error {
 		}
 		if metrics != nil {
 			metrics.SetProjectionBacklog(db.ProjectionBacklog)
+			metrics.SetRegistryActivity(func() observability.RegistryActivity {
+				a := observability.RegistryActivity{Cache: h.CacheActivity()}
+				a.Tenants, a.LargestShare, a.ShareLimited = h.TenantShares()
+				a.FillsInUse, a.FillCapacity = h.FillAdmission()
+				return a
+			})
+			metrics.SetRecoveryHealth(func(ctx context.Context) (observability.RecoveryHealth, error) {
+				r, err := db.RecoveryHealth(ctx)
+				return observability.RecoveryHealth(r), err
+			})
 			metrics.SetOperationsHealth(func(ctx context.Context) (observability.OperationsHealth, error) {
 				h, err := db.OperationsHealth(ctx)
 				return observability.OperationsHealth{Replicas: h.Replicas, ReplicasFailing: h.ReplicasFailing, ReplicasWithoutPass: h.ReplicasWithoutPass,

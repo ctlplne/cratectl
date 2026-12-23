@@ -224,7 +224,7 @@ func (s *Server) serveNPMDownload(w http.ResponseWriter, r *http.Request, i stor
 		return
 	}
 	if repo.RequireReview && resolved.artifact.Decision != "allowed" {
-		respondErr(w, store.ErrDenied)
+		respondErr(w, store.ErrReviewRequired)
 		return
 	}
 	if repo.Mode == "group" {

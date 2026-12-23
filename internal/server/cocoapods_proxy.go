@@ -78,7 +78,7 @@ func (s *Server) cocoapodsProxyVersion(w http.ResponseWriter, r *http.Request, i
 	}
 	specResolved, err := s.resolveProxy(ctx, i, repo, store.PodProxySpecPath(c), force)
 	if err == nil && group != nil && repo.RequireReview && specResolved.artifact.Decision != "allowed" {
-		err = store.ErrDenied
+		err = store.ErrReviewRequired
 	}
 	if err != nil {
 		respondErr(w, err)

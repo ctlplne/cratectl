@@ -186,6 +186,8 @@ type goProtocolResponse struct {
 	status int
 }
 
+func (w *goProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func (w *goProtocolResponse) WriteHeader(status int) {
 	if w.status != 0 {
 		return

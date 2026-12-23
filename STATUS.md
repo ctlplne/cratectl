@@ -41,6 +41,11 @@ systems and the Additional Use Grant wording.
 - **Linux CI at `41084e1`** [ended with](evidence/2026-12-22/ci-41084e1-linux-first-failures.json) the same four
   fixture failures on both architectures and a rate-limited Maven download
   on amd64. No product defect. The [repairs](evidence/2026-12-22/ci-repairs-3fafef5-local.json) passed locally.
+- **[Operating metrics](evidence/2026-12-24/operating-metrics-local.json).** Metrics now also cover cache answers,
+  policy refusals, tenant shares, damaged storage and unfinished recovery
+  (ADR 0241), so every signal of GOAL section 16 has one. Migration 23
+  changed, and all upgrades to it passed again. Passed locally; native Linux
+  CI remains.
 - **[Download records](evidence/2026-12-23/download-records-local.json).** cratectl records who downloaded which
   exact bytes on which day (ADR 0240, schema 23). Retention can keep versions
   that are still downloaded, and Hugging Face listings count downloads. A

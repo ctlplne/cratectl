@@ -53,6 +53,12 @@ type Metrics struct {
 	projection ProjectionBacklog
 	// health reads the installation's operational state, when set.
 	health OperationsHealthReader
+	// recovery reads the installation's damage and unfinished recovery, when set.
+	recovery RecoveryHealthReader
+	// registry reads this process's cache answers and slot shares, when set.
+	registry func() RegistryActivity
+	// withheld counts responses by the policy reason they withheld content for.
+	withheld [len(withheldReasons)]uint64
 	// trace holds sampled request spans when tracing is enabled.
 	trace *tracer
 	// logs holds refusal and failure events when logs are enabled.
@@ -274,9 +280,13 @@ func (b *requestBody) Read(output []byte) (int, error) {
 
 type responseBody struct {
 	http.ResponseWriter
-	status int
-	bytes  uint64
+	status   int
+	bytes    uint64
+	withheld string
 }
+
+// PolicyWithheld records that policy, not permissions, refused the content.
+func (w *responseBody) PolicyWithheld(reason string) { w.withheld = reason }
 
 func (w *responseBody) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
@@ -342,6 +352,9 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		m.recordEvent(logRecord{at: time.Now(), method: r.Method, lane: lane, outcome: outcome(response.status, completed), status: response.status,
 			trace: traceSpan.trace, span: traceSpan.id})
+		if n := slices.Index(withheldReasons[:], response.withheld); n >= 0 {
+			m.withheld[n]++
+		}
 		current := &m.protocols[lane]
 		current.active--
 		current.count++
@@ -440,6 +453,7 @@ func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 	for _, g := range runtimeGauges() {
 		fmt.Fprintf(body, "# HELP cratectl_%s %s\n# TYPE cratectl_%s gauge\ncratectl_%s %.0f\n", g.name, g.help, g.name, g.name, g.value)
 	}
+	writeSeries(body, m.activitySeries())
 	if dropped, logging := m.droppedLogRecords(); logging {
 		fmt.Fprintf(body, "# HELP cratectl_log_records_dropped_total Request event log records dropped because the export buffer was full.\n# TYPE cratectl_log_records_dropped_total counter\ncratectl_log_records_dropped_total %d\n", dropped)
 	}
@@ -472,6 +486,16 @@ func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 			for _, queue := range healthQueues {
 				fmt.Fprintf(body, "cratectl_jobs_waiting{queue=%q} %d\n", queue, h.Queues[queue])
 			}
+		}
+	}
+	if h, configured, readable := m.recoveryHealth(); configured {
+		state := 0
+		if readable {
+			state = 1
+		}
+		fmt.Fprintf(body, "# HELP cratectl_recovery_health_readable Whether this scrape read storage integrity and unfinished recovery.\n# TYPE cratectl_recovery_health_readable gauge\ncratectl_recovery_health_readable %d\n", state)
+		if readable {
+			writeSeries(body, recoverySeries(h))
 		}
 	}
 	_, _ = io.WriteString(w, body.String())

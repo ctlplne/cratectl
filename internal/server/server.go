@@ -104,6 +104,7 @@ type Server struct {
 	downloads                    downloadLog
 	entry                        chan struct{}
 	transferSaturated            atomic.Uint64
+	activity                     activity
 	adapters                     map[string]Adapter
 }
 
@@ -192,6 +193,7 @@ func fail(w http.ResponseWriter, status int, code, action string) {
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "action": action}})
 }
 func respondErr(w http.ResponseWriter, e error) {
+	recordWithheld(w, e)
 	switch {
 	case errors.Is(e, store.ErrJournalInput):
 		fail(w, 400, "invalid_journal_range", "Supply one canonical nonnegative sequence and exact lowercase SHA-256 for each nonzero anchor, with after no later than through and limit 1–1000. A zero anchor has an empty hash.")

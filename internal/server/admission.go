@@ -23,6 +23,9 @@ type tenantPool struct {
 	held           map[string]int
 	seen           map[string]time.Time
 	pruned         time.Time
+	// limited counts refusals while slots were free: a tenant at its share
+	// waited so that another could have one.
+	limited uint64
 }
 
 func newTenantPool(capacity int) *tenantPool {
@@ -43,9 +46,12 @@ func (p *tenantPool) acquire(tenant string, now time.Time) bool {
 			}
 		}
 	}
+	if p.used >= p.capacity {
+		return false
+	}
 	reserve := max(1, p.capacity/4)
-	if p.used >= p.capacity ||
-		len(p.seen) > 1 && p.used >= p.capacity-reserve && p.held[tenant] >= max(1, p.capacity/len(p.seen)) {
+	if len(p.seen) > 1 && p.used >= p.capacity-reserve && p.held[tenant] >= max(1, p.capacity/len(p.seen)) {
+		p.limited++
 		return false
 	}
 	p.used++
@@ -66,6 +72,26 @@ func (p *tenantPool) inUse() int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.used
+}
+
+// shares reports how the slots are divided now, naming no tenant.
+func (p *tenantPool) shares() (tenants, largest int, limited uint64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, n := range p.held {
+		largest = max(largest, n)
+	}
+	return len(p.held), largest, p.limited
+}
+
+// TenantShares reports how many tenants hold transfer slots, how many the
+// busiest of them holds, and the requests refused although slots were free,
+// because their tenant had its share (ADR 0239).
+func (s *Server) TenantShares() (tenants, largest int, limited uint64) { return s.transfers.shares() }
+
+// FillAdmission reports the upstream fetch slots in use and their number.
+func (s *Server) FillAdmission() (inUse, capacity int) {
+	return s.fillSlots.inUse(), s.fillSlots.capacity
 }
 
 // admission is one request's place: an entry slot until its tenant is known,

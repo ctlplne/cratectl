@@ -157,7 +157,7 @@ func (s *Store) MavenMetadataView(ctx context.Context, i Identity, repo, p strin
 					}
 					if a.Decision == "denied" {
 						rows.Close()
-						return ErrDenied
+						return ErrContentDenied
 					}
 					copy := a
 					member.Catalog = &copy

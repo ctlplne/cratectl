@@ -94,6 +94,74 @@ snapshot is imported; waiting jobs that keep growing mean too few workers.
 The console's Replication and Intelligence pages show which repository or
 feed.
 
+## Cache, policy and tenant shares
+
+These count the work of one process since it started (ADR 0241):
+
+- `cratectl_cache_answers_total{answer}`: proxied paths by how they were
+  answered. `hit` is a current copy and `stale` one past its time that the
+  repository's policy permits. `revalidated` is a copy the upstream confirmed
+  and `filled` one it sent. `absent` is a name the upstream lacks, and
+  `absent_remembered` one answered from that memory. `withheld` was refused by
+  policy, and `failed` had no answer. One request can need several paths.
+- `cratectl_policy_withheld_total{reason}`: responses that withheld content
+  because of policy: `denied`, `review_required`, `signature`,
+  `checksum_authority` or `release`. A caller without permission is not
+  counted here but as `auth_denied` in `cratectl_http_requests_total`.
+- `cratectl_transfer_tenants` and `cratectl_transfer_largest_share`: tenants
+  that hold transfer slots now, and the slots of the busiest one.
+- `cratectl_transfer_share_limited_total`: requests refused although slots were
+  free, because their tenant had its share. When
+  `cratectl_transfer_rejected_total` grows and this does not, the server is
+  full; when both grow, one tenant asks for more than its share.
+- `cratectl_fills_in_flight` and `cratectl_fill_capacity`: upstream fetches in
+  progress and their limit.
+
+## Storage integrity and recovery
+
+These are read from the database at each scrape, across all tenants. Every
+server reports the same values, so take their maximum, not their sum:
+
+- `cratectl_recovery_health_readable`: 1 when the scrape read them, 0 when the
+  database did not answer within five seconds. The series below are then
+  omitted;
+- `cratectl_storage_damaged{finding}`: stored objects that a repository lists
+  and whose latest integrity check found them `missing`, `corrupt` or
+  `inconsistent`. Identical bytes in several repositories of a tenant are one
+  object. A verified [repair](byte-repair.md) or a later clean check ends it.
+  Without [recurring checks](recurring-integrity.md) damage stays unknown;
+- `cratectl_integrity_schedules_blocked` and
+  `cratectl_integrity_schedules_overdue`: recurring checks that stopped after an
+  error, or are more than one interval late;
+- `cratectl_jobs_failed{queue}`: jobs that ended without success and were not
+  [redriven](jobs.md);
+- `cratectl_jobs_abandoned`, `cratectl_retrievals_abandoned` and
+  `cratectl_uploads_abandoned`: work whose process let its lease end. A worker
+  resumes such a job, and the next request for the same path resumes such a
+  fetch. Anything else needs a [reconciliation](recovery.md).
+
+These conditions deserve an alert:
+
+```yaml
+groups:
+  - name: cratectl
+    rules:
+      - alert: CratectlStorageDamaged
+        expr: max by (finding) (cratectl_storage_damaged) > 0
+      - alert: CratectlJobsFailed
+        expr: max by (queue) (cratectl_jobs_failed) > 0
+        for: 15m
+      - alert: CratectlIntegrityChecksStopped
+        expr: max(cratectl_integrity_schedules_blocked + cratectl_integrity_schedules_overdue) > 0
+        for: 15m
+      - alert: CratectlWorkAbandoned
+        expr: max(cratectl_jobs_abandoned) > 0
+        for: 15m
+      - alert: CratectlHealthUnreadable
+        expr: min(cratectl_recovery_health_readable) == 0
+        for: 5m
+```
+
 ## OpenTelemetry export
 
 cratectld can export the same fixed series through OTLP/HTTP (JSON) to any
@@ -115,9 +183,10 @@ OTLP carries the projection gauges as `cratectl.projection.pending` and
 `cratectl.projection.lag` (whole seconds), and the runtime gauges as
 `cratectl.go.heap.objects`, `cratectl.go.heap.free`,
 `cratectl.go.heap.released`, `cratectl.go.memory` and
-`cratectl.go.goroutines`. These are deployment-level
-metrics. Queue fairness per tenant, cache diagnostics, feed health and replication lag
-remain separate observability work.
+`cratectl.go.goroutines`. The other series keep
+their names with dots, such as `cratectl.cache.answers`,
+`cratectl.policy.withheld` and `cratectl.storage.damaged`. All of them describe
+the deployment and name no tenant.
 
 ## Request traces
 

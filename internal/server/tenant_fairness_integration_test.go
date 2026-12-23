@@ -178,6 +178,11 @@ func TestBusyTenantLeavesRoomForOthers(t *testing.T) {
 	if code, header, text := call(busyToken, "GET", front.URL+"/r/files/none.txt", nil); code != 503 || header.Get("Retry-After") != "1" || !strings.Contains(text, "transfer_saturated") {
 		t.Fatal("the busy tenant's thirteenth request", code, text)
 	}
+	// The metrics tell the shares apart from a server that is simply full
+	// (ADR 0241): slots are free, and one tenant holds the twelve in use.
+	if tenants, largest, limited := s.TenantShares(); tenants != 1 || largest != 12 || limited != uploads-12+1 {
+		t.Fatal("tenant shares", tenants, largest, limited)
+	}
 	close(release)
 	flood.Wait()
 	accepted := 0

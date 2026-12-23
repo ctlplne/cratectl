@@ -128,7 +128,7 @@ func (s *Server) resolve(ctx context.Context, i store.Identity, repo store.Repos
 				return a, e
 			}
 			if repo.RequireReview && a.artifact.Decision != "allowed" {
-				return a, store.ErrDenied
+				return a, store.ErrReviewRequired
 			}
 			a.groups = append(a.groups, repo.Name)
 			if repo.Format == "go" {
@@ -169,8 +169,16 @@ func (b *pollBudget) next(now time.Time) bool {
 	return true
 }
 
+// resolveProxy answers a path from the cache or its upstream, and counts how.
 func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
-	result := resolvedArtifact{source: repo}
+	result, asked, err := s.resolveProxyPath(ctx, i, repo, p, force)
+	s.activity.cacheAnswer(result.cache, asked, err)
+	return result, err
+}
+
+// resolveProxyPath also reports whether this call asked the upstream itself.
+func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (result resolvedArtifact, asked bool, err error) {
+	result = resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
 	needsFreshCatalog := !nugetCatalog && store.NeedsCurrentAnswer(repo.Format, p)
 	// A proxy whose downloads bind to an admitted catalog (ADR 0081) admits
@@ -236,7 +244,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 	for {
 		lease, e := s.DB.Retrieval(ctx, i, repo.Name, p, repo.SourceRevision)
 		if e != nil && !errors.Is(e, store.ErrNotFound) {
-			return result, e
+			return result, asked, e
 		}
 		if e == nil && lease.State != "fetching" && (lease.Fresh() || lease.GitLFSVerifiedObject(repo)) && !force {
 			switch lease.State {
@@ -248,7 +256,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				e = s.readProxyArtifact(ctx, i, repo, p, &result)
 				if retry, err := joinSiblingRefresh(e); retry {
 					if err != nil {
-						return result, err
+						return result, asked, err
 					}
 					continue
 				}
@@ -265,21 +273,21 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 					proofRefresh = &observed
 					continue
 				}
-				return result, e
+				return result, asked, e
 			case "negative":
 				if repo.Format == store.GitLFSFormat && lease.LastStatus == http.StatusGone {
-					return result, store.ErrDeleted
+					return result, asked, store.ErrDeleted
 				}
 				if nugetCatalog {
 					result.admissions = []store.NativeAdmission{{Repository: repo.Name, Path: p, Generation: lease.Generation}}
 				}
-				return result, s.proxyAbsence(ctx, i, repo, p)
+				return result, asked, s.proxyAbsence(ctx, i, repo, p)
 			case "failed":
 				if lease.LastError == "upstream_checksum_fork" || lease.LastError == "upstream_checksum_authority_blocked" || lease.LastError == "upstream_checksum_legacy_review" {
-					return result, s.goChecksumFailedState(ctx, i, repo)
+					return result, asked, s.goChecksumFailedState(ctx, i, repo)
 				}
 				if lease.LastError == "repository_quota_exceeded" && !allowStale(lease) {
-					return result, store.ErrQuotaExceeded
+					return result, asked, store.ErrQuotaExceeded
 				}
 				if allowStale(lease) {
 					if admitGeneration {
@@ -289,19 +297,19 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 					e = s.readProxyArtifact(ctx, i, repo, p, &result)
 					if retry, err := joinSiblingRefresh(e); retry {
 						if err != nil {
-							return result, err
+							return result, asked, err
 						}
 						continue
 					}
-					return result, e
+					return result, asked, e
 				}
-				return result, errUpstream
+				return result, asked, errUpstream
 			}
 		}
 		if e == nil && lease.State == "fetching" && lease.LeaseUntil.After(lease.Now) {
 			force = false
 			if e = waitLease(); e != nil {
-				return result, e
+				return result, asked, e
 			}
 			continue
 		}
@@ -310,14 +318,14 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			// Recheck boundedly so they can join that fill instead of consuming
 			// another slot or failing merely because its SQL transaction waited.
 			if waits >= 40 {
-				return result, store.ErrBusy
+				return result, asked, store.ErrBusy
 			}
 			waits++
 			timer := time.NewTimer(50 * time.Millisecond)
 			select {
 			case <-ctx.Done():
 				timer.Stop()
-				return result, ctx.Err()
+				return result, asked, ctx.Err()
 			case <-timer.C:
 				continue
 			}
@@ -325,7 +333,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		token, e := crypt.Token()
 		if e != nil {
 			s.fillSlots.release(i.Tenant)
-			return result, e
+			return result, asked, e
 		}
 		if proofRefresh != nil {
 			lease, e = s.DB.AcquireRetrievalRefresh(ctx, i, *proofRefresh, token, s.TenantProxyLimit, s.ProxyLease)
@@ -338,14 +346,14 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			s.fillSlots.release(i.Tenant)
 			force = false
 			if waits >= 40 || !saturation.next(time.Now()) {
-				return result, store.ErrBusy
+				return result, asked, store.ErrBusy
 			}
 			waits++
 			timer := time.NewTimer(50 * time.Millisecond)
 			select {
 			case <-ctx.Done():
 				timer.Stop()
-				return result, ctx.Err()
+				return result, asked, ctx.Err()
 			case <-timer.C:
 			}
 			continue
@@ -355,25 +363,26 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			s.fillSlots.release(i.Tenant)
 			force = false
 			if e = waitLease(); e != nil {
-				return result, e
+				return result, asked, e
 			}
 			continue
 		}
 		if e != nil {
 			s.fillSlots.release(i.Tenant)
-			return result, e
+			return result, asked, e
 		}
 		if !lease.Acquired {
 			s.fillSlots.release(i.Tenant)
 			force = false
 			continue
 		}
+		asked = true
 		if e = s.fillOutlivingReader(ctx, i, repo, lease); e != nil {
-			return result, e
+			return result, asked, e
 		}
 		refreshed, e := s.DB.Retrieval(ctx, i, repo.Name, p, repo.SourceRevision)
 		if e != nil {
-			return result, e
+			return result, asked, e
 		}
 		force = false
 		switch refreshed.State {
@@ -381,10 +390,10 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			// A sibling may have started another editor refresh between
 			// completing this lease and observing its result.
 			if !store.EditorProxyFormat(repo.Format) {
-				return result, store.ErrBusy
+				return result, asked, store.ErrBusy
 			}
 			if e = waitLease(); e != nil {
-				return result, e
+				return result, asked, e
 			}
 			continue
 		case "ready":
@@ -398,7 +407,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			e = s.readProxyArtifact(ctx, i, repo, p, &result)
 			if retry, err := joinSiblingRefresh(e); retry {
 				if err != nil {
-					return result, err
+					return result, asked, err
 				}
 				continue
 			}
@@ -407,18 +416,18 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				force = true
 				continue
 			}
-			return result, e
+			return result, asked, e
 		case "negative":
 			if repo.Format == store.GitLFSFormat && refreshed.LastStatus == http.StatusGone {
-				return result, store.ErrDeleted
+				return result, asked, store.ErrDeleted
 			}
 			if repo.Format == "go" || repo.Format == "cargo" || repo.Format == store.GitLFSFormat || nugetCatalog {
 				result.admissions = []store.NativeAdmission{{Repository: repo.Name, Path: p, Generation: refreshed.Generation}}
 			}
-			return result, s.proxyAbsence(ctx, i, repo, p, result.admissions...)
+			return result, asked, s.proxyAbsence(ctx, i, repo, p, result.admissions...)
 		case "failed":
 			if refreshed.LastError == "upstream_checksum_fork" || refreshed.LastError == "upstream_checksum_authority_blocked" || refreshed.LastError == "upstream_checksum_legacy_review" {
-				return result, s.goChecksumFailedState(ctx, i, repo)
+				return result, asked, s.goChecksumFailedState(ctx, i, repo)
 			}
 			if allowStale(refreshed) {
 				if admitGeneration {
@@ -428,18 +437,18 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				e = s.readProxyArtifact(ctx, i, repo, p, &result)
 				if retry, err := joinSiblingRefresh(e); retry {
 					if err != nil {
-						return result, err
+						return result, asked, err
 					}
 					continue
 				}
-				return result, e
+				return result, asked, e
 			}
 			if refreshed.LastError == "upstream_integrity_failure" {
-				return result, errUpstreamIntegrity
+				return result, asked, errUpstreamIntegrity
 			}
-			return result, errUpstream
+			return result, asked, errUpstream
 		default:
-			return result, store.ErrBusy
+			return result, asked, store.ErrBusy
 		}
 	}
 }
@@ -1267,7 +1276,7 @@ func (s *Server) guardGroupReview(ctx context.Context, i store.Identity, groups 
 			return err
 		}
 		if group.RequireReview && current.Decision != "allowed" {
-			return store.ErrDenied
+			return store.ErrReviewRequired
 		}
 	}
 	return nil

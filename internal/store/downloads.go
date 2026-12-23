@@ -63,6 +63,7 @@ func downloadSafetySQL() string {
  NOT has_table_privilege('cratectl_app','cratectl.artifact_downloads','DELETE') AND
  NOT has_table_privilege('cratectl_app','cratectl.download_recording','DELETE') AND
  NOT has_any_column_privilege('cratectl_app','cratectl.download_recording','UPDATE') AND
+ has_function_privilege('cratectl_app','` + recoveryHealthFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + recoveryHealthFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }
 

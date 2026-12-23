@@ -108,7 +108,7 @@ func (g *ociGraphFill) retainedReferrerURLs(expected *store.OCIDescriptor) ([]st
 		return nil, e
 	}
 	if a.Decision == "denied" {
-		return nil, store.ErrDenied
+		return nil, store.ErrContentDenied
 	}
 	if a.Size > ociManifestBytes || a.Size > g.server.NativeMetadataBytes-g.metadata {
 		return nil, store.ErrMetadataLimit

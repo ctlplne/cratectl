@@ -8,6 +8,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/source_rules_process_integration_test.go'),
                    pathlib.Path('internal/server/generic_process_integration_test.go'),
                    pathlib.Path('internal/server/downloads_process_integration_test.go'),
+                   pathlib.Path('internal/server/operating_metrics_process_integration_test.go'),
                    pathlib.Path('internal/server/mcp_integration_test.go'),
                    pathlib.Path('internal/server/hex_governance_integration_test.go'),
                    pathlib.Path('internal/server/ml_integration_test.go'),
