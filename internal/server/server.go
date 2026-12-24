@@ -101,6 +101,7 @@ type Server struct {
 	InventoryLimits              store.InventoryLimits
 	UploadLease, UploadTTL       time.Duration
 	fillSlots, transfers         *tenantPool
+	queued                       atomic.Int64 // requests that wait for a slot
 	downloads                    downloadLog
 	entry                        chan struct{}
 	transferSaturated            atomic.Uint64
@@ -114,7 +115,7 @@ func New(db *store.Store, b *blob.Local, public string) *Server {
 	s.ExportSessionLimit = 1024
 	s.NPMPublishBytes, s.NPMExpandedBytes, s.NPMFileLimit, s.NPMPackageJSONBytes = 24<<20, 64<<20, 10000, 1<<20
 	s.PythonUploadBytes, s.PythonExpandedBytes, s.PythonFileLimit, s.PythonMetadataBytes = 64<<20, 256<<20, 10000, 1<<20
-	s.GoModuleUploadBytes, s.GoModuleExpandedBytes, s.GoModuleDirectoryBytes, s.GoModuleFileLimit = 64<<20, 256<<20, 4<<20, 10000
+	s.GoModuleUploadBytes, s.GoModuleExpandedBytes, s.GoModuleDirectoryBytes, s.GoModuleFileLimit = 64<<20, 512<<20, 4<<20, 10000
 	s.NuGetUploadBytes, s.NuGetExpandedBytes, s.NuGetFileLimit = 64<<20, 256<<20, 10000
 	s.OCIGraphBytes = 4 << 30
 	s.downloads.limit, s.downloads.days = 10000, 90
@@ -362,6 +363,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 409, "credential_protected", "Keep another active admin credential before revoking this one, and revoke your own credential from another admin credential or rotate it with a grace period.")
 	case errors.Is(e, store.ErrQuotaExceeded):
 		fail(w, 507, "repository_quota_exceeded", "The repository is at its operator-configured quota; ask an administrator to raise it or retire content. Nothing was stored.")
+	case errors.Is(e, errGoModuleBudget):
+		fail(w, 502, "go_module_budget", "The source's module is larger than this installation admits. Ask the operator to compare its archive bytes, expanded bytes and files with the --go-module budgets.")
 	case errors.Is(e, store.ErrMetadataLimit):
 		fail(w, 503, "metadata_budget_exceeded", "Ask the operator to inspect native index or graph size and its metadata budget; no partial result was returned.")
 	case errors.Is(e, store.ErrBusy):

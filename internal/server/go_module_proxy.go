@@ -18,6 +18,7 @@ import (
 	"ctlplne.dev/cratectl/internal/ziparchive"
 )
 
+var errGoModuleBudget = errors.New("Go module exceeds a configured budget")
 var errGoModuleOriginMissing = errors.New("configured Go origin has no such version")
 var errGoModuleOriginTransient = errors.New("temporary configured Go origin failure")
 var errGoModuleChecksumRequired = errors.New("Go origin checksum authority is not configured")
@@ -84,7 +85,6 @@ func (s *Server) fetchGoModuleCatalog(parent context.Context, i store.Identity, 
 // It never publishes references, grants approval, contacts a checksum service or
 // resolves through VCS/direct fallback. CompleteRetrieval must subsequently fence
 // the current tenant, source and lease in its common publication transaction.
-// Public Go proxy mode remains disabled pending catalog and serving admission.
 //
 // All representations are fetched in full on refresh. A ZIP-only 304 cannot
 // validate the independently supplied info/mod bytes; conditional refresh needs
@@ -195,7 +195,17 @@ func (s *Server) fetchGoModuleBundle(parent context.Context, i store.Identity, r
 }
 
 func (s *Server) fetchGoRepresentation(ctx context.Context, i store.Identity, repo store.Repository, endpoint *upstream.Endpoint, p string, limit int64, metadata bool) (blob.Object, []byte, int, int, error) {
-	response, e := endpoint.Get(ctx, p, nil)
+	var response *http.Response
+	var e error
+	if len(repo.Settings.DownloadSources) == 0 {
+		response, e = goPersistentGet(ctx, func() (*http.Response, error) { return endpoint.Get(ctx, p, nil) }, false)
+	} else {
+		// proxy.golang.org redirects large archives to a signed storage URL.
+		// It is followed only into a download source that allows such URLs.
+		var release func()
+		response, release, e = s.getDelivery(ctx, i, repo, strings.TrimRight(repo.Settings.Upstream.URL, "/")+"/"+p, nil)
+		defer release()
+	}
 	if e != nil {
 		return blob.Object{}, nil, 0, 0, e
 	}
@@ -227,8 +237,12 @@ func (s *Server) fetchGoRepresentation(ctx context.Context, i store.Identity, re
 	if e != nil {
 		return blob.Object{}, nil, 0, 0, e
 	}
+	tooLarge := store.ErrMetadataLimit
+	if !metadata {
+		tooLarge = errGoModuleBudget
+	}
 	if response.ContentLength > limit {
-		return blob.Object{}, nil, 0, 0, store.ErrMetadataLimit
+		return blob.Object{}, nil, 0, 0, tooLarge
 	}
 	var data []byte
 	var object blob.Object
@@ -247,7 +261,7 @@ func (s *Server) fetchGoRepresentation(ctx context.Context, i store.Identity, re
 	} else {
 		object, e = s.Blobs.Put(ctx, i.Tenant, io.LimitReader(response.Body, limit+1), "", response.ContentLength)
 		if e == nil && object.Size > limit {
-			e = store.ErrMetadataLimit
+			e = tooLarge
 		}
 	}
 	if e != nil {

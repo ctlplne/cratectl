@@ -4,6 +4,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -116,8 +117,13 @@ func TestGoModuleOriginBundlePublicationUsesCurrentTransactionFences(t *testing.
 					}
 				}
 			}
-			if w := goHTTP(t, s, token, "GET", "/go/source/"+c.Prefix()+".zip", nil); w.Code != 405 {
-				t.Fatal("internal transaction fixture enabled incomplete public proxy", w.Code)
+			// The route serves none of them: the complete one awaits its review
+			// and the origin takes the lease away again. After a source change a
+			// reader would wait here for the abandoned lease to end.
+			if code, ok := map[string]int{"complete": 403, "lease": 409}[scenario]; ok {
+				if w := goHTTP(t, s, token, "GET", "/go/source/"+c.Prefix()+".zip", nil); w.Code != code || bytes.Contains(w.Body.Bytes(), []byte("PK\x03\x04")) {
+					t.Fatal("the route's answer", scenario, w.Code)
+				}
 			}
 		})
 	}

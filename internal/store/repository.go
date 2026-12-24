@@ -244,10 +244,12 @@ func ValidateRepository(r *Repository) error {
 	return validateRepository(r, false)
 }
 
-// Retained Go proxy records need an administrative trust-recovery path while
-// new proxy creation and public protocol routing remain unqualified and gated.
-// Only configurationPreview may select this path after reading the actual row.
-func validateRepository(r *Repository, retainedGoProxy bool) error {
+// verifiedGoProxy names a change to a Go proxy that already checks modules
+// against a checksum authority. It may replace the authority but not drop it:
+// an authority blocked by a proven fork must not be escaped by serving
+// unverified modules under the same name. Only configurationPreview may set
+// it, after reading the actual row.
+func validateRepository(r *Repository, verifiedGoProxy bool) error {
 	if r.Settings.Quota != nil && !r.Settings.Quota.valid() {
 		return errors.New("quota values must be zero (unlimited) or positive and at most 2^60")
 	}
@@ -381,8 +383,11 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return e
 		}
 	}
-	if retainedGoProxy && (r.Format != "go" || r.Mode != "proxy" || r.Settings.GoChecksumAuthority == nil || !r.Settings.Cache.RequireChecksum) {
-		return errors.New("retained Go proxy configuration requires explicit checksum authority and checksum enforcement")
+	if r.Format == "go" && r.Mode == "proxy" && (r.Settings.GoChecksumAuthority != nil) != r.Settings.Cache.RequireChecksum {
+		return errors.New("a Go proxy verifies modules only against an explicit authority: set go_checksum_authority and cache.require_checksum together, or neither")
+	}
+	if verifiedGoProxy && (r.Format != "go" || r.Mode != "proxy" || r.Settings.GoChecksumAuthority == nil) {
+		return errors.New("a Go proxy with a checksum authority keeps one")
 	}
 	if r.Mode != "hosted" && r.Format != "generic" && r.Format != "maven" && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "nuget" &&
 		r.Format != "composer" && r.Format != "cran" && r.Format != "conda" && r.Format != HelmFormat &&
@@ -412,7 +417,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == VCSFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == NixFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
-		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
+		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy")) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
 	if r.Settings.OCITokenEndpoint != nil {
@@ -486,8 +491,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return e
 		}
 		endpoint.Close()
-		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != NGCFormat && r.Format != TerraformFormat && !r.Settings.NuGetServiceIndex) {
-			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible, Pub, Helm, NVIDIA NIM, Terraform or NuGet service index discovery and at most 16 explicit authorities")
+		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != NGCFormat && r.Format != TerraformFormat && r.Format != "go" && !r.Settings.NuGetServiceIndex) {
+			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible, Pub, Helm, NVIDIA NIM, Terraform, Go or NuGet service index discovery and at most 16 explicit authorities")
 		}
 		authorities := map[string]bool{strings.TrimRight(r.Settings.Upstream.URL, "/") + "/": true}
 		for _, source := range r.Settings.DownloadSources {
@@ -501,8 +506,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			// artifact, a Pub archive or a Helm chart may redirect, as GitHub
 			// release downloads and the Hub's, Galaxy NG's and pub servers'
 			// storage do, to a signed URL on a configured host.
-			if source.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != NGCFormat {
-				return errors.New("signed query delivery requires an OCI, Git LFS, Bazel, Skills, Hugging Face, Chef, Ansible, Pub, Helm or NVIDIA NIM proxy")
+			if source.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != NGCFormat && r.Format != "go" {
+				return errors.New("signed query delivery requires an OCI, Git LFS, Bazel, Skills, Hugging Face, Chef, Ansible, Pub, Helm, NVIDIA NIM or Go proxy")
 			}
 			key := strings.TrimRight(source.URL, "/") + "/"
 			if authorities[key] {

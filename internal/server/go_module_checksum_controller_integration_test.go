@@ -35,8 +35,7 @@ func goChecksumCallerRepository(t *testing.T, s *Server, i store.Identity, url s
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Initial lab-only configuration before any package lease. Public proxy
-	// creation/routing remains gated until complete native client journeys.
+	// Initial lab-only configuration before any package lease.
 	if err = s.DB.Tx(context.Background(), i, true, func(tx pgx.Tx) error {
 		_, err := tx.Exec(context.Background(), `UPDATE cratectl.repositories SET settings=$1 WHERE name='source'`, raw)
 		return err
@@ -408,8 +407,8 @@ func TestGoModuleChecksumControllerCoalescesBundleProofAndReadback(t *testing.T)
 	if err != nil || checkpoint.Revision != 2 || !bytes.Equal(checkpoint.Checkpoint, f.Advanced) {
 		t.Fatal("controller did not durably admit signed head", err)
 	}
-	if w := goHTTP(t, s, token, "GET", "/go/source/"+c.Prefix()+".zip", nil); w.Code != 405 {
-		t.Fatal("private controller enabled unqualified public proxy", w.Code)
+	if w := goHTTP(t, s, token, "GET", "/go/source/"+c.Prefix()+".zip", nil); w.Code != 200 || w.Body.Len() == 0 {
+		t.Fatal("the proxy did not serve the module it verified", w.Code)
 	}
 }
 

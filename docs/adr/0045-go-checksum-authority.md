@@ -7,6 +7,7 @@ readback/current opaque admission qualifies in43native GoPGfunctions normally/
 race; configured renewable fills qualify in48at2da onboth Linuxhosts. Current
 bounded metadata discovery qualifies in51atc615 onboth Linuxhosts. Explicit proof
 reuse/age policy adds4PGfunctions pending native replay. Customer journeys stay open.
+Go proxies are open since ADR 0249; statements below that they are gated are history.
 This consumes an external verification service. It does not introduce a signing
 service, key custody, CA, vault or workload issuer; GOAL section 4.1 governs.
 

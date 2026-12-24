@@ -195,7 +195,7 @@ func run() error {
 		pythonFiles := f.Int("python-file-budget", 10000, "maximum Python archive entries")
 		pythonMetadata := f.Int64("python-metadata-bytes", 1<<20, "maximum embedded Python core metadata bytes")
 		goUpload := f.Int64("go-module-upload-bytes", 64<<20, "maximum Go module ZIP32 bytes, up to 1 GiB")
-		goExpanded := f.Int64("go-module-expanded-bytes", 256<<20, "maximum expanded Go module ZIP32 bytes, up to 1 TiB")
+		goExpanded := f.Int64("go-module-expanded-bytes", 512<<20, "maximum expanded Go module ZIP32 bytes, up to 1 TiB")
 		goDirectory := f.Int64("go-module-directory-bytes", 4<<20, "maximum Go module ZIP central-directory bytes, up to 16 MiB")
 		goFiles := f.Int("go-module-file-budget", 10000, "maximum Go module ZIP entries, up to 16384")
 		nugetUpload := f.Int64("nuget-upload-bytes", 64<<20, "maximum NuGet package bytes, up to 1 GiB; multipart overhead has a separate 1 MiB allowance")

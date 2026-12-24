@@ -143,7 +143,7 @@ func (s *Server) fetchGoModuleChecksumProof(parent context.Context, i store.Iden
 			budget.Unlock()
 			readers.Done()
 		}()
-		response, err := endpoint.Get(ctx, strings.TrimPrefix(path, "/"), http.Header{"Accept": {"text/plain, application/octet-stream"}})
+		response, err := goChecksumGet(ctx, endpoint, strings.TrimPrefix(path, "/"))
 		if err != nil {
 			return nil, err
 		}

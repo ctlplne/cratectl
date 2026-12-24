@@ -89,7 +89,7 @@ func ParseVersionInfo(data []byte, c Coordinate) (Info, error) {
 // InspectRepresentations checks a complete inert upstream bundle before any
 // durable references can be admitted. It does not fetch, publish or trust an
 // upstream checksum: a future proxy must apply those separate authority fences.
-// This profile still requires a root go.mod; legacy synthesis is not implemented.
+// An archive without a go.mod is admitted only with the synthesized one.
 func InspectRepresentations(ctx context.Context, input io.ReaderAt, size int64, c Coordinate, mod, info []byte, limits ziparchive.Limits) (Archive, error) {
 	if len(mod) > MaxGoMod {
 		return Archive{}, ErrModule
@@ -97,7 +97,7 @@ func InspectRepresentations(ctx context.Context, input io.ReaderAt, size int64, 
 	if _, e := ParseVersionInfo(info, c); e != nil {
 		return Archive{}, e
 	}
-	archive, e := InspectArchive(ctx, input, size, c, limits)
+	archive, e := inspectArchive(ctx, input, size, c, limits, true)
 	if e != nil {
 		return Archive{}, e
 	}

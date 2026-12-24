@@ -50,13 +50,13 @@ func (s *Server) serveGoModuleLatest(w http.ResponseWriter, r *http.Request, i s
 }
 
 func (s *Server) goModule(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if database, ok := strings.CutPrefix(p, "sumdb/"); ok && r.URL.RawQuery == "" {
+		s.goChecksumDatabase(w, r, i, repo, database)
+		return
+	}
 	request, e := gomodule.ParseRequest(p)
 	if e != nil || r.URL.RawQuery != "" {
 		fail(w, 400, "invalid_go_module", "Use canonical escaped Go module paths, versions and native info/mod/zip/list/latest operations without query parameters.")
-		return
-	}
-	if repo.Mode != "hosted" && repo.Mode != "group" {
-		fail(w, 405, "go_mode_unimplemented", "This Go adapter admits hosted repositories and groups over hosted sources. Proxy retrieval remains unimplemented.")
 		return
 	}
 	if r.Method == "PUT" && request.Operation == "zip" {

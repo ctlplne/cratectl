@@ -330,16 +330,6 @@ func TestGoModuleOriginCancelsTransferAndRejectsInvalidAuthorityBeforeNetwork(t 
 	}
 }
 
-func TestGoModuleProxyPublicRouteRemainsClosed(t *testing.T) {
-	s := New(nil, nil, "")
-	w := httptest.NewRecorder()
-	p := "go.cratectl.invalid/owned/@v/v1.0.0.info"
-	s.goModule(w, httptest.NewRequest("GET", "/go/source/"+p, nil), store.Identity{}, store.Repository{Name: "source", Format: "go", Mode: "proxy"}, p)
-	if w.Code != 405 {
-		t.Fatal("internal fetch foundation enabled incomplete public proxy mode", w.Code)
-	}
-}
-
 func TestGoModuleOriginCatalogPreservesBytesAndRejectsPartialNames(t *testing.T) {
 	for _, scenario := range []string{"valid", "bad-version", "duplicate", "raw-budget", "entry-budget", "combined-budget", "not-found"} {
 		t.Run(scenario, func(t *testing.T) {

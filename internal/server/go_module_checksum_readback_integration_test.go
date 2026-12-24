@@ -142,8 +142,10 @@ func TestGoModuleChecksumPhysicalReadbackAndCurrentGuard(t *testing.T) {
 			if !errors.Is(err, want) {
 				t.Fatal("final current guard lost proof policy after physical readback", err)
 			}
-			if w := goHTTP(t, s, token, "GET", "/go/source/"+c.Prefix()+".zip", nil); w.Code != 405 {
-				t.Fatal("internal proof admission enabled unqualified public proxy", w.Code)
+			// The route applies the same proof: it serves nothing once the
+			// proof is denied.
+			if w := goHTTP(t, s, token, "GET", "/go/source/"+c.Prefix()+".zip", nil); (w.Code == 200) != (want == nil) {
+				t.Fatal("the route and the final guard disagree", scenario, w.Code)
 			}
 		})
 	}

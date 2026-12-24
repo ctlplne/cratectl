@@ -206,7 +206,12 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 	// Tenant fetch saturation shares the 40 fixed polls with fill-slot waits
 	// and also ends two seconds after it first appears, so slow transactions
 	// under load cannot stretch the refusal.
-	saturation := pollBudget{polls: 40, elapsed: 2 * time.Second}
+	patience := 40
+	saturation := pollBudget{polls: patience, elapsed: 2 * time.Second}
+	if repo.Format == "go" { // Its client does not come back.
+		patience = int(slotPatience / (50 * time.Millisecond))
+		saturation = pollBudget{polls: patience, elapsed: slotPatience}
+	}
 	waitLease := func() error {
 		now := time.Now()
 		if leaseWaitUntil.IsZero() {
@@ -292,6 +297,9 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 				if lease.LastError == "upstream_checksum_fork" || lease.LastError == "upstream_checksum_authority_blocked" || lease.LastError == "upstream_checksum_legacy_review" {
 					return result, asked, s.goChecksumFailedState(ctx, i, repo)
 				}
+				if lease.LastError == goModuleBudgetFailure && !allowStale(lease) {
+					return result, asked, errGoModuleBudget
+				}
 				if lease.LastError == "repository_quota_exceeded" && !allowStale(lease) {
 					return result, asked, store.ErrQuotaExceeded
 				}
@@ -323,7 +331,7 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 			// Contenders may observe the miss before its owner commits the lease.
 			// Recheck boundedly so they can join that fill instead of consuming
 			// another slot or failing merely because its SQL transaction waited.
-			if waits >= 40 {
+			if waits >= patience {
 				return result, asked, store.ErrBusy
 			}
 			waits++
@@ -351,7 +359,7 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 			// Tenant-wide saturation: no holder is filling this path for us.
 			s.fillSlots.release(i.Tenant)
 			force = false
-			if waits >= 40 || !saturation.next(time.Now()) {
+			if waits >= patience || !saturation.next(time.Now()) {
 				return result, asked, store.ErrBusy
 			}
 			waits++

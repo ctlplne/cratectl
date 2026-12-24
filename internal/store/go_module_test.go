@@ -93,14 +93,14 @@ func TestGoGroupSelectionRetainsBlockedFirstSourceCoordinates(t *testing.T) {
 		t.Fatal("wrong namespace admitted", e)
 	}
 }
-func TestGoRepositoryModesAdmitHostedGroupsAndRejectProxies(t *testing.T) {
+func TestGoRepositoryModesAdmitGroupsAndNeedAnUpstream(t *testing.T) {
 	group := Repository{Name: "group", Format: "go", Mode: "group", Settings: RepositorySettings{Members: []string{"owned"}, NamespaceOwners: map[string]string{"go.cratectl.invalid/!owned/": "owned"}}}
 	if e := ValidateRepository(&group); e != nil {
 		t.Fatal("Go hosted group rejected", e)
 	}
 	proxy := Repository{Name: "proxy", Format: "go", Mode: "proxy"}
 	if e := ValidateRepository(&proxy); e == nil {
-		t.Fatal("unimplemented Go proxy admitted")
+		t.Fatal("a Go proxy without an upstream was admitted")
 	}
 }
 

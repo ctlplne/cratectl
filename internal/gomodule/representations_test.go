@@ -166,6 +166,27 @@ func TestUpstreamBundleRequiresExactIndependentModAndArchiveIdentity(t *testing.
 	}
 }
 
+// Versions from before modules have no go.mod in their archive. Their proxy
+// answers with the one derived from the path, and with nothing else.
+func TestUpstreamBundleWithoutAGoModNeedsTheSynthesizedOne(t *testing.T) {
+	files := baseFiles(testCoordinate)[1:]
+	info := []byte(`{"Version":"v1.2.3"}`)
+	zip := moduleFixture(t, testCoordinate, files)
+	mod := []byte("module " + testCoordinate.Module + "\n")
+	got, err := InspectRepresentations(t.Context(), bytes.NewReader(zip), int64(len(zip)), testCoordinate, mod, info, testLimits)
+	if err != nil || !bytes.Equal(got.GoMod, mod) || got.Files != len(files) {
+		t.Fatal("a version from before modules was refused", err, got.Files)
+	}
+	for _, other := range []string{"module " + testCoordinate.Module, "module " + testCoordinate.Module + "\n\nrequire example.org/other v1.0.0\n", "module example.org/other\n", ""} {
+		if got, err := InspectRepresentations(t.Context(), bytes.NewReader(zip), int64(len(zip)), testCoordinate, []byte(other), info, testLimits); err == nil || !reflect.DeepEqual(got, Archive{}) {
+			t.Fatalf("%q was accepted for an archive without a go.mod", other)
+		}
+	}
+	if _, err := InspectArchive(t.Context(), bytes.NewReader(zip), int64(len(zip)), testCoordinate, testLimits); err == nil {
+		t.Fatal("a hosted version without a go.mod was accepted")
+	}
+}
+
 func FuzzUpstreamVersionInfo(f *testing.F) {
 	for _, s := range []string{`{"Version":"v1.2.3"}`, `{"Version":"v1.2.3","Time":"2026-01-02T03:04:05Z"}`, `{"Version":"v1.2.3","Version":null}`, "[]"} {
 		f.Add([]byte(s))

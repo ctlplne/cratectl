@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -112,9 +113,52 @@ func (s *Server) enter(w http.ResponseWriter, r *http.Request) (*http.Request, *
 		a := &admission{server: s, entry: s.entry}
 		return r.WithContext(context.WithValue(r.Context(), admissionKey{}, a)), a
 	default:
-		s.refuseTransfer(w)
-		return r, nil
 	}
+	entry := s.entry
+	if queuesForSlots(r) && s.queue(r.Context(), func() bool {
+		select {
+		case entry <- struct{}{}:
+			return true
+		default:
+			return false
+		}
+	}) {
+		a := &admission{server: s, entry: entry}
+		return r.WithContext(context.WithValue(r.Context(), admissionKey{}, a)), a
+	}
+	s.refuseTransfer(w)
+	return r, nil
+}
+
+// slotPatience bounds how long a request queues for a slot.
+const slotPatience = time.Minute
+
+// queuesForSlots reports whether a request waits for a slot. The go command
+// sends dozens of requests at once and takes a 503 for its final answer, so one
+// refusal would fail a whole build. Other clients retry.
+func queuesForSlots(r *http.Request) bool {
+	return strings.HasPrefix(r.URL.Path, "/go/")
+}
+
+// queue tries for a slot until it gets one, its time is up or the caller is
+// gone. At most eight requests per transfer slot queue at a time.
+func (s *Server) queue(ctx context.Context, try func() bool) bool {
+	defer s.queued.Add(-1)
+	if s.queued.Add(1) > int64(8*s.transfers.capacity) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, slotPatience)
+	defer cancel()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for !try() {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-ticker.C:
+		}
+	}
+	return true
 }
 
 func (a *admission) leave() {
@@ -132,13 +176,23 @@ func (s *Server) admitTenant(w http.ResponseWriter, r *http.Request, tenant stri
 	if !ok || a.pool != nil {
 		return true
 	}
-	if !s.transfers.acquire(tenant, time.Now()) {
+	try := func() bool { return s.transfers.acquire(tenant, time.Now()) }
+	admitted := try()
+	if !admitted && queuesForSlots(r) {
+		// Its place at the entrance is for requests whose tenant is unknown.
+		<-a.entry
+		a.entry = nil
+		admitted = s.queue(r.Context(), try)
+	}
+	if !admitted {
 		s.refuseTransfer(w)
 		return false
 	}
 	a.pool, a.tenant = s.transfers, tenant
-	<-a.entry
-	a.entry = nil
+	if a.entry != nil {
+		<-a.entry
+		a.entry = nil
+	}
 	return true
 }
 

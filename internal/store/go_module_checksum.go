@@ -12,7 +12,7 @@ import (
 
 // GoChecksumAuthority is explicitly configured trust, separate from package
 // metadata. InitialCheckpoint bootstraps a new key, never resets a retained
-// timeline. Public Go proxy creation remains gated until durable integration.
+// timeline.
 type GoChecksumAuthority struct {
 	Endpoint          upstream.Config        `json:"endpoint"`
 	VerifierKey       string                 `json:"verifier_key"`

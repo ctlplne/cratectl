@@ -145,9 +145,20 @@ func simpleFold(s string) string {
 
 // InspectArchive validates the exact module ZIP and retains only its root go.mod.
 // No files are extracted, packages compiled, directives executed or VCS invoked.
-// This admission profile requires a root go.mod; legacy modules without one and
-// ZIP64/split archives need separate implementation and qualification.
-func InspectArchive(ctx context.Context, input io.ReaderAt, size int64, c Coordinate, limits ziparchive.Limits) (out Archive, err error) {
+// It requires a root go.mod: a hosted version declares its own. ZIP64 and split
+// archives are not supported.
+func InspectArchive(ctx context.Context, input io.ReaderAt, size int64, c Coordinate, limits ziparchive.Limits) (Archive, error) {
+	return inspectArchive(ctx, input, size, c, limits, false)
+}
+
+// synthesizedGoMod is the go.mod of a version from before modules, whose
+// archive has none. Every module proxy and the checksum database derive it from
+// the path in this way (https://go.dev/ref/mod#non-module-compat).
+func synthesizedGoMod(path string) []byte {
+	return []byte("module " + modfile.AutoQuote(path) + "\n")
+}
+
+func inspectArchive(ctx context.Context, input io.ReaderAt, size int64, c Coordinate, limits ziparchive.Limits, synthesize bool) (out Archive, err error) {
 	defer func() {
 		if ctx.Err() != nil {
 			out, err = Archive{}, ctx.Err()
@@ -219,7 +230,10 @@ func InspectArchive(ctx context.Context, input io.ReaderAt, size int64, c Coordi
 		return Archive{}, err
 	}
 	if !found {
-		return Archive{}, ErrModule
+		if !synthesize {
+			return Archive{}, ErrModule
+		}
+		manifest.Write(synthesizedGoMod(c.Module))
 	}
 	parsed, e := modfile.ParseLax("go.mod", manifest.Bytes(), nil)
 	if e != nil || parsed.Module == nil || parsed.Module.Mod.Path != c.Module {

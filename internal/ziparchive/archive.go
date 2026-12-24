@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"path"
 	"sort"
@@ -22,6 +23,9 @@ import (
 )
 
 var ErrArchive = errors.New("invalid, ambiguous, unsupported or oversized ZIP archive")
+
+// ErrBudget is the ErrArchive of an archive that exceeds one of its Limits.
+var ErrBudget = fmt.Errorf("%w: over a configured limit", ErrArchive)
 
 // Limits bound ZIP parsing before entry allocation or decompression.
 // Split archives, alternate Unicode paths and links are not supported.
@@ -127,6 +131,9 @@ func archiveDirectory(ctx context.Context, r io.ReaderAt, size int64, limits Lim
 	eocd := tail[end:]
 	count := int(binary.LittleEndian.Uint16(eocd[10:]))
 	length, offset := int64(binary.LittleEndian.Uint32(eocd[12:])), int64(binary.LittleEndian.Uint32(eocd[16:]))
+	if count < 65535 && count > limits.Files || length > limits.DirectoryBytes && length < size {
+		return nil, 0, ErrBudget
+	}
 	if binary.LittleEndian.Uint16(eocd[4:]) != 0 || binary.LittleEndian.Uint16(eocd[6:]) != 0 || int(binary.LittleEndian.Uint16(eocd[8:])) != count || count == 0 || count == 65535 || count > limits.Files || length <= 0 || length > limits.DirectoryBytes || offset <= 0 || offset+length != size-int64(len(tail))+int64(end) {
 		return nil, 0, ErrArchive
 	}
@@ -270,6 +277,9 @@ func Inspect(ctx context.Context, input io.ReaderAt, size int64, limits Limits, 
 	if err = ctx.Err(); err != nil {
 		return Inventory{}, err
 	}
+	if limits.CompressedBytes > 0 && size > limits.CompressedBytes && size < 1<<32 {
+		return Inventory{}, ErrBudget
+	}
 	if input == nil || size < 22 || size >= 1<<32 || limits.CompressedBytes <= 0 || size > limits.CompressedBytes || limits.ExpandedBytes <= 0 || limits.ExpandedBytes > 1<<40 || limits.DirectoryBytes <= 0 || limits.DirectoryBytes > 16<<20 || limits.Files <= 0 || limits.Files > 16384 {
 		return Inventory{}, ErrArchive
 	}
@@ -302,7 +312,7 @@ func Inspect(ctx context.Context, input io.ReaderAt, size int64, limits Limits, 
 		}
 		types[name] = file.Mode().IsDir()
 		if int64(entry.expanded) > limits.ExpandedBytes-expanded {
-			return Inventory{}, ErrArchive
+			return Inventory{}, ErrBudget
 		}
 		expanded += int64(entry.expanded)
 		if file.Mode().IsDir() && (entry.expanded != 0 || entry.packed != 0) {

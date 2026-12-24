@@ -14,6 +14,7 @@ import (
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
+	"ctlplne.dev/cratectl/internal/ziparchive"
 )
 
 func (s *Server) resolveGoModuleProxy(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
@@ -67,6 +68,13 @@ func (s *Server) goChecksumFailedState(ctx context.Context, i store.Identity, re
 	return store.ErrGoModuleUnvalidated
 }
 
+// goChecksumAttempts bounds how often a bundle is published against a moving
+// tree head. A public database grows every few seconds, so with several fetches
+// at once another one often advances the head first.
+const goChecksumAttempts = 6
+
+const goModuleBudgetFailure = "upstream_go_module_budget"
+
 func goModuleFillFailure(e error) string {
 	if errors.Is(e, store.ErrGoChecksumLegacyReview) {
 		return "upstream_checksum_legacy_review"
@@ -92,6 +100,9 @@ func goModuleFillFailure(e error) string {
 	if errors.Is(e, store.ErrGoChecksumCheckpointChanged) {
 		return "upstream_checksum_checkpoint_changed"
 	}
+	if errors.Is(e, errGoModuleBudget) || errors.Is(e, ziparchive.ErrBudget) {
+		return goModuleBudgetFailure
+	}
 	if errors.Is(e, errGoModuleOriginTransient) {
 		return "transient_upstream_failure"
 	}
@@ -104,7 +115,7 @@ func goModuleFillFailure(e error) string {
 
 // fillProxy owns slots and renewable lease lifetime. The fetchers only return a
 // complete staged bundle/catalog; all authority, lease and publication effects
-// remain in the common CompleteRetrieval transaction. No public mode is enabled.
+// remain in the common CompleteRetrieval transaction.
 func (s *Server) fillGoModuleProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
 	// One deadline covers bundle transfer, proof collection, bounded offline
 	// checkpoint conflict recovery and publication under the common live lease.
@@ -151,13 +162,13 @@ func (s *Server) fillGoModuleProxy(parent context.Context, i store.Identity, rep
 		ctx, cancel = context.WithTimeout(context.WithoutCancel(parent), 3*time.Second)
 		defer cancel()
 	}
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := 1; attempt <= goChecksumAttempts; attempt++ {
 		e = s.DB.CompleteRetrieval(ctx, i, lease, result)
-		if !errors.Is(e, store.ErrGoChecksumCheckpointChanged) || attempt != 0 || result.GoModule == nil || result.GoModule.Checksum == nil || parent.Err() != nil {
+		if !errors.Is(e, store.ErrGoChecksumCheckpointChanged) || attempt == goChecksumAttempts || result.GoModule == nil || result.GoModule.Checksum == nil || parent.Err() != nil {
 			break
 		}
 		// A winner may need tiles not present in the immutable first proof.
-		// Recollect only proof, once, outside SQL; never re-fetch package bytes
+		// Recollect only proof, outside SQL; never re-fetch package bytes
 		// or reset the retained timeline. Completion rechecks every lease fence.
 		request, err := gomodule.ParseRequest(lease.Path)
 		if err != nil {

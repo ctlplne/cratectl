@@ -99,26 +99,31 @@ func legacyReviewInput() GoChecksumLegacyReviewRequest {
 	return GoChecksumLegacyReviewRequest{AcceptUnattributedHistory: true, IncidentHash: strings.Repeat("1", 64), KeyDigest: strings.Repeat("2", 64), CheckpointSHA256: strings.Repeat("3", 64), ReviewReferenceSHA256: strings.Repeat("4", 64), Reason: "Explicit separately reviewed external authority key"}
 }
 
-func TestGoChecksumRetainedConfigurationKeepsCreationGatedAndRequiresTrust(t *testing.T) {
-	for _, scenario := range []string{"retained", "creation", "missing-authority", "unchecked", "unbounded-upstream", "different-format", "hosted"} {
-		t.Run(scenario, func(t *testing.T) {
-			a, _, _ := checksumPublicFixture(t)
-			r := Repository{Name: "retained", Format: "go", Mode: "proxy", Settings: RepositorySettings{Upstream: &a.Endpoint, GoChecksumAuthority: &a, Cache: CacheSettings{RequireChecksum: true}}}
-			switch scenario {
-			case "missing-authority":
-				r.Settings.GoChecksumAuthority = nil
-			case "unchecked":
-				r.Settings.Cache.RequireChecksum = false
-			case "unbounded-upstream":
-				r.Settings.Upstream = &upstream.Config{URL: "http://127.0.0.1:38443/"}
-			case "different-format":
-				r.Format = "generic"
-			case "hosted":
-				r.Mode = "hosted"
-			}
-			err := validateRepository(&r, scenario != "creation")
-			if (scenario == "retained") != (err == nil) {
-				t.Fatal("retained trust recovery changed creation/validation boundary", scenario, err)
+// A Go proxy checks modules against an explicit authority or says that it
+// does not, and one that has an authority may not drop it.
+func TestGoProxyConfigurationKeepsAnExplicitChecksumAuthority(t *testing.T) {
+	for _, c := range []struct {
+		name                string
+		change              func(*Repository)
+		creation, verifying bool
+	}{
+		{"verified", func(*Repository) {}, true, true},
+		{"unverified", func(r *Repository) { r.Settings.GoChecksumAuthority, r.Settings.Cache.RequireChecksum = nil, false }, true, false},
+		{"checksums without an authority", func(r *Repository) { r.Settings.GoChecksumAuthority = nil }, false, false},
+		{"an authority without checksums", func(r *Repository) { r.Settings.Cache.RequireChecksum = false }, false, false},
+		{"a private address outside the allowed networks", func(r *Repository) { r.Settings.Upstream = &upstream.Config{URL: "http://127.0.0.1:38443/"} }, false, false},
+		{"no upstream", func(r *Repository) { r.Settings.Upstream = nil }, false, false},
+		{"another format", func(r *Repository) { r.Format = "generic" }, false, false},
+		{"a hosted repository", func(r *Repository) { r.Mode = "hosted" }, false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			for verifying, want := range map[bool]bool{false: c.creation, true: c.verifying} {
+				a, _, _ := checksumPublicFixture(t)
+				r := Repository{Name: "modules", Format: "go", Mode: "proxy", Settings: RepositorySettings{Upstream: &a.Endpoint, GoChecksumAuthority: &a, Cache: CacheSettings{RequireChecksum: true}}}
+				c.change(&r)
+				if err := validateRepository(&r, verifying); (err == nil) != want {
+					t.Fatal("a change to a verifying proxy:", verifying, err)
+				}
 			}
 		})
 	}

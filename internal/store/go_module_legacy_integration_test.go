@@ -154,7 +154,7 @@ func TestGoModuleLegacyChecksumReviewFencesAndConcurrentLostResponses(t *testing
 	}
 }
 
-func TestGoModuleLegacyChecksumRetainedConfigurationRecoveryKeepsCreationAndForkGates(t *testing.T) {
+func TestGoModuleLegacyChecksumConfigurationRecoveryKeepsTheAuthorityAndForkGates(t *testing.T) {
 	f, _ := publishGoFailureFixture(t)
 	ctx := context.Background()
 	incident := appendLegacyChecksumLabel(t, f, nil)
@@ -189,8 +189,8 @@ func TestGoModuleLegacyChecksumRetainedConfigurationRecoveryKeepsCreationAndFork
 	proposed := r
 	proposed.Name = "new-public-proxy"
 	proposed.SourceRevision = 0
-	if err = ValidateRepository(&proposed); err == nil {
-		t.Fatal("configuration recovery enabled public proxy creation")
+	if err = ValidateRepository(&proposed); err != nil {
+		t.Fatal("a new proxy cannot use the recovered configuration", err)
 	}
 	settings.GoChecksumAuthority = nil
 	input.ExpectedRevision = 1

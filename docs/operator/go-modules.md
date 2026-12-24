@@ -3,8 +3,7 @@
 The named hosted and ordered-group profile is verified on both actual GitHub
 Linux architectures at809e826:312stock Go1.27.3 checks and80named PostgreSQL
 functions normally and under race. See the [native checkpoint](../../evidence/2026-11-07/go-module-809e826-native-checkpoint.json).
-This is a scoped result; no full format or production verdict follows. Public
-proxy creation/routing remain gated. The separate strict checksum-client profile
+This is a scoped result; no full format or production verdict follows. The separate strict checksum-client profile
 fails under DEFECT0126 on three native hosts; the312hosted/group profile uses
 an explicit private-fixture GONOSUMDB bypass. Keep those claims separate.
 Branch/revision queries, modules without root go.mod, full warm/offline caches,
@@ -103,9 +102,56 @@ review rules. Oversized views fail rather than returning truncated indexes.
 
 These group rules have local unit/race and four integration-test compilations;
 actual stock-client/PostgreSQL/browser and broader source/configuration races
-remain unverified. Proxy repositories and richer source recovery remain required.
+remain unverified. Richer source recovery remains required.
 
-Defaults admit 64MiB compressed ZIP, 256MiB expanded bytes, 4MiB central directory,
+## Fetch public modules through a proxy
+
+Create a `go` repository in proxy mode ([ADR 0249](../adr/0249-go-proxies.md)).
+Name the module proxy it fetches from and the checksum database that decides
+which content belongs to a version:
+
+1. Take the database's public key from a source other than the database. The key
+   of `sum.golang.org` is in the go command's own source,
+   `cmd/go/internal/modfetch/key.go`.
+2. Fetch a signed tree head: `curl https://sum.golang.org/latest`.
+3. Create the repository in the console, or send this to `POST /api/v1/repositories`:
+
+```json
+{
+  "name": "golang", "format": "go", "mode": "proxy", "access": "tenant",
+  "settings": {
+    "upstream": {"url": "https://proxy.golang.org/", "networks": ["0.0.0.0/0", "::/0"]},
+    "download_sources": [{"url": "https://storage.googleapis.com/proxy-golang-org-prod/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true}],
+    "cache": {"fresh_seconds": 3600, "require_checksum": true},
+    "go_checksum_authority": {
+      "endpoint": {"url": "https://sum.golang.org/", "networks": ["0.0.0.0/0", "::/0"]},
+      "verifier_key": "NAME+HASH+KEY",
+      "initial_checkpoint": "BASE64_OF_THE_SIGNED_TREE_HEAD",
+      "proof_policy": {"mode": "retained"}
+    }
+  }
+}
+```
+
+`proxy.golang.org` redirects large archives to the address in `download_sources`.
+Without that entry they are refused.
+
+Point `GOPROXY` at the repository, or at a group that lists a hosted repository
+before it. Leave `GOSUMDB` at its default for public modules: the go command asks
+cratectl for the database and verifies the answers itself. Keep private prefixes
+in `GONOSUMDB`, so that their names are not sent there.
+
+To use a source without a checksum database, leave out `go_checksum_authority`
+and set `require_checksum` to `false`. cratectl then keeps the first content the
+source sends for a version and checks it against nothing.
+
+A failed fetch is remembered for two seconds. A stored version is served without
+asking the source for `fresh_seconds`, at most a day, or for less if the source
+says so in `Cache-Control`. Afterwards the next request fetches the whole version
+again. Set `cache.stale_seconds`, at most a week, to keep serving stored versions
+that long while the source is down.
+
+Defaults admit 64MiB compressed ZIP, 512MiB expanded bytes, 4MiB central directory,
 10,000 entries and 1MiB root go.mod. Operators can configure ZIP/expanded/directory/
 entry budgets through `--go-module-upload-bytes`, `--go-module-expanded-bytes`,
 `--go-module-directory-bytes` and `--go-module-file-budget`. These are resource
