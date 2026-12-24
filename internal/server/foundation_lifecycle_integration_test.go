@@ -192,6 +192,27 @@ func TestPythonDistributionsRetireRestoreAndCollectWithStockPip(t *testing.T) {
 		}}.run(f)
 }
 
+// mavenTools prepares a local Maven repository that holds Maven's own plugins
+// and none of the fixtures' artifacts. The plugins persist between runs in a
+// project-owned repository, which a new machine does not have yet.
+func mavenTools(t *testing.T, root, private string, run func(local string, args ...string) (string, error)) string {
+	t.Helper()
+	kept, tools := filepath.Join(root, ".cache/cratectl-maven-replication-m2"), filepath.Join(private, "tools")
+	if err := os.MkdirAll(kept, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.CopyFS(tools, os.DirFS(kept)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(tools, "dev/cratectl")); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(tools, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:help"); err != nil {
+		t.Fatal("prepare the dependency plugin", err, out)
+	}
+	return tools
+}
+
 func TestMavenArtifactsRetireRestoreAndCollectWithStockMaven(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -212,17 +233,7 @@ func TestMavenArtifactsRetireRestoreAndCollectWithStockMaven(t *testing.T) {
 		return lifecycleClient(t, dir, token, []string{"HOME=" + f.private, "JAVA_HOME=" + java, "MAVEN_OPTS=-Djava.net.useSystemProxies=false"}, mvn,
 			append(append([]string{"-B", "-ntp", "-C", "-s", settings, "-Dmaven.repo.local=" + local}, mirror...), args...)...)
 	}
-	// Maven's own plugins persist in a project-owned repository between runs.
-	tools := filepath.Join(f.private, "tools")
-	if err := os.CopyFS(tools, os.DirFS(filepath.Join(root, ".cache/cratectl-maven-replication-m2"))); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(tools, "dev/cratectl")); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := run("unused", f.private, tools, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:help"); err != nil {
-		t.Fatal("prepare the dependency plugin", err, out)
-	}
+	tools := mavenTools(t, root, f.private, func(local string, args ...string) (string, error) { return run("unused", f.private, local, args...) })
 	pom := func(artifact, version, rest string) []byte {
 		return []byte(`<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>` + group + `</groupId><artifactId>` + artifact + `</artifactId><version>` + version + `</version>` + rest + `</project>`)
 	}

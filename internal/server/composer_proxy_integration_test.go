@@ -619,6 +619,9 @@ func TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer(t *testing.
 	server.Start()
 	defer server.Close()
 
+	for _, host := range []string{"repo.packagist.org", "api.github.com", "codeload.github.com"} {
+		awaitPublicHost(t, host)
+	}
 	// The commit and archive packagist.org lists for the version.
 	var listing struct {
 		Packages map[string][]struct {

@@ -75,7 +75,12 @@ test('retired Go export uses the live registry and releases its pins on cancella
     checks.push('Live retirement closes normal ZIP access and ordinary preview while the explicit historical preview requires an administrator');
 
     phase='create';
-    const session=await (await submit('Create export','POST',exports,201)).json();
+    await submit('Create export','POST',exports,201);
+    // The console has consumed its response and moved on. Chromium can discard
+    // that body, so read the new session through the independent API client.
+    const sessions=(await (await api('GET',exports+'?limit=100',200)).json()).items.filter(s=>s.repository===repo);
+    expect(sessions).toHaveLength(1);
+    const session=sessions[0];
     expect(session).toMatchObject({retired:true,repository:repo,module,version,state:'open',generation:1,payload_pins_retained:true});
     await expect(modal).toHaveCount(0);
     await button(page,'Refresh exports').click();
@@ -103,7 +108,8 @@ test('retired Go export uses the live registry and releases its pins on cancella
 
     phase='cancel';
     await button(row,'Cancel').click();
-    const end=await (await submit('Cancel export','PATCH',resource,200)).json();
+    await submit('Cancel export','PATCH',resource,200);
+    const end=await (await api('GET',resource,200)).json();
     expect(end).toMatchObject({id:session.id,generation:2,state:'cancelled',retired:true,payload_pins_retained:false,manifest_retained:true});
     await expect(modal).toHaveCount(0);
     await expect(row).toContainText('Package pins: released · Manifest retained');

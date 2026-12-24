@@ -153,11 +153,14 @@ try:
  for path,data in payloads.items():publish(path,data)
  publish('large-alias.bin',payloads['large.bin']);publish('other.bin',b'other tenant data','b')
  check('policy still denies unassessed bytes before sweep',request('/r/packages/large.bin')[0]==403)
- # Include a retained cancelled upload part, not only served artifact bindings.
+ # Include the chunk of an open upload, not only served artifact bindings. The
+ # chunks of a cancelled upload may be collected, so a sweep leaves them out.
  code,_,_=mutation('/api/v1/repositories',{'name':'images','format':'oci'},method='POST');check('create upload-part repository',code==201)
  code,_,headers=request('/v2/images/app/blobs/uploads/',method='POST',data=b'');check('begin upload part fixture',code==202)
  upload=next(v for k,v in headers.items()if k.lower()=='docker-upload-uuid');upload_path='/v2/images/app/blobs/uploads/'+upload
- part=b'owned retained upload chunk';check('store immutable chunk',request(upload_path,method='PATCH',data=part)[0]==202);check('cancel upload retaining chunk refs',request(upload_path,method='DELETE')[0]==204)
+ part=b'owned retained upload chunk';check('store immutable chunk',request(upload_path,method='PATCH',data=part)[0]==202)
+ ended=b'owned chunk of a cancelled upload';_,_,headers=request('/v2/images/app/blobs/uploads/',method='POST',data=b'');ended_path='/v2/images/app/blobs/uploads/'+next(v for k,v in headers.items()if k.lower()=='docker-upload-uuid')
+ check('cancel an upload that stored a chunk',request(ended_path,method='PATCH',data=ended)[0]==202 and request(ended_path,method='DELETE')[0]==204)
  cancel_publication_checks();cancel_publication_checks('b')
  corrupt=object_path(tenants['a'],digests['corrupt.bin']);sync_write(corrupt,b'X'*len(payloads['corrupt.bin']))
  missing=object_path(tenants['a'],digests['missing.bin']);saved=PRIVATE/'missing-original';missing.rename(saved)
@@ -168,7 +171,7 @@ try:
  stop('server');start_server(budget=100)
  admitted,_=sweep(key=key);identifier=admitted['job'];replay,headers=sweep(key=key);check('snapshot admission replays identical durable job',replay==admitted and any(k.lower()=='idempotent-replayed'and v=='true'for k,v in headers.items()))
  progress=get_job(identifier)['target'];check('snapshot captures every distinct binding and alias count',progress['targets']==7 and progress['artifact_references']==7 and progress['upload_parts']==1)
- all_items=snapshot(identifier)['items'];check('snapshot includes cancelled upload chunk',any(x['upload_parts']==1 for x in all_items))
+ all_items=snapshot(identifier)['items'];check('snapshot includes the open upload chunk and not the cancelled one',[x['digest'] for x in all_items if x['upload_parts']]==[hashlib.sha256(part).hexdigest()])
  pages=[];cursor=0
  while True:
   page=snapshot(identifier,1,cursor);pages.extend(page['items'])

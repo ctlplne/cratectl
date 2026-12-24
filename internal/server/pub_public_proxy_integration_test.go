@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -179,6 +181,29 @@ func TestPubProxyOfPubDevWithStockDart(t *testing.T) {
 	decide("allowed")
 	if versions, out, err = resolve(); err != nil || versions["yaml"] != newest {
 		t.Fatal("resolution after the denial was lifted", err, versions["yaml"], out)
+	}
+}
+
+// awaitPublicHost waits until a public host has only public addresses here.
+// Twice a GitHub runner's resolver answered api.github.com with 127.0.0.2,
+// where the proxy rightly refuses to go (2026-12-19 and 2026-12-24). It fails
+// if that does not pass, because the journey needs the real host.
+func awaitPublicHost(t *testing.T, host string) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Minute); ; time.Sleep(10 * time.Second) {
+		addresses, err := net.DefaultResolver.LookupNetIP(t.Context(), "ip", host)
+		public := err == nil && len(addresses) > 0
+		for _, address := range addresses {
+			address = address.Unmap()
+			public = public && address.IsGlobalUnicast() && !address.IsPrivate()
+		}
+		if public {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal(host, "has no public address on this machine", addresses, err)
+		}
+		t.Log("waiting for a public address of", host, addresses, err)
 	}
 }
 

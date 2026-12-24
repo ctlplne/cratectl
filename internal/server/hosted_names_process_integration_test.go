@@ -155,16 +155,9 @@ func TestProtectedHostedNamesStopDependencyConfusionWithStockClients(t *testing.
 		home := t.TempDir()
 		return lifecycleClient(t, dir, token, []string{"HOME=" + home, "DOCKER_CONFIG=" + filepath.Join(home, "docker")}, oras, append(args, "--plain-http", "--username", "token", "--password", token)...)
 	}
-	tools := filepath.Join(f.private, "tools")
-	if err := os.CopyFS(tools, os.DirFS(filepath.Join(root, ".cache/cratectl-maven-replication-m2"))); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(tools, "dev/cratectl")); err != nil {
-		t.Fatal(err)
-	}
-	if out, err := runMaven("unused", f.private, tools, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:help"); err != nil {
-		t.Fatal("prepare the dependency plugin", err, out)
-	}
+	tools := mavenTools(t, root, f.private, func(local string, args ...string) (string, error) {
+		return runMaven("unused", f.private, local, args...)
+	})
 
 	// The private greeter 1.0.0, published with each stock client.
 	host := strings.TrimPrefix(f.url(), "http://")
