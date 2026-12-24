@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/mod/semver"
 )
@@ -32,6 +34,12 @@ func NameKey(name string) (string, error) {
 		return "", ErrInput
 	}
 	return key, nil
+}
+
+// ValidSearch bounds a crate search as crates.io does its page size.
+func ValidSearch(query string, limit int) bool {
+	return query != "" && len(query) <= 256 && utf8.ValidString(query) && strings.IndexFunc(query, unicode.IsControl) < 0 &&
+		limit >= 1 && limit <= 100
 }
 
 // VersionKey removes build metadata for the uniqueness rule used by indexes.

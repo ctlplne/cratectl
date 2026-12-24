@@ -38,15 +38,11 @@ func (s *Server) npmSearchPackages(ctx context.Context, i store.Identity, repo s
 		out, err := s.npmSearchVisible(ctx, i, repo, hits)
 		return out, total, err
 	case repo.Mode == "group" && size > 0:
-		members, remote := make([]store.Repository, 0, len(repo.Settings.Members)), false
-		for _, name := range repo.Settings.Members {
-			member, err := s.DB.Repository(ctx, i, name)
-			if err != nil {
-				return nil, 0, err
-			}
-			members, remote = append(members, member), remote || member.Settings.NPMSearch
+		members, err := s.searchMembers(ctx, i, repo)
+		if err != nil {
+			return nil, 0, err
 		}
-		if !remote {
+		if !slices.ContainsFunc(members, func(m store.Repository) bool { return m.Settings.NPMSearch }) {
 			break
 		}
 		window := min(from+size, npmGroupSearchWindow)
@@ -84,6 +80,25 @@ func (s *Server) npmSearchPackages(ctx context.Context, i store.Identity, repo s
 		return out[min(from, len(out)):min(from+size, len(out))], total, nil
 	}
 	return local(repo.Name, from, size)
+}
+
+// searchMembers lists the members of a group whose upstreams a search may ask.
+// It is empty if the caller may not read one of them or one is unavailable: the
+// group then serves nothing through it, so nothing is asked, and the group's
+// own state answers as it does without upstream search.
+func (s *Server) searchMembers(ctx context.Context, i store.Identity, group store.Repository) ([]store.Repository, error) {
+	members := make([]store.Repository, 0, len(group.Settings.Members))
+	for _, name := range group.Settings.Members {
+		member, err := s.DB.Repository(ctx, i, name)
+		if store.SearchSourceUnavailable(err) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		members = append(members, member)
+	}
+	return members, nil
 }
 
 // npmSearchVisible keeps the hits that the endpoint would serve. What it has a

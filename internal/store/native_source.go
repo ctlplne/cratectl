@@ -24,6 +24,9 @@ func nativeGenerationAdmitted(state Retrieval, admissions []NativeAdmission, sta
 
 var errNativeSearchCatalog = errors.New("native search has no current catalog authority")
 
+// SearchSourceUnavailable reports that a group serves nothing through a member.
+func SearchSourceUnavailable(err error) bool { return nativeSearchSourceUnavailable(err) }
+
 func nativeSearchSourceUnavailable(err error) bool {
 	return errors.Is(err, ErrDenied) || errors.Is(err, ErrNotFound) ||
 		errors.Is(err, ErrRepositorySuspended) || errors.Is(err, ErrRepositoryRemoved)

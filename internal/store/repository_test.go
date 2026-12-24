@@ -155,6 +155,44 @@ func TestModuleGitArchivesRequireACoveredLowercaseHTTPSPrefixOnATerraformProxy(t
 	}
 }
 
+func TestCargoSearchAddressBelongsToACargoProxy(t *testing.T) {
+	index := upstream.Config{URL: "https://index.example/", Networks: []string{"0.0.0.0/0"}}
+	search := upstream.Config{URL: "https://registry.example/", Networks: []string{"0.0.0.0/0"}, Authentication: "cargo-token", CredentialRef: "search"}
+	with := func(change func(*upstream.Config)) *upstream.Config {
+		c := search
+		change(&c)
+		return &c
+	}
+	for name, c := range map[string]struct {
+		format, mode string
+		search       *upstream.Config
+		ok           bool
+	}{
+		"proxy":              {"cargo", "proxy", &search, true},
+		"hosted":             {"cargo", "hosted", &search, false},
+		"group":              {"cargo", "group", &search, false},
+		"another format":     {"npm", "proxy", &search, false},
+		"query":              {"cargo", "proxy", with(func(c *upstream.Config) { c.URL += "?q=x" }), false},
+		"plain http":         {"cargo", "proxy", with(func(c *upstream.Config) { c.URL = "http://registry.example/" }), false},
+		"no networks":        {"cargo", "proxy", with(func(c *upstream.Config) { c.Networks = nil }), false},
+		"credential value":   {"cargo", "proxy", with(func(c *upstream.Config) { c.CredentialRef = "Not A Name" }), false},
+		"signed query names": {"cargo", "proxy", with(func(c *upstream.Config) { c.AllowSignedQuery = true }), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			repo := Repository{Name: "crates", Format: c.format, Mode: c.mode, Settings: RepositorySettings{CargoSearch: c.search}}
+			if c.mode == "proxy" {
+				repo.Settings.Upstream = &index
+			}
+			if c.mode == "group" {
+				repo.Settings.Members = []string{"member"}
+			}
+			if err := ValidateRepository(&repo); (err == nil) != c.ok {
+				t.Fatalf("accepted=%v wanted=%v: %v", err == nil, c.ok, err)
+			}
+		})
+	}
+}
+
 func TestNuGetRegistrationAndSearchResourcesRequireANuGetProxy(t *testing.T) {
 	public := []string{"0.0.0.0/0"}
 	flat := upstream.Config{URL: "https://api.nuget.example/v3-flatcontainer/", Networks: public}

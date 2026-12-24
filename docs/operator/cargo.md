@@ -52,8 +52,9 @@ the highest allowed version that is eligible for fresh resolution and returns
 its packaged description when available. Proxy search covers locally cached
 archives with a current sparse index. Group search uses the same ordered
 authority and review checks as downloads. It omits a name while an earlier
-proxy needs revalidation. A search does not contact an upstream registry.
-Fetch a known coordinate first to populate a proxy's search results.
+proxy needs revalidation. Unless you
+[turn on upstream search](#search-a-proxys-upstream), a search does not contact
+an upstream registry, and a proxy finds a crate only once somebody has fetched it.
 
 The current profile covers a single hosted registry, read through its sparse
 or git index, and same-registry dependencies. The writer who publishes a new crate becomes its first owner.
@@ -132,8 +133,30 @@ lockfiles may still fetch approved bytes.
 Use artifact lifecycle controls to retire or explicitly restore a cached reference.
 
 The current proxy handles sparse indexes with same-registry dependencies and
-explicit download authorities. Legacy Git indexes and search across uncached
-upstream content remain open.
+explicit download authorities. Legacy Git indexes remain open.
+
+### Search a proxy's upstream
+
+To find the upstream's crates as well, give the proxy the address of the
+upstream's web API. It is the `api` value of the `config.json` in its index:
+
+```json
+{"settings": {"cargo_search": {"url": "https://crates.io/", "networks": ["0.0.0.0/0", "::/0"]}}}
+```
+
+Add it to the proxy's other settings. For a private upstream, set
+`credential_ref` and `authentication` as for the index. Each search then goes to
+`api/v1/crates` with only the text and the number of results, so the upstream
+learns what your people search for.
+
+- A crate that is denied, retired or waits for review is left out. A proxy that
+  requires review shows only what you have allowed.
+- A group shows each crate as a download would get it. Put your hosted repository
+  before the proxy, so that your own crates come first.
+- A group finds nothing for somebody who may not read all of its members.
+- If the upstream does not answer, the search fails. It does not return an empty
+  list.
+- The total is the upstream's own and counts crates that were left out.
 
 The optional native conformance profile
 `scripts/conformance_repository_manifest.py --cargo-toolchain PATH --cargo-public-origin`

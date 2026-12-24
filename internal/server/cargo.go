@@ -146,7 +146,7 @@ func (s *Server) cargoSearch(w http.ResponseWriter, r *http.Request, i store.Ide
 			return
 		}
 	}
-	hits, total, err := s.DB.CargoSearch(r.Context(), i, repo.Name, values.Get("q"), limit)
+	hits, total, err := s.cargoSearchCrates(r.Context(), i, repo, values.Get("q"), limit)
 	if errors.Is(err, cargo.ErrInput) {
 		fail(w, 400, "cargo_search_query", advice)
 		return

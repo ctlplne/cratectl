@@ -18,6 +18,9 @@ func FuzzProtocolInput(f *testing.F) {
 		testarchive.Case{Body: `{"objects":[{"package":{"name":"words","version":"1.0.0","description":"Words","date":"2026-12-01T00:00:00Z"}}],"total":1}`, Parse: func(t *testing.T, name string, body []byte) {
 			_, _, _ = parseNPMRemoteSearch(body, 20)
 		}},
+		testarchive.Case{Body: `{"crates":[{"name":"words","max_version":"1.0.0","description":"Words","yanked":false}],"meta":{"total":1}}`, Parse: func(t *testing.T, name string, body []byte) {
+			_, _, _ = parseCargoRemoteSearch(body, 20)
+		}},
 		testarchive.Case{Name: "n=10&last=words", Parse: func(t *testing.T, name string, body []byte) {
 			_, _ = parseOCIPage(name, "tags", 100)
 			_, _ = parseOCIPage(name, "referrers", 100)

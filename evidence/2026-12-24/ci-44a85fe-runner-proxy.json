@@ -3,9 +3,10 @@
  "candidate": "44a85fe79de3995ce059c7887d13788d69c3a08a",
  "run_id": 51512040563,
  "job": {
-  "race amd64": 159208514759
+  "race amd64": 159208514759,
+  "race arm64": 159208514727
  },
- "result": "833 server tests passed with race on amd64 and one failed, so the candidate cannot be accepted. The arm64 job without race passed every suite, and the other 18 workflows passed. When this was written the amd64 job without race and the arm64 job with race were still running.",
+ "result": "With race, 833 server tests passed on amd64 and 824 on arm64. The same one failed on both, so the candidate cannot be accepted. The arm64 job without race passed every suite, and the other 18 workflows passed. When this was written the amd64 job without race was still running.",
  "failure": {
   "test": "TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer",
   "observed": "api.github.com resolved to 127.0.0.2 for the whole five minutes the test waits.",

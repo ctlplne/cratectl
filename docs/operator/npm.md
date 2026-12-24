@@ -58,6 +58,7 @@ size and the offset, so the upstream learns what your people search for.
 - A group with such a proxy searches it too, within the first 100 results. Turn on
   [protect_hosted_names](proxy-and-group.md#stop-dependency-confusion) as well:
   the group then describes your own packages by your own versions.
+- A group finds nothing for somebody who may not read all of its members.
 - If the upstream does not answer, the search fails. It does not return an empty
   list.
 - The total is the upstream's own and counts packages that were left out.

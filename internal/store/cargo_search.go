@@ -8,8 +8,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"ctlplne.dev/cratectl/internal/cargo"
 	"github.com/jackc/pgx/v5"
@@ -25,8 +23,7 @@ type CargoSearchHit struct {
 // CargoSearch reads a bounded snapshot of currently discoverable versions. A
 // yanked crate remains reachable by its lockfile but cannot be advertised here.
 func (s *Store) CargoSearch(ctx context.Context, i Identity, repo, query string, limit int) ([]CargoSearchHit, int, error) {
-	if query == "" || len(query) > 256 || !utf8.ValidString(query) ||
-		strings.IndexFunc(query, unicode.IsControl) >= 0 || limit < 1 || limit > 100 {
+	if !cargo.ValidSearch(query, limit) {
 		return nil, 0, cargo.ErrInput
 	}
 	query = strings.ToLower(query)

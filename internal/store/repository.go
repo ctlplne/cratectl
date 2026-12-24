@@ -86,6 +86,10 @@ type RepositorySettings struct {
 	// NPMSearch lets an npm proxy pass client searches on to its upstream's
 	// search address, -/v1/search (ADR 0247).
 	NPMSearch bool `json:"npm_search,omitempty"`
+	// CargoSearch is the web API address of a Cargo proxy's upstream, the
+	// "api" of its index's config.json. The proxy passes client searches on
+	// to api/v1/crates below it (ADR 0248).
+	CargoSearch *upstream.Config `json:"cargo_search,omitempty"`
 	// NPMSignatureKeys pins an npm proxy's registry signing keys, as the
 	// registry's -/npm/v1/keys lists them. The proxy then offers only
 	// versions with a registry signature by a pinned key, every one of which
@@ -328,6 +332,16 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if search := r.Settings.NuGetSearch; search != nil {
 		if r.Format != "nuget" || r.Mode != "proxy" || search.CredentialRef != "" && !Name.MatchString(search.CredentialRef) {
 			return errors.New("a NuGet search resource requires a NuGet proxy")
+		}
+		endpoint, err := upstream.New(*search, "")
+		if err != nil {
+			return err
+		}
+		endpoint.Close()
+	}
+	if search := r.Settings.CargoSearch; search != nil {
+		if r.Format != "cargo" || r.Mode != "proxy" || search.AllowSignedQuery || search.CredentialRef != "" && !Name.MatchString(search.CredentialRef) {
+			return errors.New("a Cargo search address requires a Cargo proxy")
 		}
 		endpoint, err := upstream.New(*search, "")
 		if err != nil {

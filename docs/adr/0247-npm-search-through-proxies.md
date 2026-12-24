@@ -23,7 +23,8 @@ new package could not be found, only guessed.
 4. **Groups.** A group searches its members in order and judges each name by its
    own rules. The upstream's description is never shown for a name that a hosted
    member has. At most 100 results are assembled.
-5. **Failure.** If the upstream fails, so does the search.
+5. **Failure.** If the upstream fails, so does the search. For a member that the
+   caller may not read, see ADR 0248.
 
 ## Consequences
 

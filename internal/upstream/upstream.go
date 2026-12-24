@@ -285,6 +285,21 @@ func (e *Endpoint) GetNPMSearch(ctx context.Context, text string, size, from int
 	return e.getUsing(ctx, &u, nil, &client)
 }
 
+// GetCargoSearch reads a Cargo registry's search address under the base,
+// api/v1/crates, for one text and page size. Redirects are refused, so the
+// text and credential reach only this registry.
+func (e *Endpoint) GetCargoSearch(ctx context.Context, text string, size int) (*http.Response, error) {
+	if text == "" || len(text) > 256 || !utf8.ValidString(text) || strings.IndexFunc(text, unicode.IsControl) >= 0 || size < 1 || size > 100 {
+		return nil, ErrPath
+	}
+	u := *e.base
+	u.Path += "api/v1/crates"
+	u.RawQuery = url.Values{"q": {text}, "per_page": {strconv.Itoa(size)}}.Encode()
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	return e.getUsing(ctx, &u, nil, &client)
+}
+
 // gitLFSLockKeys are the parameters git-lfs sends a lock listing.
 var gitLFSLockKeys = map[string]bool{"path": true, "id": true, "cursor": true, "limit": true, "refspec": true}
 

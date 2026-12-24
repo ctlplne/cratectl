@@ -146,8 +146,9 @@ func TestNPMSearchThroughProxiesAndGroupsWithStockNPM(t *testing.T) {
 	if code, raw := f.hosted("GET", "/npm/all/-/v1/search?text=words&size=1&from=1", nil); code != 200 || !strings.Contains(string(raw), `"Our own words"`) || strings.Contains(string(raw), "Remote words") {
 		t.Fatal("the group's second result", code, string(raw))
 	}
-	if got, out := search(stranger, "all"); got != nil {
-		t.Fatal("a caller without the hosted member searched the group", got, out)
+	requests()
+	if got, out := search(stranger, "all"); got == nil || len(got) != 0 || len(requests()) != 0 {
+		t.Fatal("a caller without the hosted member found something through the group", got, out)
 	}
 
 	for _, name := range []string{"words", "words-evil"} {
