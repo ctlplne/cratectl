@@ -105,6 +105,12 @@ func (s *Server) resolve(ctx context.Context, i store.Identity, repo store.Repos
 		if owner != "" {
 			members = []string{owner}
 		}
+		if repo.Settings.ProtectHostedNames {
+			var e error
+			if members, e = s.DB.GroupPathMembers(ctx, i, repo.Name, p); e != nil {
+				return resolvedArtifact{}, e
+			}
+		}
 		var goAdmissions []store.NativeAdmission
 		for _, member := range members {
 			source, e := s.DB.Repository(ctx, i, member)

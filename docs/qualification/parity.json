@@ -24629,10 +24629,11 @@
       "candidate": "7f0ce80f9fc8b5f55200495331f9f1a61ba521cc",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
-        "evidence/2026-12-23/source-rules-local.json"
+        "evidence/2026-12-23/source-rules-local.json",
+        "evidence/2026-12-24/protected-hosted-names-local.json"
       ],
-      "limits": "Early generic/Maven raw proof only; full client/mode, metadata merge, private HTTPS/PKI, process-crash, fair scheduling and scale qualification remain open. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants.",
-      "next_action": "Qualify remaining native semantics and fault campaigns; no full-format result follows from this proof."
+      "limits": "Early generic/Maven raw proof only; full client/mode, metadata merge, private HTTPS/PKI, process-crash, fair scheduling and scale qualification remain open. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. On 2026-12-24 groups gained protect_hosted_names (ADR 0246). With stock npm, pip, Maven and ORAS a stranger's higher version reached a plain group and not a protected one, also across a killed daemon, a source outage and the retirement of the private version; local macOS only.",
+      "next_action": "Review at the next accepted campaign that includes TestProtectedHostedNamesStopDependencyConfusionWithStockClients. Cover Go once its proxies are open to clients."
     },
     {
       "id": "REPO.CACHE-FRESHNESS",

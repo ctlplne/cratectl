@@ -13,6 +13,11 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Protection against dependency confusion](evidence/2026-12-24/protected-hosted-names-local.json).** A stranger's higher
+  version of a private name could reach builds through npm, PyPI, Maven, Go
+  and OCI groups unless somebody had reserved the name. A group can now
+  protect every name its hosted members publish. Shown with stock npm, pip,
+  Maven and ORAS on macOS; Linux remains.
 - **[Lifecycle of more formats](evidence/2026-12-24/package-lifecycle-holds-local.json).** NuGet and Composer versions
   passed the same journey. The Conda, CRAN, agent plugin, editor extension
   and JetBrains journeys now include a hold. Local macOS only.

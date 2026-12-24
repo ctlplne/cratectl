@@ -139,7 +139,11 @@ func goModuleSelectionInTx(ctx context.Context, tx pgx.Tx, i Identity, endpoint,
 	} else if len(snapshot.Groups) != 0 {
 		return ErrSourceChanged
 	}
-	for _, name := range MembersForPath(group, escaped+"/") {
+	members, e := groupPathMembers(ctx, tx, i, group, p)
+	if e != nil {
+		return e
+	}
+	for _, name := range members {
 		r, e := repositoryInTx(ctx, tx, i, name, "read")
 		if e != nil {
 			return e

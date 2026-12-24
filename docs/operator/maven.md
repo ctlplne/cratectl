@@ -73,7 +73,8 @@ literal copy of one client's upload. The submitted XML remains an immutable CAS
 object behind its journaled reference. Artifact-level hosted discovery also
 reads current POM references, so a stale metadata replacement cannot erase a
 version published concurrently. Groups merge all eligible sources and apply
-longest-prefix namespace ownership to each resulting version/artifact path.
+longest-prefix namespace ownership to each resulting version/artifact path. A
+group can also [protect the names you publish](proxy-and-group.md#stop-dependency-confusion).
 Versions are listed deterministically; Maven applies its own version ordering to
 ranges. Latest/release hints follow eligible publication metadata. Proxy hints retain the
 producer's last-updated time and aliases; downloading an older POM does not make

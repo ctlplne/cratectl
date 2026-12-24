@@ -140,7 +140,11 @@ func groupCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, endpoint R
 	if endpoint.Format == "maven" && mavenDerivedPath(path) {
 		return Artifact{}, ErrNotFound
 	}
-	for _, member := range MembersForPath(endpoint, path) {
+	members, err := groupPathMembers(ctx, tx, i, endpoint, path)
+	if err != nil {
+		return Artifact{}, err
+	}
+	for _, member := range members {
 		source, present := sources[member]
 		if !present {
 			var err error

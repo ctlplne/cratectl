@@ -156,6 +156,36 @@ sources and checksum failures stop resolution. The longest matching namespace
 owner prevents public fallback even if the owned internal package is absent.
 A group can require stronger review; it cannot weaken source policy.
 
+### Stop dependency confusion
+
+npm, PyPI, Maven, Go and OCI groups can take versions of one package from several
+members. Anybody who publishes a higher version of your package's name at the
+public source could then reach your builds. Protect the names you publish:
+
+```json
+{
+  "members": ["npm-internal", "npm-public"],
+  "protect_hosted_names": true
+}
+```
+
+No proxy in the group then answers for a name that one of its hosted members has
+published. This also holds after you retire, deny or purge every version, and
+while the public source is down. Names that no hosted member has published still
+come from the proxies, so reserve a name you have not used yet with
+`namespace_owners`. In Maven a name is the group and artifact together, and in
+OCI an image that has a manifest.
+
+The setting is off unless you turn it on. You can turn it on in a group that is
+in use, through [source configuration](source-configuration.md). Do not turn it on
+for a name whose older versions your builds still take from the public source.
+
+NuGet and Cargo groups give a whole package to the first member that has it: put
+your hosted members first. Generic groups choose each path the same way. The other
+formats let a hosted member keep its names, as their guides describe.
+
+### How a group chooses
+
 Ordinary artifact paths select the first matching source. Maven discovery now
 uses the [native metadata view](maven.md), merging versions, plugin prefixes and
 snapshot extension/classifier mappings under current grants and digest policy.

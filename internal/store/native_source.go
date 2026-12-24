@@ -194,7 +194,8 @@ func nativeRepositories(ctx context.Context, tx pgx.Tx, i Identity, repo, name, 
 		}
 		out = append(out, m)
 	}
-	return r, out, nil
+	out, e = withoutProxiesOfHostedName(ctx, tx, r, out, hostedName(format, name))
+	return r, out, e
 }
 func (s *Store) NativeRepositories(ctx context.Context, i Identity, repo, name, format string) ([]Repository, error) {
 	var out []Repository

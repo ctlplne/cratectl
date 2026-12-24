@@ -978,6 +978,7 @@ paths:
                     maven_snapshot_policy: {type: string, enum: [immutable, redeploy_nonunique], default: immutable, description: Hosted Maven only. Explicit opt-in permits replacement of literal base-version SNAPSHOT filenames. Releases and timestamped snapshots stay immutable; current holds and review still govern changed bytes.}
                     members: {type: array, minItems: 1, maxItems: 32, uniqueItems: true, items: {type: string}}
                     namespace_owners: {type: object, maxProperties: 128, additionalProperties: {type: string}, description: Each value is a configured member. Cargo keys use the lowercase crate name and Composer keys use the lowercase vendor/package name. End both with a slash.}
+                    protect_hosted_names: {type: boolean, default: false, description: "npm, PyPI, Maven, Go and OCI groups only. No proxy member answers for a package name that a hosted member has published, whatever version is asked for."}
       responses:
         '201': {description: Repository created. An identical authorized replay returns the original response.}
         '400': {description: "Invalid request or missing idempotency key."}

@@ -90,7 +90,8 @@ member. Namespace owners can reserve `@private/` or an exact `package-name/` for
 one member. While a proxy member's origin is down, a name the proxy has not
 cached stops the lookup, even when a hosted member has it, because the origin
 might hold it too. Reserve your own packages with namespace owners to keep them
-installable. Readers need access to each selected member; a missing grant fails
+installable, or [protect the names you publish](proxy-and-group.md#stop-dependency-confusion).
+Readers need access to each selected member; a missing grant fails
 the group request. Group endpoints accept native reads; publish and tag mutations
 go to the appropriate hosted member.
 

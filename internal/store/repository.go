@@ -36,13 +36,16 @@ type CacheSettings struct {
 	AllowLegacyNPM  bool `json:"allow_legacy_npm_shasum"`
 }
 type RepositorySettings struct {
-	Upstream          *upstream.Config  `json:"upstream,omitempty"`
-	Cache             CacheSettings     `json:"cache"`
-	Members           []string          `json:"members,omitempty"`
-	NamespaceOwners   map[string]string `json:"namespace_owners,omitempty"`
-	DownloadSources   []upstream.Config `json:"download_sources,omitempty"`
-	PythonIndexFormat string            `json:"python_index_format,omitempty"`
-	NuGetServiceIndex bool              `json:"nuget_service_index,omitempty"`
+	Upstream        *upstream.Config  `json:"upstream,omitempty"`
+	Cache           CacheSettings     `json:"cache"`
+	Members         []string          `json:"members,omitempty"`
+	NamespaceOwners map[string]string `json:"namespace_owners,omitempty"`
+	// ProtectHostedNames lets no proxy of a group answer for a package name
+	// that a hosted member has published (ADR 0246).
+	ProtectHostedNames bool              `json:"protect_hosted_names,omitempty"`
+	DownloadSources    []upstream.Config `json:"download_sources,omitempty"`
+	PythonIndexFormat  string            `json:"python_index_format,omitempty"`
+	NuGetServiceIndex  bool              `json:"nuget_service_index,omitempty"`
 	// NuGetRegistration is a NuGet proxy's upstream registration resource
 	// (RegistrationsBaseUrl), whose leaves state when each version was
 	// published, for the published maturity clock (ADR 0173), and whose
@@ -413,6 +416,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	} else if r.Settings.OCITokenService != "" {
 		return errors.New("OCI token service requires its approved endpoint")
 	}
+	if r.Mode != "group" && r.Settings.ProtectHostedNames {
+		return errors.New("only a group can protect hosted names")
+	}
 	switch r.Mode {
 	case "hosted":
 		if r.Settings.Upstream != nil || len(r.Settings.Members) != 0 || len(r.Settings.DownloadSources) != 0 {
@@ -525,6 +531,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 				return errors.New("invalid or duplicate group member")
 			}
 			seen[member] = true
+		}
+		if r.Settings.ProtectHostedNames && !mergedNameFormats[r.Format] {
+			return errors.New("protect_hosted_names applies to npm, PyPI, Maven, Go and OCI groups")
 		}
 		if len(r.Settings.NamespaceOwners) > 128 {
 			return errors.New("too many namespace owners")
