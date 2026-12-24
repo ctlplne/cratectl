@@ -41,6 +41,8 @@ lint:
 	python3 scripts/security_tests.py check
 	python3 scripts/test_security_tests.py
 	python3 scripts/check_console_assets.py
+	python3 scripts/go_notices.py --check
+	python3 scripts/test_go_notices.py
 	python3 scripts/check_openapi_descriptions.py
 	python3 scripts/test_qualification_contract.py
 	python3 scripts/ci/test_historical_baselines.py

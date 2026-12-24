@@ -19,6 +19,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/management"
+	"ctlplne.dev/cratectl/internal/notices"
 )
 
 func run() error {
@@ -27,6 +28,9 @@ func run() error {
 	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
+		case "licenses":
+			_, err := io.WriteString(os.Stdout, notices.Text)
+			return err
 		case "repository-plan", "repository-apply", "repository-import":
 			return runRepositoryManifest(os.Args[2:], os.Args[1], os.Stdout)
 		}

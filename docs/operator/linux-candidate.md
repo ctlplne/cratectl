@@ -67,11 +67,22 @@ To assemble a single architecture, pass `--architecture amd64` or
 The package build disables Go module proxy access and expects the modules already
 in `.cache/go-mod`.
 
-These bundles serve local engineering. Owner-approved license terms and complete
-distribution notices are required before shipping. Release signing authority,
+These bundles serve local engineering. Owner-approved license terms are
+required before shipping. Release signing authority,
 operating system and image inventories, and network-isolated installation of the
 full stack remain separate qualification work.
 [Licensing record](../licensing.md)
+
+Both programs carry the license texts of the third-party code inside them.
+Print them with:
+
+```sh
+cratectl licenses
+cratectld licenses
+```
+
+`cratectld` also prints those of the libraries in the console. The packager
+refuses a program that contains a module without its notice.
 
 Run `make package-linux-sbom` to generate separate SPDX 2.3 and CycloneDX 1.6
 documents beside each archive. The generator matches the compressed and

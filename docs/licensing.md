@@ -28,13 +28,21 @@ check enforces all three. The cratectl binaries do not include the SDK, so
 their notices are unchanged; the SDK is distributed as source with its
 LICENSE. Third-party
 dependencies retain their own licenses. This record is an explicit distribution
-hold, not a license check inside core. Shipping LICENSE text and notices remains
-open under LEGAL.GRANT.
+hold, not a license check inside core. The LICENSE text of cratectl itself
+remains open under LEGAL.GRANT.
+
+`scripts/go_notices.py` collects the license texts of every Go module that our
+programs link on any supported platform, of the Go runtime, and of the code and
+tables kept under `third_party/`. `cratectl licenses` and `cratectld licenses`
+print them. The Terraform provider and the MCP server keep theirs beside their
+source, and a distribution of either must include that file. `make lint` fails
+when a dependency changes and the notices do not. Run the script again and
+review the difference. The PostgreSQL and base images that a deployment uses
+come from their own publishers with their own notices.
 
 The npm semantic-version parser adds `github.com/Masterminds/semver/v3` v3.4.0
 (MIT). Its upstream license is retained at
-`third_party/licenses/Masterminds-semver-LICENSE.txt`; dependency/source and
-binary notice inventory remains part of the distribution gate.
+`third_party/licenses/Masterminds-semver-LICENSE.txt`.
 
 Python index/intake parsing adds `golang.org/x/net` v0.62.0 (BSD-3-Clause) and
 `github.com/aquasecurity/go-pep440-version` v0.0.1 (Apache-2.0), with runtime
@@ -63,7 +71,7 @@ The local Terraform/OpenTofu provider under `integrations/terraform` uses
 MPL-2.0. Its separate Go module pins Terraform Plugin Framework v1.19.0. The
 framework's license is retained at
 `third_party/licenses/terraform-plugin-framework-LICENSE.txt`. Provider
-distribution and its complete dependency notices remain under the release gate.
+distribution remains under the release gate.
 
 The local MCP adapter under `integrations/mcp` uses MPL-2.0. Its separate Go
 module pins the upstream MCP Go SDK v1.8.0. The SDK license records an

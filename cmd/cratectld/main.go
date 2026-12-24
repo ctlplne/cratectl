@@ -29,12 +29,14 @@ import (
 
 func run() error {
 	if len(os.Args) < 2 {
-		return errors.New("usage: cratectld init|migrate|provision|revoke|serve|worker")
+		return errors.New("usage: cratectld init|licenses|migrate|provision|revoke|serve|worker")
 	}
 	ctx := context.Background()
 	switch os.Args[1] {
 	case "init":
 		return runInit()
+	case "licenses":
+		return writeLicenses(os.Stdout)
 	case "worker":
 		return runWorker()
 	case "migrate":

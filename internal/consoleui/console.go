@@ -14,6 +14,9 @@ import (
 var assets embed.FS
 var slots = make(chan struct{}, 8)
 
+// Notices returns the license texts of the libraries inside the console.
+func Notices() ([]byte, error) { return assets.ReadFile("dist/third-party-notices.txt") }
+
 func Serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
 	w.Header().Set("Referrer-Policy", "no-referrer")

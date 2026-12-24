@@ -84,6 +84,15 @@ def write_checksums(directory, entries):
             temporary.unlink(missing_ok=True)
 
 
+def require_notices(command, observed, notices):
+    """Refuse a program that contains a module whose license it does not carry."""
+    listed = {line.strip() for line in notices.split('Components:', 1)[1].split('=' * 72, 1)[0].splitlines()}
+    linked = {' '.join(line.split('\t')[2:4]) for line in observed if line.startswith('\tdep\t')}
+    missing = sorted(linked - listed)
+    if not linked or missing:
+        raise ValueError(f'License notices are missing for {command}: ' + (', '.join(missing) or 'no linked modules were read'))
+
+
 def build(architecture, candidate, version, parent, go):
     name = 'cratectl-linux-' + architecture + '.tar.gz'
     with tempfile.TemporaryDirectory(prefix='cratectl-' + architecture + '-', dir=parent) as directory:
@@ -92,6 +101,7 @@ def build(architecture, candidate, version, parent, go):
                    GOENV='off', GOWORK='off', GOPROXY='off', GONOPROXY='', GOPRIVATE='', GOFLAGS='-mod=readonly')
         subprocess.run(['make', 'build', 'BINDIR=' + directory], cwd=ROOT, env=env, check=True, timeout=300)
         artifacts = {}
+        notices = (ROOT / 'internal/notices/third-party-notices.txt').read_text(encoding='utf-8')
         for command in BINARIES:
             path = binaries / command
             observed = subprocess.check_output([go, 'version', '-m', path], text=True, timeout=15).splitlines()
@@ -99,6 +109,7 @@ def build(architecture, candidate, version, parent, go):
                             if line.strip().startswith('build\t') and '=' in line)
             expected = {'GOOS': 'linux', 'GOARCH': architecture, 'CGO_ENABLED': '0',
                         'vcs.revision': candidate, 'vcs.modified': 'false'}
+            require_notices(command, observed, notices)
             count = path.stat().st_size
             if (not observed or observed[0].rsplit(maxsplit=1)[-1] != 'go' + version
                     or '\tpath\tctlplne.dev/cratectl/cmd/' + command not in observed
