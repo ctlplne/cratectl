@@ -308,6 +308,7 @@ func TestCASReferenceFenceCoversEveryDigestColumn(t *testing.T) {
 		"replication_conflicts.local_digest":          "conflict history; the held copy is referenced by its artifact row",
 		"replication_conflicts.source_digest":         "conflict history naming the source's bytes, which were never stored",
 		"content_decisions.digest":                    "a policy decision outlives its bytes",
+		"download_records.digest":                     "download history; it outlives the bytes it names",
 		"event_projections.digest":                    "journal history",
 		"integrity_observations.digest":               "inspection history",
 		"inventory_entries.digest":                    "inventory history",

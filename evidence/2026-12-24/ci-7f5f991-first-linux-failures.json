@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-24",
+  "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
+  "run_id": 51460672248,
+  "job_id": 159038492417,
+  "job": "Real PostgreSQL and stock clients (arm64)",
+  "result": "813 server tests passed and 2 failed",
+  "failures": [
+    {
+      "test": "TestCASReferenceFenceCoversEveryDigestColumn",
+      "cause": "The test wants every digest column of the schema either fenced against collection or explained. Migration 23 added download_records.digest without either.",
+      "product_effect": "None. A download record is history and does not keep bytes.",
+      "repair": "The column is explained in the test."
+    },
+    {
+      "test": "TestBusyTenantLeavesRoomForOthers",
+      "cause": "The test expected all twelve refusals to be for the tenant's share. The server takes 16 requests at a time before it knows their tenant and the test sends 24 at once, so on a slow host one was refused before that.",
+      "product_effect": "None. Twelve uploads were refused and twelve accepted, as intended.",
+      "repair": "The test counts the refusal of one more request instead."
+    }
+  ],
+  "consequence": "5905fc08178e8c5a91251c5f7b7ca0350d1cd878 has the same schema test and cannot be accepted, although its other 18 workflows passed.",
+  "why_missed": "Both tests were outside the name filters of the local runs after migration 23 and the new metrics.",
+  "local_replay": "Both passed on macOS after the repair, with 65 more storage, credential, search and replication tests that no recent local run had covered. Two failed for want of a Linux .NET SDK and of Xcode's first-launch setup.",
+  "limits": [
+    "The three other database jobs at 7f5f9918 were still running when this was written.",
+    "Native Linux has not run the repaired tests."
+  ]
+}

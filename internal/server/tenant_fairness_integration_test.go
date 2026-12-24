@@ -175,13 +175,16 @@ func TestBusyTenantLeavesRoomForOthers(t *testing.T) {
 		works(quietToken, "quiet", round)
 	}
 	works(lateToken, "late", 0)
+	_, _, before := s.TenantShares()
 	if code, header, text := call(busyToken, "GET", front.URL+"/r/files/none.txt", nil); code != 503 || header.Get("Retry-After") != "1" || !strings.Contains(text, "transfer_saturated") {
 		t.Fatal("the busy tenant's thirteenth request", code, text)
 	}
 	// The metrics tell the shares apart from a server that is simply full
-	// (ADR 0241): slots are free, and one tenant holds the twelve in use.
-	if tenants, largest, limited := s.TenantShares(); tenants != 1 || largest != 12 || limited != uploads-12+1 {
-		t.Fatal("tenant shares", tenants, largest, limited)
+	// (ADR 0241): slots are free, and one tenant holds the twelve in use. On a
+	// slow host some of the flood is refused before its tenant is known, which
+	// is not a refusal for the tenant's share.
+	if tenants, largest, limited := s.TenantShares(); tenants != 1 || largest != 12 || before < 1 || before > uploads-12 || limited != before+1 {
+		t.Fatal("tenant shares", tenants, largest, before, limited)
 	}
 	close(release)
 	flood.Wait()

@@ -13,6 +13,9 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[First Linux run of schema 23](evidence/2026-12-24/ci-7f5f991-first-linux-failures.json).** 813 server tests passed on
+  arm64 and two failed, both through what the tests expected. The campaigns
+  at `7f5f991` and `5905fc0` are lost with them.
 - **[Protection against dependency confusion](evidence/2026-12-24/protected-hosted-names-local.json).** A stranger's higher
   version of a private name could reach builds through npm, PyPI, Maven, Go
   and OCI groups unless somebody had reserved the name. A group can now
