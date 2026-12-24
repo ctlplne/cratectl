@@ -2674,6 +2674,16 @@
       "repair": "Usage and quota checks leave purged content out.",
       "replay": "evidence/2026-12-24/image-purge-local.json",
       "limits": "Replayed on macOS only. Linux has not run it. All earlier candidates with purges have this defect, f7d9d949 among them."
+    },
+    {
+      "id": "DEFECT.0264",
+      "summary": "npm search through a group failed for a caller who may not read one of its members, instead of finding nothing.",
+      "state": "repaired and replayed locally",
+      "candidate": "3d1f17ad5e674a30dfb90c73e5ae1ea79db708db",
+      "first_failure": "evidence/2026-12-24/ci-7879373-npm-group-search.json",
+      "repair": "The group's own state answers, as before, and no upstream is asked.",
+      "replay": "evidence/2026-12-24/ci-7879373-npm-group-search.json",
+      "limits": "Replayed on macOS and in a Linux container. Native Linux CI has not run it. Only 7beae651 to 7879373b have this defect. No accepted candidate has it."
     }
   ]
 }

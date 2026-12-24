@@ -2225,7 +2225,8 @@
         "evidence/2026-11-19/cargo-f21dc28-tenants-native.json",
         "evidence/2026-11-19/github-f65b296-cargo-search-native.json",
         "evidence/2026-11-19/cargo-2af9921-search-native.json",
-        "evidence/2026-11-19/cargo-35c3708-search-native.json"
+        "evidence/2026-11-19/cargo-35c3708-search-native.json",
+        "evidence/2026-12-24/cargo-upstream-search-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2233,8 +2234,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Cargo 1.100.0 verifies hosted and locally cached proxy and group search on macOS ARM64 and both Linux architectures with native PostgreSQL. All three profiles also verify distinct descriptions at the same coordinate in independent tenants.",
-      "next_action": "Qualify uncached origin search and broader workloads."
+      "limits": "Stock Cargo 1.100.0 verifies hosted and locally cached proxy and group search on macOS ARM64 and both Linux architectures with native PostgreSQL. All three profiles also verify distinct descriptions at the same coordinate in independent tenants. On 2026-12-24 a proxy could be given its upstream's web API address (ADR 0248), so that stock Cargo finds crates nobody has fetched, under the proxy's and group's own rules; local only.",
+      "next_action": "Review at the next accepted campaign that includes TestCargoSearchThroughProxiesAndGroupsWithStockCargo."
     },
     {
       "id": "J.CARGO.AUTHORIZATION",

@@ -1,0 +1,27 @@
+{
+ "date": "2026-12-24",
+ "candidate": "3d1f17ad5e674a30dfb90c73e5ae1ea79db708db",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16.15, with the race detector, and a new Linux arm64 container with PostgreSQL 16, without it",
+ "clients": {
+  "cargo": "1.100.0"
+ },
+ "journey": "TestCargoSearchThroughProxiesAndGroupsWithStockCargo",
+ "results": [
+  "A proxy with cargo_search found crates that nobody had fetched. Its source received one request with the text and the page size, and never a credential of the caller.",
+  "A proxy without the address asked its source nothing.",
+  "A proxy that requires review showed nothing that had not been allowed, and a denied crate disappeared.",
+  "A wholly yanked crate, and a name and a version that Cargo could not install, were left out.",
+  "Two groups with the same members in another order each showed the private crate or the source's crate of the same name, as a download would get it.",
+  "Nothing was shown behind a proxy that cannot be searched and may own the name.",
+  "A caller without access to the hosted member found nothing, and the source was not asked.",
+  "With the source down after a restart, the search failed. It worked again once the source was back."
+ ],
+ "suite": "conformance_repository_manifest.py --cargo-toolchain at the same commit: 20 repository and 80 Cargo checks passed on macOS.",
+ "real_registries": "In one throwaway run on macOS a proxy of crates.io answered searches for 5 and 100 results, and one of registry.npmjs.org for 5. The requests were made by a test and not by the stock clients.",
+ "limits": [
+  "The journey's source is a controlled server on the loopback.",
+  "Native Linux CI has not run this.",
+  "The separate credential of the search address was only validated, not used."
+ ],
+ "regression": "105 server tests on Cargo, npm, search and groups passed on macOS with race."
+}

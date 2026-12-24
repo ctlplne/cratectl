@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-24",
+ "candidate": "7879373bde1f0a9b704f70d0882d28ffd397538e",
+ "run_id": 51541620774,
+ "job": 159291691425,
+ "result": "The native npm search workflow failed on arm64, so the candidate cannot be accepted. Its other runs were still going when this was written.",
+ "failure": "npm-cache-search-revoked-member returned 1, expected 0",
+ "defect": "DEFECT.0264",
+ "cause": "Since 7beae651 a search of an npm group first read every member and returned an error if the caller may not read one of them. Before, such a search found nothing, as the suite expects.",
+ "product_effect": "Real, though in no accepted candidate: npm search failed for such callers in every npm group, with upstream search or without. Nothing was disclosed.",
+ "why_missed": "Before the push only the new journey ran. It expected the error. The existing npm search suite, which checks this case, was not run.",
+ "repair": "3d1f17ad5e674a30dfb90c73e5ae1ea79db708db",
+ "replay": [
+  "The suite at the repair, with a clean checkout: 20 repository, 9 hosted and 9 cached npm search checks passed on macOS with npm and PostgreSQL 16.15.",
+  "The npm journey now expects an empty result and that the upstream is not asked. It passed on macOS with race and in a new Linux arm64 container."
+ ],
+ "limits": [
+  "Native Linux CI has not run the repair."
+ ]
+}

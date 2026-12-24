@@ -13,6 +13,13 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[cargo search reaches the upstream](evidence/2026-12-24/cargo-upstream-search-local.json).** A Cargo proxy can
+  now pass searches on, as npm proxies can. A group shows each crate as a
+  download would get it. Passed on macOS and in a Linux container.
+- **[npm search through groups repaired](evidence/2026-12-24/ci-7879373-npm-group-search.json).** The new npm search
+  failed for callers who may not read a member of the group (DEFECT.0264).
+  That lost the campaign at `7879373`. The existing suite found it, and had
+  not been run before the push.
 - **[Campaign lost to a GitHub runner's own proxy](evidence/2026-12-24/ci-44a85fe-runner-proxy.json).** One of
   834 race tests failed at `44a85fe` on amd64. Some runners now send
   api.github.com through a proxy at 127.0.0.2, which cratectl rightly
