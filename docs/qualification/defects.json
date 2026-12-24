@@ -2722,6 +2722,26 @@
       "repair": "The commit that added schema 23 gave the verifier its baseline and jobs but missed the list that admits a candidate. That list and the one for baselines are now one, and a test compares it with the current schema. The bound on fuzz targets, which only catches a misread source tree, is 250. Each fuzz job must still report the exact number.",
       "replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json",
       "limits": "No candidate since e092eee had reached acceptance, so no verdict was wrong. The candidate itself did not contain the repair, and its contract files are unchanged."
+    },
+    {
+      "id": "DEFECT.0268",
+      "summary": "CI took the JDK that Adoptium's API offered, without a digest, and failed when that API was offline.",
+      "state": "repaired, native replay pending",
+      "candidate": "40117cd79e17e8691003360784e1917f3473a22d",
+      "first_failure": "evidence/2026-12-25/adoptium-api-offline.json",
+      "repair": "The five workflows fetch the release file pinned by SHA-256.",
+      "replay": "evidence/2026-12-25/adoptium-api-offline.json",
+      "limits": "A test covers the digest check. CI has not run the new step."
+    },
+    {
+      "id": "DEFECT.0269",
+      "summary": "The fuzz test of the agent plugin catalog refused harmless file names with two dots, so CI could fail at random.",
+      "state": "repaired and replayed locally",
+      "candidate": "40117cd79e17e8691003360784e1917f3473a22d",
+      "first_failure": "evidence/2026-12-25/fuzz-long-local.json",
+      "repair": "The test looks for a parent directory, not for two dots. The input is now a seed. The parser was right.",
+      "replay": "evidence/2026-12-25/fuzz-long-local.json",
+      "limits": "Found after four seconds of fuzzing with two workers."
     }
   ]
 }

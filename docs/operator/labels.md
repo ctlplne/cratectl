@@ -97,7 +97,7 @@ repository's bytes can leave the local disks; see
 ## Path selectors
 
 Path selectors give an actor access to part of a restricted generic, Maven,
-npm, PyPI or OCI repository without a repository grant:
+npm, PyPI, OCI, Go, Cargo or NuGet repository without a repository grant:
 
 ```sh
 curl --header @/private/admin.header --request PUT \
@@ -107,7 +107,7 @@ curl --header @/private/admin.header --request PUT \
 
 A selector ending in `/` matches every path below that directory; any other
 selector matches one exact path. Selected access only applies to
-path-addressed `/r/` requests and to npm, PyPI or OCI requests that name one package, project or image.
+path-addressed `/r/` requests and to npm, PyPI, OCI, Go, Cargo or NuGet requests that name one package.
 Listings, artifact pages and other protocols keep the repository hidden from
 a selected actor. `/api/v1/search` finds the paths that its path selectors
 name, but not those of expression selectors
@@ -119,6 +119,11 @@ Revoking the grant leaves the selectors in force, and an actor with a read
 grant still writes below a writable selector, but nowhere else. In the
 console, a restricted repository's settings show and replace one actor's
 selectors.
+
+In a Go repository, `example.test/acme/` selects every module below that path.
+Write capital letters as the protocol does, `!words` for `Words`. In a Cargo or
+NuGet repository, `acme-words/` or `acme.words/` selects one package, with its
+name in lower case ([ADR 0251](../adr/0251-go-cargo-and-nuget-selectors.md)).
 
 In an npm repository, `@acme/` selects a scope and `@acme/words/` one package
 with its versions, tarballs and dist-tags

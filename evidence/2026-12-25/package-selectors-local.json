@@ -1,0 +1,26 @@
+{
+  "date": "2026-12-25",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+  "clients": {
+    "Go": "1.27.5",
+    "Cargo": "1.100.0",
+    "dotnet SDK": "10.0.403",
+    "curl": "8.7.1"
+  },
+  "journey": "TestSelectorsScopeGoCargoAndNuGetPackagesWithStockClients",
+  "shown": [
+    "Before a selector the writer published nothing.",
+    "A reading selector gave one package, through the repository and a group, and refused publication.",
+    "A writable selector published that package and no other.",
+    "A second package whose name begins like the first stayed hidden, by its index, its files and through the clients.",
+    "Searches, crate owners, the git index, the relayed checksum database, the repository's record and its artifact list stayed closed.",
+    "A group whose first member the reader may not see refused it.",
+    "The selector held after the daemon was killed and ended when it was withdrawn."
+  ],
+  "also_run": "The access journeys of the three clients, whose code is now shared, passed again.",
+  "limits": [
+    "Native Linux CI has not run it.",
+    "The formats beyond generic, Maven, npm, PyPI, OCI, Go, Cargo and NuGet still ignore selectors."
+  ]
+}

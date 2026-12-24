@@ -44,6 +44,7 @@ lint:
 	python3 scripts/check_openapi_descriptions.py
 	python3 scripts/test_qualification_contract.py
 	python3 scripts/ci/test_historical_baselines.py
+	python3 scripts/ci/test_pinned_jdk.py
 	python3 scripts/ci/test_evidence_summary.py
 	python3 scripts/ci/test_conda_proxy_evidence.py
 	python3 scripts/ci/test_browser_failure_summary.py

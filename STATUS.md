@@ -20,6 +20,14 @@ systems and the Additional Use Grant wording.
   OCI, eight lifecycles, access rules, searches and five quality gates.
   QUAL.RACE is not: the Terraform provider's tests had run without the race
   detector. CI now runs them with it.
+- **[Campaign lost to an outage at Adoptium](evidence/2026-12-25/adoptium-api-offline.json).** At `40117cd` CI could
+  not install Java: Adoptium had taken its API offline during a security
+  incident. The Java builds that the accepted campaign and this project used
+  are unchanged since October and November. CI now takes the JDK by a pinned
+  SHA-256 and no longer asks that API (DEFECT.0268).
+- **[Selectors for Go, Cargo and NuGet](evidence/2026-12-25/package-selectors-local.json).** An actor can now be given
+  one package of a restricted repository of these formats (ADR 0251).
+  Local evidence only.
 - **The campaign verifier had not learned schema 23 (DEFECT.0267).** The
   first campaign to reach acceptance since then showed it. No check was
   removed. The fix had to be pushed first, so CocoaPods and Swift on macOS

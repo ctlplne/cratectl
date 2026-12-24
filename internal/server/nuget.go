@@ -30,6 +30,41 @@ func nugetListingCoordinate(p string) (string, string, bool) {
 	return parts[0], parts[1], true
 }
 
+// nugetRequestPath is the path selectors match for a request that names one
+// package: ID/ for its versions and registration and ID/VERSION for a file, a
+// listing change or a registration leaf, with the ID in lower case (ADR 0251).
+// A push names its package only in the archive, so nugetPush sets the path.
+// Search carries none.
+func nugetRequestPath(method, p string) string {
+	if p == "index.json" {
+		return store.ServiceDocument
+	}
+	if strings.TrimSuffix(p, "/") == nugetPublishEndpoint && method == http.MethodPut {
+		return store.UnnamedUpload
+	}
+	id, version := "", ""
+	if listed, at, ok := nugetListingCoordinate(p); ok {
+		id, version = listed, at
+	} else if at, ok := strings.CutPrefix(p, "flat/"); ok {
+		parts := strings.Split(at, "/")
+		if id = parts[0]; len(parts) == 3 {
+			version = parts[1]
+		}
+	} else if req, ok := parseNuGetRegistration(p); ok && strings.HasPrefix(p, "registration/") {
+		id, version = req.id, req.version
+	}
+	key, err := nuget.IDKey(id)
+	if err != nil {
+		return ""
+	}
+	if version != "" {
+		if version, err = nuget.VersionKey(version); err != nil {
+			return ""
+		}
+	}
+	return key + "/" + version
+}
+
 // requestCredential selects one identity. X-NuGet-ApiKey is authoritative only
 // for native publication/listing; Basic/Bearer identities are never merged into it.
 func requestCredential(r *http.Request) (string, error) {
@@ -337,6 +372,7 @@ func (s *Server) nugetPush(w http.ResponseWriter, r *http.Request, i store.Ident
 		fail(w, 400, "invalid_nuget_id", "Use a package ID within the documented invariant transport profile.")
 		return
 	}
+	i.Path = id + "/" + inspected.Identity.VersionKey
 	if _, e = nuget.BuildCatalog(ctx, inspected.Nuspec); e != nil {
 		fail(w, 400, "invalid_nuget_metadata", "Use bounded manifest properties and valid active dependency IDs and ranges. An invalid range cannot be treated as unrestricted.")
 		return

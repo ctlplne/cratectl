@@ -18,8 +18,8 @@ const MaxPathSelectors = 32
 // paths of a restricted repository that a selector matches: a selector ending
 // in "/" matches every path below that directory, any other selector matches
 // one exact path. Selected access works only through path-addressed requests
-// and npm, PyPI or OCI requests for one package, project or image; listings, search and the other formats'
-// package indexes stay hidden.
+// and npm, PyPI, OCI, Go, Cargo or NuGet requests for one package; listings,
+// search and the other formats' package indexes stay hidden.
 type PathSelector struct {
 	Selector string `json:"selector"`
 	Write    bool   `json:"write"`
@@ -96,10 +96,26 @@ func contentAttributes(format, p string) map[string]string {
 // No selector matches this one.
 const UnnamedUpload = "\x00upload"
 
+// ServiceDocument is the path of a client's first request to a repository, for
+// a document that holds the repository's addresses and names no package. A
+// reader with any selector may read it. No selector matches this path.
+const ServiceDocument = "\x00service"
+
 func pathGrantInTx(ctx context.Context, tx pgx.Tx, i Identity, format, repo, action string) error {
 	switch i.Path {
 	case "":
 		return ErrDenied
+	case ServiceDocument:
+		var selected bool
+		if action != "write" {
+			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.repository_path_grants WHERE repository=$1 AND actor=$2)`, repo, i.Actor).Scan(&selected); err != nil {
+				return err
+			}
+		}
+		if !selected {
+			return ErrDenied
+		}
+		return nil
 	case UnnamedUpload:
 		var writable bool
 		if i.CanWrite() {

@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-25",
+  "candidate": "40117cd79e17e8691003360784e1917f3473a22d",
+  "run": 51663228420,
+  "job": 159697332993,
+  "step": "Run actions/setup-java@v5",
+  "observed_at": "2026-12-24T20:44Z",
+  "what_happened": "Adoptium had taken api.adoptium.net offline during a security incident. The action found no JDK, and the campaign was lost at its first job that needed one.",
+  "incident": {
+    "reports": [
+      "https://www.stepsecurity.io/blog/adoptium-ci-compromise-bot-accounts-release-secrets-azure-temurin",
+      "https://safedep.io/blog/adoptium-ci-secrets"
+    ],
+    "read_on": "2026-12-25",
+    "summary": "Two Adoptium automation accounts published release secrets on 2026-12-24 between 12:49 and 16:03 UTC. The link of one Temurin 17 archive for Linux x64 pointed to another host for about four minutes. Both reports found the release files on GitHub unchanged."
+  },
+  "our_exposure": {
+    "accepted_campaign": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d ran on 2026-12-24 with Temurin 21 only, from GitHub release files or the runner image.",
+    "release_files": {
+      "jdk-21.0.13+9": "uploaded 2026-10-22 and 2026-10-23, not updated since; GitHub's digests equal the SHA-256 values that scripts/ci/sandbox_tools.py has pinned since 2026-12-20",
+      "jdk-21.0.13.1+2": "uploaded 2026-11-18 and 2026-11-21, not updated since; no pin of our own"
+    },
+    "development_computer": "JDK 21.0.13+9 from 2026-10-21 with a valid Apple signature"
+  },
+  "conclusion": "No sign that a changed file reached this project. The accepted verdict stands.",
+  "change": "All five workflows now fetch the pinned release file and check its SHA-256 (scripts/ci/pinned_jdk.py). A test refuses the unpinned action.",
+  "limits": [
+    "The reports are by third parties. No statement by Adoptium was found.",
+    "The runner image's own JDK is GitHub's and was not checked."
+  ]
+}

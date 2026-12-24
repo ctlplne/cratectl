@@ -3,6 +3,7 @@ package agentplugins
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -91,6 +92,7 @@ func TestParseCatalogRefusesWhatItCannotBind(t *testing.T) {
 
 func FuzzPluginCatalog(f *testing.F) {
 	f.Add([]byte(`{"plugins":[` + listing("notes", "1.0.0", pinned("notes.zip")) + `]}`))
+	f.Add([]byte(`{"plugins":[` + listing("notes", "1.0.0", pinned("note..zip")) + `]}`))
 	f.Add([]byte(`{"plugins":[]}`))
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		entries, err := ParseCatalog(t.Context(), raw, catalogBase, "", 50)
@@ -98,7 +100,7 @@ func FuzzPluginCatalog(f *testing.F) {
 			return
 		}
 		for path, e := range entries {
-			if !e.Valid() || e.Path() != path || strings.Contains(e.Relative, "..") || strings.ContainsAny(e.Relative, "?#") {
+			if !e.Valid() || e.Path() != path || slices.Contains(strings.Split(e.Relative, "/"), "..") || strings.ContainsAny(e.Relative, "?#") {
 				t.Fatal("unbound entry", path, e)
 			}
 		}

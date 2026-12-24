@@ -274,10 +274,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21'
+      - name: Install the pinned JDK 21
+        run: python3 scripts/ci/pinned_jdk.py
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json

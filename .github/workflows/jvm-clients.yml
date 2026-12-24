@@ -56,12 +56,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          # Temurin's API advertises this OpenJDK build with its LTS suffix.
-          # The client profile independently checks JAVA_RUNTIME_VERSION.
-          java-version: '21.0.13+9.0.LTS'
+      - name: Install the pinned JDK 21
+        run: python3 scripts/ci/pinned_jdk.py
       - name: Prepare native registry, PostgreSQL and pinned Gradle
         env:
           CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
@@ -137,12 +133,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          # Temurin's API advertises this OpenJDK build with its LTS suffix.
-          # The client profile independently checks JAVA_RUNTIME_VERSION.
-          java-version: '21.0.13+9.0.LTS'
+      - name: Install the pinned JDK 21
+        run: python3 scripts/ci/pinned_jdk.py
       - name: Cache pinned public Ant and Ivy archives
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         timeout-minutes: 5
@@ -236,10 +228,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '21.0.13+9.0.LTS'
+      - name: Install the pinned JDK 21
+        run: python3 scripts/ci/pinned_jdk.py
       - name: Prepare native registry, PostgreSQL and pinned SBT series
         env:
           CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}

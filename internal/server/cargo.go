@@ -88,6 +88,39 @@ func (s *Server) cargo(w http.ResponseWriter, r *http.Request, i store.Identity,
 	}
 }
 
+// cargoRequestPath is the path selectors match for a request that names one
+// crate: NAME/ for its index entry and NAME/VERSION for a download or a yank,
+// with the name in lower case (ADR 0251). A publication names its crate only in
+// its body, so cargoPublish sets the path. Owners, search and the git index
+// carry none.
+func cargoRequestPath(method, p string) string {
+	switch {
+	case p == "index/config.json":
+		return store.ServiceDocument
+	case p == "api/v1/crates/new" && method == http.MethodPut:
+		return store.UnnamedUpload
+	}
+	name, version := "", ""
+	if at, ok := strings.CutPrefix(p, "index/"); ok {
+		name = path.Base(at)
+	} else if at, ok := strings.CutPrefix(p, "download/"); ok {
+		name, version, _ = strings.Cut(at, "/")
+	} else if at, ok := strings.CutPrefix(p, "api/v1/crates/"); ok {
+		parts := strings.Split(at, "/")
+		if len(parts) != 3 || parts[2] != "yank" && parts[2] != "unyank" {
+			return ""
+		}
+		name, version = parts[0], parts[1]
+	} else {
+		return ""
+	}
+	key, err := cargo.NameKey(name)
+	if err != nil || strings.Contains(version, "/") {
+		return ""
+	}
+	return key + "/" + version
+}
+
 func (s *Server) cargoOwners(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, name string) {
 	switch r.Method {
 	case http.MethodGet:
@@ -271,6 +304,12 @@ func (s *Server) cargoPublish(w http.ResponseWriter, r *http.Request, i store.Id
 		s.cargoInputError(w, err)
 		return
 	}
+	key, err := cargo.NameKey(coordinate.Name)
+	if err != nil {
+		s.cargoInputError(w, err)
+		return
+	}
+	i.Path = key + "/" + coordinate.Version
 	obj, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(body, size), "", size)
 	if err != nil {
 		respondErr(w, err)
@@ -292,9 +331,9 @@ func (s *Server) cargoPublish(w http.ResponseWriter, r *http.Request, i store.Id
 		s.cargoInputError(w, err)
 		return
 	}
-	key, _ := cargo.ArtifactPath(coordinate.Name, coordinate.Version)
+	artifact, _ := cargo.ArtifactPath(coordinate.Name, coordinate.Version)
 	if err = s.DB.PublishCargo(ctx, i, repo.Name, store.Artifact{
-		Path: key, Digest: obj.Digest, Size: obj.Size, MediaType: cargo.MediaType,
+		Path: artifact, Digest: obj.Digest, Size: obj.Size, MediaType: cargo.MediaType,
 	}, entry); err != nil {
 		respondErr(w, err)
 		return

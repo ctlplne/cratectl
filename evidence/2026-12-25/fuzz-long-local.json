@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-25",
+  "candidate": "40117cd79e17e8691003360784e1917f3473a22d",
+  "platform": "macOS 27.2 arm64",
+  "command": "scripts/ci/fuzz_go.py with 90 seconds for each target instead of 5, and two workers",
+  "found": [
+    {
+      "target": "internal/agentplugins FuzzPluginCatalog",
+      "after_seconds": 4,
+      "input": "an archive named note..zip",
+      "judgement": "The parser was right to accept it. The test took any two dots for a parent directory (DEFECT.0269)."
+    }
+  ],
+  "state": "The run was still going when this was written. This file is completed when it ends."
+}

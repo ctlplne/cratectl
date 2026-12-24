@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"ctlplne.dev/cratectl/internal/store"
+	"golang.org/x/mod/module"
 )
 
 // accessJourney takes one format through its access rules with a stock
@@ -276,7 +277,26 @@ func TestOCIAccessRulesHoldAcrossKillsWithStockORAS(t *testing.T) {
 		}}.run(f, "oci-access")
 }
 
+// accessClient publishes version 1.0.0 of a named package with a text, and
+// fetches it again, or "" if the client was refused.
+type accessClient struct {
+	publish func(token, repo, name, text string) (string, error)
+	fetch   func(token, endpoint, name string) (string, string)
+}
+
+func (c accessClient) of(name string) (func(token, repo, text string) (string, error), func(token, endpoint string) (string, string)) {
+	return func(token, repo, text string) (string, error) { return c.publish(token, repo, name, text) },
+		func(token, endpoint string) (string, string) { return c.fetch(token, endpoint, name) }
+}
+
 func TestCargoAccessRulesHoldAcrossKillsWithStockCargo(t *testing.T) {
+	f := newReclaimProcesses(t, "cargo-access")
+	publish, fetch := cargoAccessClient(t, f).of("access-words")
+	accessJourney{format: "cargo", governs: func(path string) bool { return strings.HasSuffix(path, ".crate") }, publish: publish, fetch: fetch}.run(f, "cargo-access")
+}
+
+func cargoAccessClient(t *testing.T, f *reclaimProcesses) accessClient {
+	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -287,8 +307,6 @@ func TestCargoAccessRulesHoldAcrossKillsWithStockCargo(t *testing.T) {
 			t.Fatal("stock cargo is required; integration never silently skips", err)
 		}
 	}
-	const name = "access-words"
-	f := newReclaimProcesses(t, "cargo-access")
 	run := func(token, repo, dir string, args ...string) (string, string, error) {
 		t.Helper()
 		home := t.TempDir()
@@ -315,12 +333,12 @@ func TestCargoAccessRulesHoldAcrossKillsWithStockCargo(t *testing.T) {
 		lifecycleFile(t, filepath.Join(dir, "src"), "lib.rs", []byte("// "+source))
 		return dir
 	}
-	accessJourney{format: "cargo", governs: func(path string) bool { return strings.HasSuffix(path, ".crate") },
-		publish: func(token, repo, text string) (string, error) {
+	return accessClient{
+		publish: func(token, repo, name, text string) (string, error) {
 			_, out, err := run(token, repo, crate(name, text, ""), "publish", "--registry", "cratectl", "--allow-dirty", "--no-verify")
 			return out, err
 		},
-		fetch: func(token, endpoint string) (string, string) {
+		fetch: func(token, endpoint, name string) (string, string) {
 			home, out, err := run(token, endpoint, crate("access-app", "app", "[dependencies]\n"+name+" = { version = \"=1.0.0\", registry = \"cratectl\" }\n"), "fetch")
 			if err != nil {
 				return "", out
@@ -346,10 +364,18 @@ func TestCargoAccessRulesHoldAcrossKillsWithStockCargo(t *testing.T) {
 					return strings.TrimPrefix(string(text), "// "), out
 				}
 			}
-		}}.run(f, "cargo-access")
+		}}
 }
 
 func TestNuGetAccessRulesHoldAcrossKillsWithStockDotnet(t *testing.T) {
+	const id = "Cratectl.Access.Words"
+	f := newReclaimProcesses(t, "nuget-access")
+	publish, fetch := nugetAccessClient(t, f).of(id)
+	accessJourney{format: "nuget", loopback: true, governs: func(path string) bool { return path == store.NuGetPath(strings.ToLower(id), "1.0.0") }, publish: publish, fetch: fetch}.run(f, "nuget-access")
+}
+
+func nugetAccessClient(t *testing.T, f *reclaimProcesses) accessClient {
+	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -361,8 +387,6 @@ func TestNuGetAccessRulesHoldAcrossKillsWithStockDotnet(t *testing.T) {
 			t.Fatal("stock dotnet is required; integration never silently skips", err)
 		}
 	}
-	const id = "Cratectl.Access.Words"
-	f := newReclaimProcesses(t, "nuget-access")
 	run := func(token, repo, dir string, args ...string) (string, error) {
 		t.Helper()
 		// dotnet on macOS trusts only the system store, so the feed is plain
@@ -373,12 +397,12 @@ func TestNuGetAccessRulesHoldAcrossKillsWithStockDotnet(t *testing.T) {
 			"NUGET_PACKAGES=" + filepath.Join(dir, "packages"), "NUGET_HTTP_CACHE_PATH=" + filepath.Join(dir, "http-cache"), "NUGET_API_KEY=" + token, "MSBUILDDISABLENODEREUSE=1", "DOTNET_CLI_USE_MSBUILD_SERVER=0"},
 			dotnet, append(args, "--configfile", config)...)
 	}
-	accessJourney{format: "nuget", loopback: true, governs: func(path string) bool { return path == store.NuGetPath(strings.ToLower(id), "1.0.0") },
-		publish: func(token, repo, text string) (string, error) {
+	return accessClient{
+		publish: func(token, repo, id, text string) (string, error) {
 			dir := t.TempDir()
 			return run(token, repo, dir, "nuget", "push", lifecycleFile(t, dir, id+".1.0.0.nupkg", nugetPackage(t, id, "1.0.0", "", text)), "--source", "cratectl", "--no-symbols")
 		},
-		fetch: func(token, endpoint string) (string, string) {
+		fetch: func(token, endpoint, id string) (string, string) {
 			dir := t.TempDir()
 			project := lifecycleFile(t, dir, "Owned.csproj", []byte(`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit>`+
 				`<EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><PackageReference Include="`+id+`" Version="[1.0.0]" /></ItemGroup></Project>`))
@@ -392,11 +416,18 @@ func TestNuGetAccessRulesHoldAcrossKillsWithStockDotnet(t *testing.T) {
 				t.Fatal("restored package", err)
 			}
 			return text, out
-		}}.run(f, "nuget-access")
+		}}
+}
+
+func TestGoAccessRulesHoldAcrossKillsWithStockGo(t *testing.T) {
+	f := newReclaimProcesses(t, "go-access")
+	publish, fetch := goAccessClient(t, f).of("example.test/access/words")
+	accessJourney{format: "go", governs: func(path string) bool { return strings.HasSuffix(path, ".zip") }, publish: publish, fetch: fetch}.run(f, "go-access")
 }
 
 // The go command has no publication, so stock curl uploads the module.
-func TestGoAccessRulesHoldAcrossKillsWithStockGo(t *testing.T) {
+func goAccessClient(t *testing.T, f *reclaimProcesses) accessClient {
+	t.Helper()
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -409,16 +440,22 @@ func TestGoAccessRulesHoldAcrossKillsWithStockGo(t *testing.T) {
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
 	}
-	const module = "example.test/access/words"
-	f := newReclaimProcesses(t, "go-access")
-	accessJourney{format: "go", governs: func(path string) bool { return strings.HasSuffix(path, ".zip") },
-		publish: func(token, repo, text string) (string, error) {
+	escape := func(path string) string {
+		t.Helper()
+		escaped, err := module.EscapePath(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return escaped
+	}
+	return accessClient{
+		publish: func(token, repo, path, text string) (string, error) {
 			dir := t.TempDir()
-			archive := lifecycleFile(t, dir, "module.zip", goModuleZip(t, module, "v1.0.0", "module "+module+"\n\ngo 1.21\n", "words.txt", text))
+			archive := lifecycleFile(t, dir, "module.zip", goModuleZip(t, path, "v1.0.0", "module "+path+"\n\ngo 1.21\n", "words.txt", text))
 			header := lifecycleFile(t, dir, "header", []byte("Authorization: Bearer "+token+"\nX-Cratectl-Module-Time: 2026-12-15T10:00:00Z\n"))
-			return lifecycleClient(t, dir, token, nil, curl, "--disable", "--silent", "--show-error", "--fail-with-body", "--cacert", f.ca, "--header", "@"+header, "--upload-file", archive, f.url()+"/go/"+repo+"/"+module+"/@v/v1.0.0.zip")
+			return lifecycleClient(t, dir, token, nil, curl, "--disable", "--silent", "--show-error", "--fail-with-body", "--cacert", f.ca, "--header", "@"+header, "--upload-file", archive, f.url()+"/go/"+repo+"/"+escape(path)+"/@v/v1.0.0.zip")
 		},
-		fetch: func(token, endpoint string) (string, string) {
+		fetch: func(token, endpoint, path string) (string, string) {
 			dir := t.TempDir()
 			host := strings.TrimPrefix(f.url(), "https://")
 			hostname, _, _ := strings.Cut(host, ":")
@@ -428,10 +465,10 @@ func TestGoAccessRulesHoldAcrossKillsWithStockGo(t *testing.T) {
 			out, err := lifecycleClient(t, dir, token, []string{"HOME=" + dir, "GOENV=off", "GOWORK=off", "GOFLAGS=-modcacherw", "GOTOOLCHAIN=local", "GOTELEMETRY=off", "CGO_ENABLED=0",
 				"GOPROXY=" + f.url() + "/go/" + endpoint, "GONOPROXY=none", "GOPRIVATE=", "GOSUMDB=off", "GOVCS=*:off", "GOAUTH=netrc", "NETRC=" + netrc, "SSL_CERT_FILE=" + f.ca,
 				"GOMODCACHE=" + filepath.Join(dir, "modcache"), "GOPATH=" + filepath.Join(dir, "gopath"), "GOCACHE=" + filepath.Join(dir, "buildcache")},
-				goCLI, "mod", "download", module+"@v1.0.0")
+				goCLI, "mod", "download", path+"@v1.0.0")
 			if err != nil {
 				return "", out
 			}
-			return string(mustRead(t, filepath.Join(dir, "modcache", module+"@v1.0.0", "words.txt"))), out
-		}}.run(f, "go-access")
+			return string(mustRead(t, filepath.Join(dir, "modcache", escape(path)+"@v1.0.0", "words.txt"))), out
+		}}
 }

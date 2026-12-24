@@ -19,6 +19,7 @@ import (
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/consoleui"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"ctlplne.dev/cratectl/internal/vsix"
@@ -727,7 +728,7 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 
 // repositoryPath is the path a request reads or writes, so that a
 // path-selector grant can admit it: a generic or Maven path, or the one
-// package, project or image an npm, PyPI or OCI request names. Every other
+// package that an npm, PyPI, OCI, Go, Cargo or NuGet request names. Every other
 // route carries none.
 func repositoryPath(method string, parts []string) string {
 	switch {
@@ -740,6 +741,16 @@ func repositoryPath(method string, parts []string) string {
 		return ociRequestPath(parts[2])
 	case parts[0] == "pypi":
 		return pythonRequestPath(method, parts[2])
+	case parts[0] == "go":
+		// Every request for a module begins with its escaped path. The
+		// relayed checksum database is about any module and names none here.
+		if _, err := gomodule.ParseRequest(parts[2]); err == nil {
+			return parts[2]
+		}
+	case parts[0] == "cargo":
+		return cargoRequestPath(method, parts[2])
+	case parts[0] == "nuget":
+		return nugetRequestPath(method, parts[2])
 	}
 	return ""
 }
