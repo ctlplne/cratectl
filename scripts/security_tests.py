@@ -65,14 +65,17 @@ def run(found):
     for (package, tag), names in sorted(groups.items()):
         command = [os.environ.get('GO', 'go'), 'test', '-count=1', '-timeout=60m', '-json', '-run', '^(' + '|'.join(sorted(names)) + ')$']
         output = subprocess.run(command + (['-tags', tag] if tag else []) + [package], cwd=ROOT, stdout=subprocess.PIPE, text=True).stdout
-        outcomes = {}
+        outcomes, logs = {}, collections.defaultdict(list)
         for line in output.splitlines():
             event = json.loads(line) if line.startswith('{') else {}
             if event.get('Test') and event.get('Action') in ('pass', 'fail', 'skip'):
                 outcomes[event['Test']] = event['Action']
+            elif event.get('Action') == 'output':
+                logs[event.get('Test', '').split('/')[0]].append(event['Output'])
         for name in sorted(names):
             if outcomes.get(name) != 'pass':
                 problems.append(f'{package} {name}: {outcomes.get(name, "did not run")}')
+                print(''.join((logs[name] or logs[''])[-40:]), end='', flush=True)
         print(f'{package}{" (" + tag + ")" if tag else ""}: {sum(outcomes.get(n) == "pass" for n in names)} of {len(names)} passed', flush=True)
     return problems
 

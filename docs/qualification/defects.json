@@ -2694,6 +2694,16 @@
       "repair": "gRPC 1.83.2. CI scans every module, and the architecture check refuses one that is not scanned.",
       "replay": "evidence/2026-12-24/unscanned-modules-local.json",
       "limits": "Replayed on macOS only. CI has not run the new scans. All earlier candidates have this defect, f7d9d949 among them."
+    },
+    {
+      "id": "DEFECT.0266",
+      "summary": "The list of release stages named private repositories to members of the tenant who may not read them.",
+      "state": "repaired and replayed locally",
+      "candidate": "b98422c015fddb450d6b3a4db01b46aa949ffd7d",
+      "first_failure": "evidence/2026-12-24/security-tests-by-area-local.json",
+      "repair": "A caller sees only the targets whose two repositories it can read.",
+      "replay": "evidence/2026-12-24/security-tests-by-area-local.json",
+      "limits": "Replayed on macOS and in a Linux container. Native Linux CI has not run it. All earlier candidates with release stages have this defect, f7d9d949 among them."
     }
   ]
 }

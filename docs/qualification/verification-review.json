@@ -5260,6 +5260,12 @@
       "criterion": 3,
       "change": "A stock-client conformance check counts when it passed on Linux amd64 and arm64 and Go journeys that exercise the same server paths for the row ran plainly and under the race detector.",
       "reason": "The conformance suite drives the campaign's production binary as a separate process, as an operator runs it, so it never runs under the race detector; the campaign runs it once per architecture and its verifier requires exactly one conformance report each. Race coverage of the server paths comes from the Go journeys. Decisions logged before this amendment stand on the reasons recorded with them."
+    },
+    {
+      "on": "2026-12-24",
+      "criterion": 3,
+      "change": "A journey through a public registry may run up to three times within one test, if cratectl recorded a temporary failure of that registry during the failed attempt or a direct read of it kept failing. Each repeat is printed, and a review that cites the journey says so. Jobs and workflows still count at their first attempt only.",
+      "reason": "Each campaign runs 22 such journeys four times. A moment without an answer from one registry cost the candidate 6bdf64a7, in which 838 of 839 tests of that job passed. The repeats cannot hide another failure: anything else, a data race or a panic fails at once. Decisions logged before this amendment did not use it."
     }
   ],
   "latest_campaign": "evidence/2026-12-24/github-f7d9d94-exact-accepted.json"

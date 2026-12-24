@@ -8,11 +8,20 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-24 progress
 
-266 capabilities are verified at their recorded candidates, 178 are
+265 capabilities are verified at their recorded candidates, 179 are
 implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Security tests listed by area](evidence/2026-12-24/security-tests-by-area-local.json).** `make security` now runs
+  54 tests for the 12 areas the goal names. New ones try all 191 API
+  operations as outsiders, race refusals on two servers, and look for
+  credentials in logs and tables. They found that release stages named
+  private repositories to other members of the tenant (DEFECT.0266,
+  repaired), so RELEASE.STAGES is implementing again.
+- **[Campaign lost to a hiccup of the public Galaxy](evidence/2026-12-24/ci-6bdf64a-public-galaxy.json).** One of 839 tests
+  failed at `6bdf64a`. 22 public journeys are now repeated, at most twice
+  and visibly, if the public registry itself failed.
 - **[Vulnerable gRPC in the Terraform provider](evidence/2026-12-24/unscanned-modules-local.json).** CI scanned the
   main Go module only. The provider called four known vulnerabilities
   (DEFECT.0265). It is updated, and CI scans every module and lock file.

@@ -1,0 +1,21 @@
+{
+ "date": "2026-12-24",
+ "candidate": "6bdf64a75f5d133cd14a6608e575981fd24c6724",
+ "run_id": 51549732995,
+ "job": {
+  "plain amd64": 159340004472
+ },
+ "result": "838 of 839 server tests passed in the plain amd64 job, and so did every later suite of it. One failed, so the candidate cannot be accepted. The other 18 workflows passed.",
+ "failure": {
+  "test": "TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy",
+  "observed": "HTTP 502 with transient_upstream_failure recorded, where the test expects cratectl to refuse a storage redirect",
+  "cause": "galaxy.ansible.com did not answer properly for a moment. The test repeated an earlier request in such a case and not this one.",
+  "product_effect": "None. The proxy reported the failure of its source."
+ },
+ "earlier": "All four database jobs of the candidate before, 7879373b, passed: 829 server tests on arm64 and 838 on amd64, each plainly and with the race detector. Its only failure was DEFECT.0264.",
+ "repair": "22 journeys through public registries now share one rule. A failed journey is repeated, at most twice, only if cratectl recorded a temporary failure of the source during it or a direct read of the registry kept failing. Other failures, data races and panics fail at once. Each repeat is printed as REPEATED in the job log. docs/qualification/verification-review.md has the rule.",
+ "control": "A throwaway test with a recorded temporary failure was repeated once and passed. The same test without the record failed at the first attempt.",
+ "limits": [
+  "The rule covers these 22 journeys only. Other tests that reach the internet, for example to install a client, still fail at the first fault."
+ ]
+}

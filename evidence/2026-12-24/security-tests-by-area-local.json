@@ -1,0 +1,28 @@
+{
+ "date": "2026-12-24",
+ "candidate": "b98422c015fddb450d6b3a4db01b46aa949ffd7d",
+ "defect": "DEFECT.0266",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16.15; the first two tests also with the race detector, and in a new Linux arm64 container with PostgreSQL 16",
+ "list": "docs/qualification/security-tests.json names 54 tests over the 12 areas of GOAL section 18. Lint checks that they exist.",
+ "new_tests": [
+  "TestEveryDocumentedOperationRefusesOutsiders tries all 191 operations of api/openapi.yaml. No credential and a wrong one got 401 everywhere. Another tenant's administrator got the same answers for real objects as a third tenant for names that do not exist. A reader without a grant was refused 177 operations; the 13 for every member did not name the private repository; one is the public token exchange. The tenant's tables did not change.",
+  "TestRefusalsHoldAtOnceAcrossServersUnderLoad: twelve clients downloaded one file through two daemons. After a denial, a withdrawn grant and a revocation were answered, no later request was served. 2679 to 3138 downloads in a run.",
+  "Every journey that starts real daemons now looks for its credentials in all process logs and all tables when it ends. 78 of 80 such journeys passed and none found one. A control with two planted credentials found both."
+ ],
+ "failures": [
+  "TestSwiftSurviveDaemonRestartAndInterruptedPublication failed in its Xcode steps, as before, because Xcode on this workstation is not set up.",
+  "TestCASReclamationAfterMetadataRestoreKeepsNewerObjects failed because the new check opened a database that the test had already dropped. The check was corrected and the test passed."
+ ],
+ "found": {
+  "defect": "DEFECT.0266",
+  "what": "GET /api/v1/release-stages named the source and target repositories of every stage to each member of the tenant, private ones included.",
+  "exposure": "Names within one tenant. No content, and nothing across tenants.",
+  "repair": "A caller sees only the targets whose two repositories it can read."
+ },
+ "limits": [
+  "Native Linux CI has not run this.",
+  "The sweep uses the management API. The package protocols have their own journeys.",
+  "The credential check covers credentials that the fixtures issue, not passwords of upstreams or identity providers."
+ ],
+ "command": "make security on macOS: 47 of the 54 tests passed. Five failed because the shared development database of this workstation has schema 22, and passed on a database with schema 23. Two need Linux. The command failed, as it must."
+}
