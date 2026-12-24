@@ -1,0 +1,25 @@
+{
+ "date": "2026-12-24",
+ "candidate": "44a85fe79de3995ce059c7887d13788d69c3a08a",
+ "run_id": 51512040563,
+ "job": {
+  "race amd64": 159208514759
+ },
+ "result": "833 server tests passed with race on amd64 and one failed, so the candidate cannot be accepted. The arm64 job without race passed every suite, and the other 18 workflows passed. When this was written the amd64 job without race and the arm64 job with race were still running.",
+ "failure": {
+  "test": "TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer",
+  "observed": "api.github.com resolved to 127.0.0.2 for the whole five minutes the test waits.",
+  "cause": "Some GitHub-hosted runners send api.github.com through an outbound proxy of GitHub's own, listening on 127.0.0.2. Their DNS answers with that address for as long as the machine lives. Others describe it at https://github.com/actions/runner-images/issues/15583, first seen on 2026-12-08 and spreading since. The log of this job does not show the proxy itself; the address and the host match those reports. The failures of 2026-12-19 and at 7f5f991 had the same address.",
+  "product_effect": "None. cratectl refuses a loopback upstream that no operator approved, as it must.",
+  "earlier_repair": "Waiting for a public address, added in 9907b496, could never help on such a runner.",
+  "repair": "Only on a GitHub runner, and only when the host's one address is a loopback address, the test shows that cratectl refuses it, approves exactly that address with the operator setting for private upstreams, and shows that it is then reached. TLS still verifies api.github.com. The runner's DNS is not changed. Elsewhere a private answer still fails the test."
+ },
+ "replay": [
+  "In a new Linux arm64 container with api.github.com set to 127.0.0.2, a stand-in there passing connections to GitHub, and GITHUB_ACTIONS set, the journey passed with Composer 2.7.1. The refusal came first.",
+  "The journey passed with race on macOS, where the host has a public address."
+ ],
+ "also": "The Cargo access journey of access-journeys-local.json passed in the same container with cargo 1.100.0.",
+ "limits": [
+  "The stand-in passes connections through unchanged. GitHub's own proxy has not been met by the repaired test yet."
+ ]
+}

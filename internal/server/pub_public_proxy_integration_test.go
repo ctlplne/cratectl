@@ -7,10 +7,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -184,20 +186,47 @@ func TestPubProxyOfPubDevWithStockDart(t *testing.T) {
 	}
 }
 
-// awaitPublicHost waits until a public host has only public addresses here.
-// Twice a GitHub runner's resolver answered api.github.com with 127.0.0.2,
-// where the proxy rightly refuses to go (2026-12-19 and 2026-12-24). It fails
-// if that does not pass, because the journey needs the real host.
-func awaitPublicHost(t *testing.T, host string) {
+// awaitPublicHost waits until cratectl may reach a public host from here. Some
+// GitHub runners send api.github.com through GitHub's own outbound proxy: there
+// the name resolves to a loopback address (actions/runner-images#15583). On
+// such a runner this first proves that cratectl refuses the address, then
+// approves that one address as an operator behind such a proxy would. TLS still
+// verifies the public host. Anywhere else a private answer fails the test.
+func awaitPublicHost(t *testing.T, s *Server, host string) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Minute); ; time.Sleep(10 * time.Second) {
 		addresses, err := net.DefaultResolver.LookupNetIP(t.Context(), "ip", host)
-		public := err == nil && len(addresses) > 0
+		public, loopback := err == nil && len(addresses) > 0, err == nil && len(addresses) == 1
 		for _, address := range addresses {
 			address = address.Unmap()
 			public = public && address.IsGlobalUnicast() && !address.IsPrivate()
+			loopback = loopback && address.IsLoopback()
 		}
 		if public {
+			return
+		}
+		if loopback && os.Getenv("GITHUB_ACTIONS") == "true" {
+			address := addresses[0].Unmap()
+			reach := func(approved ...string) error {
+				endpoint, err := upstream.New(upstream.Config{URL: "https://" + host + "/", Networks: []string{"0.0.0.0/0", "::/0"}}, "", approved...)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer endpoint.Close()
+				response, err := deliveryFetch(t.Context(), []*upstream.Endpoint{endpoint}, "https://"+host+"/", nil)
+				if err == nil {
+					response.Body.Close()
+				}
+				return err
+			}
+			if err := reach(s.PrivateUpstreamNetworks...); !errors.Is(err, upstream.ErrDestination) {
+				t.Fatal("cratectl did not refuse an unapproved loopback address of", host, address, err)
+			}
+			s.PrivateUpstreamNetworks = append(s.PrivateUpstreamNetworks, netip.PrefixFrom(address, address.BitLen()).String())
+			if err := reach(s.PrivateUpstreamNetworks...); err != nil {
+				t.Fatal("cratectl did not reach", host, "through this runner's own proxy at", address, err)
+			}
+			t.Log("this runner sends", host, "through its own proxy; approved only", address)
 			return
 		}
 		if time.Now().After(deadline) {

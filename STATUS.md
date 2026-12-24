@@ -13,13 +13,18 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Campaign lost to a GitHub runner's own proxy](evidence/2026-12-24/ci-44a85fe-runner-proxy.json).** One of
+  834 race tests failed at `44a85fe` on amd64. Some runners now send
+  api.github.com through a proxy at 127.0.0.2, which cratectl rightly
+  refuses until an operator approves it. The test now does so there.
 - **[npm search reaches the upstream](evidence/2026-12-24/npm-upstream-search-local.json).** `npm search` through a
   proxy found only what somebody had fetched. A proxy can now pass searches
   on, and shows only what it would serve. Passed on macOS and in a Linux
   container.
 - **[Access rules with Maven, ORAS and Cargo](evidence/2026-12-24/access-journeys-local.json).** One journey takes
   each client through grants, groups, tenants, denials and revoked
-  credentials across killed daemons. Maven and ORAS passed on Linux too.
+  credentials across killed daemons. Passed on macOS and in a Linux
+  container.
 - **[Every parser is fuzzed](evidence/2026-12-24/fuzz-every-parser-local.json).** 34 packages that read untrusted
   archives and metadata had no fuzz target. All have one now, with four
   more for signatures, paths, inventories and requests. No product defect
