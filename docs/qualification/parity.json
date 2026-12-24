@@ -32511,9 +32511,10 @@
       "candidate": "5429b9a2c374839fefa47ac841efcb426f3064d0",
       "evidence": [
         "evidence/2026-11-18/terraform-provider-5429b9a-native.json",
-        "evidence/2026-11-18/github-3639a74-terraform-provider-native.json"
+        "evidence/2026-11-18/github-3639a74-terraform-provider-native.json",
+        "evidence/2026-12-24/unscanned-modules-local.json"
       ],
-      "limits": "Both stock clients pass nine scoped checks on macOS ARM64 and both native Linux architectures with real PostgreSQL 16.15 and trusted TLS. Hosted repository create, import and drift are covered. Repository retirement and configuration changes require explicit operator reconciliation. Additional resources and provider distribution remain open.",
+      "limits": "Both stock clients pass nine scoped checks on macOS ARM64 and both native Linux architectures with real PostgreSQL 16.15 and trusted TLS. Hosted repository create, import and drift are covered. Repository retirement and configuration changes require explicit operator reconciliation. Additional resources and provider distribution remain open. The provider's gRPC library was updated on 2026-12-24 (DEFECT.0265); stock Terraform and OpenTofu passed again locally.",
       "next_action": "Extend the provider to revision-checked operational resources and qualify distribution."
     },
     {
@@ -32743,9 +32744,11 @@
       ],
       "state": "implementing",
       "candidate": null,
-      "evidence": [],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "evidence": [
+        "evidence/2026-12-24/unscanned-modules-local.json"
+      ],
+      "limits": "Each campaign runs the main module's unit tests on Linux amd64, Linux arm64 and macOS arm64. Until 897ec811 CI never ran those of the MCP server, and ran those of the Terraform provider on Linux only.",
+      "next_action": "Review at the first accepted campaign that includes 897ec811.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -32810,8 +32813,8 @@
         "evidence/2026-11-07/github-badb85b-owned-port-first-failure.json",
         "evidence/2026-11-07/owned-ci-ports-development.json"
       ],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign runs all integration tests on both Linux architectures against real PostgreSQL and stock clients, plainly and with the race detector. DEFECT.0122, a rare failure of the durable jobs suite, has no known cause.",
+      "next_action": "Settle DEFECT.0122 and list the storage backends that the tests use, then review at an accepted campaign.",
       "fixture_cleanup_validation": {
         "source": "e111dbbaee435e08d238c5449213d03defeb67ee",
         "evidence": "evidence/2026-10-31/timing-helper-cleanup-checkpoint.json",
@@ -32888,10 +32891,11 @@
       "candidate": null,
       "evidence": [
         "evidence/2026-11-07/github-badb85b-owned-port-first-failure.json",
-        "evidence/2026-11-07/owned-ci-ports-development.json"
+        "evidence/2026-11-07/owned-ci-ports-development.json",
+        "evidence/2026-12-24/unscanned-modules-local.json"
       ],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign runs the main module's unit tests with the race detector on Linux amd64, Linux arm64 and macOS arm64, and all integration tests with it on both Linux architectures. The MCP server's tests joined at 897ec811.",
+      "next_action": "Review at the first accepted campaign that includes 897ec811.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33022,8 +33026,8 @@
       "state": "implementing",
       "candidate": null,
       "evidence": [],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign runs the console's browser workflows and accessibility checks with Chromium on Linux amd64. No other browser and no other platform runs them.",
+      "next_action": "Run the workflows on arm64 and with a second browser engine, then review.",
       "fixture_cleanup_validation": {
         "source": "e111dbbaee435e08d238c5449213d03defeb67ee",
         "evidence": "evidence/2026-10-31/timing-helper-cleanup-checkpoint.json",
@@ -33090,8 +33094,8 @@
       "state": "implementing",
       "candidate": null,
       "evidence": [],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign runs the stock-client suite on both Linux architectures. It starts its own installation from a source checkout.",
+      "next_action": "GOAL section 18 asks for a versioned suite that independent users and plugin authors can run. Let it run against an existing installation, give it a version and document it.",
       "fixture_cleanup_validation": {
         "source": "e111dbbaee435e08d238c5449213d03defeb67ee",
         "evidence": "evidence/2026-10-31/timing-helper-cleanup-checkpoint.json",
@@ -33163,8 +33167,8 @@
       "state": "implementing",
       "candidate": null,
       "evidence": [],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "make security fails on purpose. Tests of the areas named in GOAL section 18 are spread over the unit, integration and conformance suites, and no list shows that each area is covered.",
+      "next_action": "List the tests for each area of GOAL section 18, write the missing ones, and let make security run them.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33226,10 +33230,11 @@
       "state": "implementing",
       "candidate": null,
       "evidence": [
-        "evidence/2026-12-16/candidate-scan-provenance-bd81213-local.json"
+        "evidence/2026-12-16/candidate-scan-provenance-bd81213-local.json",
+        "evidence/2026-12-24/unscanned-modules-local.json"
       ],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign scans the main Go module and its binaries with govulncheck, audits the console's npm packages and scans both Linux candidates with osv-scanner. The Terraform provider and the MCP server were not scanned until 897ec811, which found DEFECT.0265.",
+      "next_action": "Review at the first accepted campaign that includes 897ec811.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33291,8 +33296,8 @@
       "state": "implementing",
       "candidate": null,
       "evidence": [],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign scans the tree and the complete history with Gitleaks 8.30.1, and shows with synthetic secrets that the project's narrow exceptions still catch real ones. The scan reads source only, so one platform is enough.",
+      "next_action": "Review at the next accepted campaign.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33559,8 +33564,8 @@
         "evidence/2026-11-07/owned-ci-ports-development.json",
         "evidence/2026-11-18/github-08436af-linux-install-native-amd64.json"
       ],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign builds and runs the unit, integration, stock-client, installation, upgrade and browser suites on this platform.",
+      "next_action": "List what GOAL requires of the platform beyond those suites, such as packaged installs and recovery, and qualify it.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33634,8 +33639,8 @@
         "evidence/2026-11-18/linux-install-08436af-arm64-local.json",
         "evidence/2026-11-18/github-08436af-linux-install-native.json"
       ],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign builds and runs the unit, integration, stock-client, installation and upgrade suites on this platform. The browser suite does not run on it, nor do journeys whose stock tools have no arm64 build.",
+      "next_action": "List what GOAL requires of the platform beyond those suites, such as packaged installs and recovery, and qualify it.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33706,8 +33711,8 @@
       "state": "implementing",
       "candidate": null,
       "evidence": [],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "limits": "Each campaign builds and runs the unit tests, lint and fuzz targets on macOS arm64. Integration tests and stock clients run on macOS only locally, apart from the CocoaPods and Swift workflow.",
+      "next_action": "Run the installation and the main stock clients on a macOS runner.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",

@@ -2684,6 +2684,16 @@
       "repair": "The group's own state answers, as before, and no upstream is asked.",
       "replay": "evidence/2026-12-24/ci-7879373-npm-group-search.json",
       "limits": "Replayed on macOS and in a Linux container. Native Linux CI has not run it. Only 7beae651 to 7879373b have this defect. No accepted candidate has it."
+    },
+    {
+      "id": "DEFECT.0265",
+      "summary": "The Terraform provider called four known vulnerabilities of gRPC 1.79.2, and no scan covered its module.",
+      "state": "repaired and replayed locally",
+      "candidate": "897ec811edaea4cd738056392f41116b6cfed975",
+      "first_failure": "evidence/2026-12-24/unscanned-modules-local.json",
+      "repair": "gRPC 1.83.2. CI scans every module, and the architecture check refuses one that is not scanned.",
+      "replay": "evidence/2026-12-24/unscanned-modules-local.json",
+      "limits": "Replayed on macOS only. CI has not run the new scans. All earlier candidates have this defect, f7d9d949 among them."
     }
   ]
 }

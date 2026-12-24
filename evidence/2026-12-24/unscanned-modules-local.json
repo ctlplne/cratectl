@@ -1,0 +1,31 @@
+{
+ "date": "2026-12-24",
+ "candidate": "897ec811edaea4cd738056392f41116b6cfed975",
+ "defect": "DEFECT.0265",
+ "platform": "macOS 27.2 arm64, Go 1.27.5, govulncheck 1.11.0 with the database of 2026-12-16",
+ "found": {
+  "module": "integrations/terraform, the Terraform and OpenTofu provider",
+  "library": "google.golang.org/grpc v1.79.2",
+  "called": [
+   "GO-2026-4762",
+   "GO-2026-6061",
+   "GO-2026-6348",
+   "GO-2026-6443"
+  ],
+  "required_only": [
+   "GO-2026-6441"
+  ],
+  "exposure": "Terraform starts the provider and talks to it over a private local gRPC connection. No network service of cratectl uses this library, and cratectld, cratectl and the MCP server were not affected."
+ },
+ "cause": "CI scanned the main Go module and its two binaries. The provider and the MCP server are modules of their own, and nothing scanned them or two npm lock files. The MCP server's unit tests were never run in CI either.",
+ "repair": "The provider uses gRPC v1.83.2. CI scans all three modules and four binaries, prints the age of the database, audits three npm lock files and runs the unit tests of all three modules. Dependabot follows them all. The architecture check refuses a module or lock file that is not scanned and followed.",
+ "replay": [
+  "No known vulnerabilities in the three modules' sources and the provider and MCP binaries.",
+  "Stock Terraform 1.17.2 and OpenTofu 1.13.9 each passed 9 provider checks at this commit, with 21 repository checks.",
+  "The unit tests of the provider and, with race, of the MCP server passed."
+ ],
+ "limits": [
+  "CI has not run the changed steps.",
+  "scripts/ci/vsce, which only installs a test client in CI, has two moderate advisories about minimatch. The audit fails from high severity."
+ ]
+}

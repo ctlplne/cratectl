@@ -13,6 +13,9 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Vulnerable gRPC in the Terraform provider](evidence/2026-12-24/unscanned-modules-local.json).** CI scanned the
+  main Go module only. The provider called four known vulnerabilities
+  (DEFECT.0265). It is updated, and CI scans every module and lock file.
 - **[cargo search reaches the upstream](evidence/2026-12-24/cargo-upstream-search-local.json).** A Cargo proxy can
   now pass searches on, as npm proxies can. A group shows each crate as a
   download would get it. Passed on macOS and in a Linux container.
