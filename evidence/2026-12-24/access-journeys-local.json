@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15, with the race detector; Maven and ORAS also in a new Linux arm64 container with PostgreSQL 16, without it",
+  "clients": {
+    "Maven": "3.10.0",
+    "JDK": "21.0.13 (21.0.13.1 on Linux)",
+    "ORAS": "1.3.6",
+    "Cargo": "1.100.0"
+  },
+  "journeys": [
+    "TestMavenAccessRulesHoldAcrossKillsWithStockMaven",
+    "TestOCIAccessRulesHoldAcrossKillsWithStockORAS",
+    "TestCargoAccessRulesHoldAcrossKillsWithStockCargo"
+  ],
+  "rules": [
+    "A reader and a stranger could not publish, and nothing of their attempts was served.",
+    "A stranger was refused by the repository and by a group that anybody in the tenant may open.",
+    "Two tenants used the same repository, name and version, and each client got its own tenant's bytes throughout.",
+    "A denied version was refused through both, also after the daemon was killed, and returned once allowed.",
+    "A withdrawn grant refused the reader through both, also after a kill, and a new grant let it in again.",
+    "A revoked credential was refused at once and after another kill, while the writer and the other tenant went on."
+  ],
+  "limits": [
+    "Native Linux CI has not run this, and Cargo has not run on Linux.",
+    "The container used Ubuntu's build of the JDK.",
+    "Other Maven clients are covered by the native JVM client workflow, not here."
+  ]
+}

@@ -13,6 +13,9 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Access rules with Maven, ORAS and Cargo](evidence/2026-12-24/access-journeys-local.json).** One journey takes
+  each client through grants, groups, tenants, denials and revoked
+  credentials across killed daemons. Maven and ORAS passed on Linux too.
 - **[Every parser is fuzzed](evidence/2026-12-24/fuzz-every-parser-local.json).** 34 packages that read untrusted
   archives and metadata had no fuzz target. All have one now, with four
   more for signatures, paths, inventories and requests. No product defect
