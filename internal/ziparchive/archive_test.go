@@ -107,7 +107,7 @@ func TestArchiveFileCeilingAndBudgetErrors(t *testing.T) {
 	for name, change := range map[string]func(*Limits){
 		"files":      func(l *Limits) { l.Files = 100 },
 		"compressed": func(l *Limits) { l.CompressedBytes = 1000 },
-		"directory":  func(l *Limits) { l.DirectoryBytes = 1000 },
+		"directory":  func(l *Limits) { l.ManyFiles, l.DirectoryBytes = true, 1000 },
 	} {
 		if _, err := inspect(change); !errors.Is(err, ErrBudget) || !errors.Is(err, ErrArchive) {
 			t.Error(name, "is not reported as a budget", err)
