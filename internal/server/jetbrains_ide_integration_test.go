@@ -8,13 +8,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -83,51 +88,36 @@ func jetBrainsIDE(t *testing.T) ideFiles {
 	return ideFiles{filepath.Join(home, names.info), filepath.Join(home, names.keytool), filepath.Join(home, names.options), filepath.Join(home, names.launcher)}
 }
 
-func installJetBrainsPlugins(t *testing.T, mode string) {
-	const origin = "https://127.0.0.1:38443"
-	const source = "private"
-	feed := source
-	if mode == "group" {
-		feed = "gallery"
-	}
-	prefix := "/jetbrains/" + feed + "/"
-	const baseID = "dev.cratectl.base"
-	const appID = "dev.cratectl.editor"
+// jetBrainsClient is a stock headless IDE that trusts only the test gateway
+// and shows it a certificate made for this test. The gateway accepts no other.
+type jetBrainsClient struct {
+	t              *testing.T
+	ctx            context.Context
+	idea           ideFiles
+	home, password string
+	env            []string
+	gateway        *http.Server
+}
+
+func newJetBrainsClient(t *testing.T, ctx context.Context) *jetBrainsClient {
+	t.Helper()
 	home := t.TempDir()
-	idea := jetBrainsIDE(t)
-	read := func(file string) []byte {
-		t.Helper()
-		b, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return b
-	}
+	c := &jetBrainsClient{t: t, ctx: ctx, idea: jetBrainsIDE(t), home: home,
+		env: []string{"HOME=" + home, "CFFIXED_USER_HOME=" + home, "TMPDIR=" + home, "XDG_CONFIG_HOME=" + home + "/xdg", "XDG_CACHE_HOME=" + home + "/cache", "PATH=/usr/bin:/bin", "LANG=en_US.UTF-8", "SHELL=/bin/sh"}}
 	var info struct{ Version, BuildNumber, ProductCode string }
-	if err := json.Unmarshal(read(idea.info), &info); err != nil || info.ProductCode != "IC" {
+	if err := json.Unmarshal(mustRead(t, c.idea.info), &info); err != nil || info.ProductCode != "IC" {
 		t.Fatal("IntelliJ Community required", err)
 	}
 	t.Log("IntelliJ Community", info.Version, info.BuildNumber)
-	private := func(name string, raw []byte) string {
-		t.Helper()
-		path := filepath.Join(home, name)
-		if err := os.WriteFile(path, raw, 0600); err != nil {
-			t.Fatal(err)
-		}
-		return path
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Second)
-	defer cancel()
-	env := []string{"HOME=" + home, "CFFIXED_USER_HOME=" + home, "TMPDIR=" + home, "XDG_CONFIG_HOME=" + home + "/xdg", "XDG_CACHE_HOME=" + home + "/cache", "PATH=/usr/bin:/bin", "LANG=en_US.UTF-8", "SHELL=/bin/sh"}
-	password, err := crypt.Token()
-	if err != nil {
+	var err error
+	if c.password, err = crypt.Token(); err != nil {
 		t.Fatal(err)
 	}
-	passfile := private("test.pass", []byte(password+"\n"))
+	passfile := lifecycleFile(t, home, "test.pass", []byte(c.password+"\n"))
 	keytool := func(args ...string) {
 		t.Helper()
-		command := exec.CommandContext(ctx, idea.keytool, append(args, "-storepass:file", passfile, "-storetype", "PKCS12")...)
-		command.Dir, command.Env = home, env
+		command := exec.CommandContext(ctx, c.idea.keytool, append(args, "-storepass:file", passfile, "-storetype", "PKCS12")...)
+		command.Dir, command.Env = home, c.env
 		if err := command.Run(); err != nil {
 			t.Fatal("client TLS setup", args[0], err)
 		}
@@ -138,11 +128,143 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	}
 	keytool("-genkeypair", "-alias", "gallery", "-dname", "CN=cratectl-test-reader", "-keyalg", "EC", "-validity", "1", "-ext", "EKU=clientAuth", "-keystore", "caller.p12")
 	keytool("-exportcert", "-rfc", "-alias", "gallery", "-keystore", "caller.p12", "-file", "caller.pem")
-	keytool("-importcert", "-noprompt", "-alias", "registry", "-keystore", "trust.p12", "-file", private("gallery-ca.pem", []byte(cert.CA)))
-	config, err := crypt.GalleryFixtureTLS(cert, read(filepath.Join(home, "caller.pem")))
+	keytool("-importcert", "-noprompt", "-alias", "registry", "-keystore", "trust.p12", "-file", lifecycleFile(t, home, "gallery-ca.pem", []byte(cert.CA)))
+	config, err := crypt.GalleryFixtureTLS(cert, mustRead(t, filepath.Join(home, "caller.pem")))
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.gateway = &http.Server{TLSConfig: config, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, ErrorLog: log.New(io.Discard, "", 0)}
+	return c
+}
+
+// install runs the IDE's own installPlugins command with everything the IDE
+// keeps in the profile directory.
+func (c *jetBrainsClient) install(profile, feed string, ids ...string) ([]byte, error) {
+	c.t.Helper()
+	opts := []string{
+		"-Duser.home=" + profile, "-Djava.io.tmpdir=" + profile, "-Djava.awt.headless=true", "-Didea.config.path=" + profile + "/config", "-Didea.system.path=" + profile + "/system",
+		"-Didea.plugins.path=" + profile + "/plugins", "-Didea.log.path=" + profile + "/log", "-Didea.updates.enabled=false", "-Didea.plugins.host=https://127.0.0.1:38443/marketplace",
+		"-Didea.headless.enable.statistics=false", "-Didea.fatal.error.notification=disabled",
+		"-Dhttps.proxyHost=127.0.0.1", "-Dhttps.proxyPort=38443", "-Dhttp.proxyHost=127.0.0.1", "-Dhttp.proxyPort=38443", "-Dhttp.nonProxyHosts=127.0.0.1|localhost",
+		"-Djavax.net.ssl.trustStore=" + c.home + "/trust.p12", "-Djavax.net.ssl.trustStorePassword=" + c.password,
+		"-Djavax.net.ssl.keyStore=" + c.home + "/caller.p12", "-Djavax.net.ssl.keyStorePassword=" + c.password,
+		"-XX:-HeapDumpOnOutOfMemoryError", "-Xmx1024m",
+	}
+	vm := lifecycleFile(c.t, profile, "client.vmoptions", []byte(string(mustRead(c.t, c.idea.options))+"\n"+strings.Join(opts, "\n")+"\n"))
+	cmd := exec.CommandContext(c.ctx, c.idea.launcher, append(append([]string{"installPlugins"}, ids...), feed)...)
+	cmd.Env, cmd.Dir = append(slices.Clone(c.env), "IDEA_VM_OPTIONS="+vm), profile
+	cmd.WaitDelay = 5 * time.Second
+	diagnostic := new(ideDiagnostic)
+	cmd.Stdout, cmd.Stderr = diagnostic, diagnostic
+	err := cmd.Run()
+	return diagnostic.buf.Bytes(), err
+}
+
+// The IDE has no setting for a registry credential, so it reaches cratectld
+// through a gateway that knows who sits at it and adds that person's
+// credential. Everything else goes to the daemon itself.
+func TestJetBrainsIDEAccessRulesHoldAcrossKills(t *testing.T) {
+	const origin = "https://127.0.0.1:38443"
+	const id = "dev.cratectl.words"
+	const plugin = "plugins/" + id + "/1.0.0.jar"
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Minute)
+	defer cancel()
+	client := newJetBrainsClient(t, ctx)
+	f := newReclaimProcesses(t, "jetbrains-access")
+	free, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	listen := free.Addr().String()
+	free.Close()
+	var mu sync.Mutex
+	person, answers := "", map[string]int{}
+	proxy := &httputil.ReverseProxy{ErrorLog: log.New(io.Discard, "", 0),
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(&url.URL{Scheme: "https", Host: listen})
+			mu.Lock()
+			defer mu.Unlock()
+			r.Out.Header.Set("Authorization", "Bearer "+person)
+		},
+		ModifyResponse: func(r *http.Response) error {
+			mu.Lock()
+			defer mu.Unlock()
+			answers[r.Request.URL.Path] = r.StatusCode
+			return nil
+		}}
+	gateway := client.gateway
+	gateway.Handler = proxy
+	ln, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan error, 1)
+	go func() { stopped <- gateway.ServeTLS(ln, "", "") }()
+	defer func() { gateway.Close(); <-stopped }()
+	accessJourney{format: "jetbrains", governs: func(path string) bool { return path == plugin },
+		serve: func(label string) *exec.Cmd {
+			daemon := f.serveTLSOn(label, listen, origin)
+			// The gateway verifies the daemon's own certificate.
+			mu.Lock()
+			defer mu.Unlock()
+			proxy.Transport = f.client(0).Transport
+			return daemon
+		},
+		publish: func(token, repo, text string) (string, error) {
+			dir := t.TempDir()
+			jar := lifecycleFile(t, dir, "plugin.jar", zipJar(t, "META-INF/plugin.xml", `<idea-plugin><id>`+id+`</id><name>Owned words</name><version>1.0.0</version><vendor>cratectl</vendor>`+
+				`<description>`+text+`</description><idea-version since-build="241"/><depends>com.intellij.modules.platform</depends></idea-plugin>`))
+			header := lifecycleFile(t, dir, "header", []byte("Authorization: Bearer "+token+"\n"))
+			return lifecycleClient(t, dir, token, nil, curl, "--disable", "--silent", "--show-error", "--fail-with-body", "--cacert", f.ca, "--header", "@"+header, "--upload-file", jar, f.url()+"/jetbrains/"+repo+"/"+plugin)
+		},
+		fetch: func(token, endpoint string) (string, string) {
+			mu.Lock()
+			person, answers = token, map[string]int{}
+			mu.Unlock()
+			profile := t.TempDir()
+			feed := "/jetbrains/" + endpoint + "/updatePlugins.xml"
+			_, err := client.install(profile, origin+feed, id)
+			mu.Lock()
+			defer mu.Unlock()
+			seen := fmt.Sprint("the gateway saw ", answers, "; the IDE ended with ", err)
+			if answers[feed] == 0 {
+				t.Fatal("the IDE did not read its plugin list: ", seen)
+			}
+			installed, _ := filepath.Glob(filepath.Join(profile, "plugins", "*.jar"))
+			if len(installed) == 0 {
+				if err == nil {
+					t.Fatal("the IDE reported success without the plugin: ", seen)
+				}
+				return "", seen
+			}
+			descriptor, readErr := zipMemberText(mustRead(t, installed[0]), "META-INF/plugin.xml")
+			if err != nil || readErr != nil || len(installed) != 1 {
+				t.Fatal("installed plugin", installed, readErr, seen)
+			}
+			_, text, _ := strings.Cut(descriptor, "<description>")
+			text, _, _ = strings.Cut(text, "</description>")
+			return text, seen
+		}}.run(f, "jetbrains-access")
+}
+
+func installJetBrainsPlugins(t *testing.T, mode string) {
+	const origin = "https://127.0.0.1:38443"
+	const source = "private"
+	feed := source
+	if mode == "group" {
+		feed = "gallery"
+	}
+	prefix := "/jetbrains/" + feed + "/"
+	const baseID = "dev.cratectl.base"
+	const appID = "dev.cratectl.editor"
+	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Second)
+	defer cancel()
+	client := newJetBrainsClient(t, ctx)
+	home := client.home
 
 	p, done := newReplicationPairOn(t, "gallery-copy", true, mode == "proxy")
 	stop := sync.OnceFunc(done)
@@ -203,22 +325,22 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	var truncated atomic.Int32
 	interrupt := mode == "interrupted"
 	requests := map[string]int{}
-	gateway := &http.Server{TLSConfig: config, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, ErrorLog: log.New(io.Discard, "", 0),
-		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			path, ok := strings.CutPrefix(r.URL.Path, prefix)
-			if !ok || (path != "updatePlugins.xml" && files[path] == nil) || r.Method != "GET" && r.Method != "HEAD" {
-				w.WriteHeader(403)
-				return
-			}
-			mu.Lock()
-			requests[path]++
-			if interrupt && path == app {
-				w = &interruptedPluginResponse{ResponseWriter: w, remaining: len(files[path]) / 2, truncated: &truncated}
-			}
-			mu.Unlock()
-			r.Header.Set("Authorization", "Bearer "+reader)
-			s.ServeHTTP(w, r)
-		})}
+	gateway := client.gateway
+	gateway.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, ok := strings.CutPrefix(r.URL.Path, prefix)
+		if !ok || (path != "updatePlugins.xml" && files[path] == nil) || r.Method != "GET" && r.Method != "HEAD" {
+			w.WriteHeader(403)
+			return
+		}
+		mu.Lock()
+		requests[path]++
+		if interrupt && path == app {
+			w = &interruptedPluginResponse{ResponseWriter: w, remaining: len(files[path]) / 2, truncated: &truncated}
+		}
+		mu.Unlock()
+		r.Header.Set("Authorization", "Bearer "+reader)
+		s.ServeHTTP(w, r)
+	})
 	ln, err := testnet.ListenOwned()
 	if err != nil {
 		t.Fatal(err)
@@ -226,26 +348,8 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	stopped := make(chan error, 1)
 	go func() { stopped <- gateway.ServeTLS(ln, "", "") }()
 	defer func() { gateway.Close(); <-stopped }()
-	baseVM := string(read(idea.options))
-	opts := []string{
-		"-Duser.home=" + home, "-Djava.io.tmpdir=" + home, "-Djava.awt.headless=true", "-Didea.config.path=" + home + "/config", "-Didea.system.path=" + home + "/system",
-		"-Didea.plugins.path=" + home + "/plugins", "-Didea.log.path=" + home + "/log", "-Didea.updates.enabled=false", "-Didea.plugins.host=" + origin + "/marketplace",
-		"-Didea.headless.enable.statistics=false", "-Didea.fatal.error.notification=disabled",
-		"-Dhttps.proxyHost=127.0.0.1", "-Dhttps.proxyPort=38443", "-Dhttp.proxyHost=127.0.0.1", "-Dhttp.proxyPort=38443", "-Dhttp.nonProxyHosts=127.0.0.1|localhost",
-		"-Djavax.net.ssl.trustStore=" + home + "/trust.p12", "-Djavax.net.ssl.trustStorePassword=" + password,
-		"-Djavax.net.ssl.keyStore=" + home + "/caller.p12", "-Djavax.net.ssl.keyStorePassword=" + password,
-		"-XX:-HeapDumpOnOutOfMemoryError", "-Xmx1024m",
-	}
-	vm := private("client.vmoptions", []byte(baseVM+"\n"+strings.Join(opts, "\n")+"\n"))
 	install := func(ids ...string) ([]byte, error) {
-		args := append([]string{"installPlugins"}, ids...)
-		cmd := exec.CommandContext(ctx, idea.launcher, append(args, origin+prefix+"updatePlugins.xml")...)
-		cmd.Env, cmd.Dir = append(env, "IDEA_VM_OPTIONS="+vm), home
-		cmd.WaitDelay = 5 * time.Second
-		diagnostic := new(ideDiagnostic)
-		cmd.Stdout, cmd.Stderr = diagnostic, diagnostic
-		err := cmd.Run()
-		return diagnostic.buf.Bytes(), err
+		return client.install(home, origin+prefix+"updatePlugins.xml", ids...)
 	}
 	if interrupt {
 		_, first := install(appID)
@@ -306,7 +410,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 			return err
 		}
 		if entry.Type().IsRegular() && strings.HasSuffix(path, ".jar") {
-			file := read(path)
+			file := mustRead(t, path)
 			for name, want := range wanted {
 				if bytes.Equal(file, want) {
 					delete(wanted, name)

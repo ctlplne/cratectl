@@ -65,10 +65,11 @@ func (c *jfPluginClient) run(input string, args ...string) {
 	c.execute(input, false, args...)
 }
 
-func (c *jfPluginClient) execute(input string, expectMissingEvidence bool, args ...string) {
-	t := c.t
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
+// attempt runs the CLI and returns its bounded output, which may hold
+// credentials and must not be logged as it is.
+func (c *jfPluginClient) attempt(input string, args ...string) (string, error) {
+	c.t.Helper()
+	ctx, cancel := context.WithTimeout(c.t.Context(), 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.cli, args...)
 	cmd.Dir, cmd.Env = c.home, c.env
@@ -79,8 +80,15 @@ func (c *jfPluginClient) execute(input string, expectMissingEvidence bool, args 
 	out := new(jfOutput)
 	cmd.Stdout, cmd.Stderr = out, out
 	err := cmd.Run()
+	return out.buf.String(), err
+}
+
+func (c *jfPluginClient) execute(input string, expectMissingEvidence bool, args ...string) {
+	t := c.t
+	t.Helper()
+	out, err := c.attempt(input, args...)
 	if expectMissingEvidence {
-		if err != nil && strings.Contains(strings.ToLower(out.buf.String()), "evidence verification failed") {
+		if err != nil && strings.Contains(strings.ToLower(out), "evidence verification failed") {
 			return
 		}
 		if err == nil {
@@ -90,7 +98,7 @@ func (c *jfPluginClient) execute(input string, expectMissingEvidence bool, args 
 	if err != nil {
 		// Never emit command output, URLs with userinfo, or client config.
 		for _, term := range []string{"401", "403", "404", "400", "503", "evidence", "download", "marketplace", "AQL", "unexpected", "repository", "upload", "not found", "X509", "version", "harness", "flag", "project", "target", "path"} {
-			if strings.Contains(out.buf.String(), term) {
+			if strings.Contains(out, term) {
 				t.Log("client diagnostic", term)
 			}
 		}
@@ -99,6 +107,12 @@ func (c *jfPluginClient) execute(input string, expectMissingEvidence bool, args 
 }
 
 func (c *jfPluginClient) publish(repo, name, version string) {
+	c.t.Helper()
+	c.run("", c.publication(repo, name, version, name+" "+version+"\n")...)
+}
+
+// publication writes an inert plugin and returns the arguments that publish it.
+func (c *jfPluginClient) publication(repo, name, version, readme string) []string {
 	t := c.t
 	t.Helper()
 	path := filepath.Join(c.home, name+"-"+version)
@@ -106,10 +120,35 @@ func (c *jfPluginClient) publish(repo, name, version string) {
 		t.Fatal(err)
 	}
 	data, err := json.Marshal(map[string]any{"name": name, "version": version, "description": "Cratectl private sample", "author": map[string]string{"name": "cratectl"}})
-	if err != nil || os.WriteFile(filepath.Join(path, ".claude-plugin", "plugin.json"), data, 0600) != nil || os.WriteFile(filepath.Join(path, "README.md"), []byte(name+" "+version+"\n"), 0600) != nil {
+	if err != nil || os.WriteFile(filepath.Join(path, ".claude-plugin", "plugin.json"), data, 0600) != nil || os.WriteFile(filepath.Join(path, "README.md"), []byte(readme), 0600) != nil {
 		t.Fatal("inert package", err)
 	}
-	c.run("", "agent", "plugins", "publish", path, "--repo="+repo, "--version="+version, "--server-id=cratectl-plugins")
+	return []string{"agent", "plugins", "publish", path, "--repo=" + repo, "--version=" + version, "--server-id=cratectl-plugins"}
+}
+
+func TestJFPluginAccessRulesHoldAcrossKills(t *testing.T) {
+	const name = "cratectl-words"
+	const archive = name + "/1.0.0/" + name + "-1.0.0.zip"
+	f := newReclaimProcesses(t, "plugin-access")
+	accessJourney{format: store.AgentPluginsFormat, governs: func(path string) bool { return path == archive },
+		publish: func(token, repo, text string) (string, error) {
+			client := newJFPluginClient(t, f.url(), f.ca, token)
+			out, err := client.attempt("", client.publication(repo, name, "1.0.0", text)...)
+			return strings.ReplaceAll(out, token, "[redacted]"), err
+		},
+		fetch: func(token, endpoint string) (string, string) {
+			client := newJFPluginClient(t, f.url(), f.ca, token)
+			out, err := client.attempt("", "rt", "dl", endpoint+"/"+archive, client.home+"/got/", "--flat=true", "--fail-no-op", "--server-id=cratectl-plugins")
+			out = strings.ReplaceAll(out, token, "[redacted]")
+			if err != nil {
+				return "", out
+			}
+			text, err := zipMemberText(mustRead(t, filepath.Join(client.home, "got", filepath.Base(archive))), "README.md")
+			if err != nil {
+				t.Fatal("downloaded plugin", err)
+			}
+			return text, out
+		}}.run(f, "plugin-access")
 }
 
 func TestJFPluginMarketplace(t *testing.T) {

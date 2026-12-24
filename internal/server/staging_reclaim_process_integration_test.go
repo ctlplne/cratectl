@@ -78,6 +78,14 @@ func (f *reclaimProcesses) client(timeout time.Duration) *http.Client {
 // evaluation authority issued for 127.0.0.1, as stock clients that refuse
 // plain HTTP registries need. The CA stays at f.ca for those clients.
 func (f *reclaimProcesses) serveTLS(label string) *exec.Cmd {
+	f.t.Helper()
+	return f.serveTLSOn(label, "127.0.0.1:38443", f.advertised)
+}
+
+// serveTLSOn does the same on another loopback address, for clients that
+// reach the daemon through a gateway at the public URL. That URL defaults to
+// the address itself, which the test's own requests use in both cases.
+func (f *reclaimProcesses) serveTLSOn(label, listen, public string) *exec.Cmd {
 	t := f.t
 	t.Helper()
 	if f.ca == "" {
@@ -90,13 +98,12 @@ func (f *reclaimProcesses) serveTLS(label string) *exec.Cmd {
 				t.Fatal(err)
 			}
 		}
-		f.ca, f.public = filepath.Join(f.private, "tls-ca.pem"), "https://127.0.0.1:38443"
+		f.ca, f.public = filepath.Join(f.private, "tls-ca.pem"), "https://"+listen
 	}
-	public := f.public
-	if f.advertised != "" {
-		public = f.advertised
+	if public == "" {
+		public = f.public
 	}
-	cmd := f.process(label, append([]string{"serve", "--listen", "127.0.0.1:38443", "--public-url", public,
+	cmd := f.process(label, append([]string{"serve", "--listen", listen, "--public-url", public,
 		"--tls-cert", filepath.Join(f.private, "tls-cert.pem"), "--tls-key", filepath.Join(f.private, "tls-key.pem"),
 		"--objects", f.objects, "--pagination-key-file", filepath.Join(f.private, "pagination.key"),
 		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s"}, f.serveArgs...)...)
