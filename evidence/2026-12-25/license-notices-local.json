@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-25",
+  "candidate": "ca656cb3d001fcc34b2f00ac0d81bb3fbb636407",
+  "platform": "macOS 27.2 arm64. The packaged Linux arm64 programs ran in a container without a network.",
+  "archives": {
+    "cratectl-linux-amd64.tar.gz": "7b1caa9fd6104439cac5e7ea3877c716dd4bf1eba827e6a55b551eebb816cc11",
+    "cratectl-linux-arm64.tar.gz": "3bf0167d1065a9abb2ecba283a6c6e119ab6433d17ea2dad43f9b8b9f2d489b4"
+  },
+  "checks": [
+    {
+      "name": "The packager read the linked modules from each finished program, for both architectures, and found a notice for every one.",
+      "modules": {
+        "cratectl": 21,
+        "cratectld": 27
+      }
+    },
+    {
+      "name": "cratectl licenses, run from the packaged arm64 archive, printed exactly internal/notices/third-party-notices.txt.",
+      "lines": 1526,
+      "sha256": "03c7dd3c0d3b654eb7cf5c7a8a80b234a7287d75dc8dd0a9aea23ceeaca0d8e9"
+    },
+    {
+      "name": "cratectld licenses printed the same and the three libraries of the console.",
+      "lines": 1602,
+      "sha256": "b6a2848a148359955283d10b1cb88538d9676950a04e5f3f77b8717761849ff7"
+    },
+    {
+      "name": "With one module taken out of the notices, the check of the packager refused the program and named the module.",
+      "module": "github.com/ulikunitz/xz v0.5.18"
+    }
+  ],
+  "limits": [
+    "The packaged amd64 programs were checked for their modules but not run.",
+    "The Terraform provider and the MCP server have a notices file beside their source. Neither is packaged yet.",
+    "The license of cratectl itself waits for the owner (LEGAL.GRANT). This is not a legal review."
+  ]
+}
