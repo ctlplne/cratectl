@@ -93,5 +93,5 @@ func TestCondaRetirementRestoreAndCollectionWithStockMicromamba(t *testing.T) {
 			t.Fatal(stage, "previous version solve", err, result.Problems)
 		}
 	}
-	exerciseHostedLifecycle(f, tenant, "conda", repo, files, old, check)
+	exerciseHostedLifecycle(f, tenant, "conda", repo, files, old, old, check)
 }

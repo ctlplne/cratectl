@@ -17,7 +17,7 @@ func TestAgentPluginRepositoryLifecycle(t *testing.T) {
 	const base = "/artifactory/" + repo + "/"
 	f := newReclaimProcesses(t, tenant)
 	files, old := pluginFixtures(t)
-	exerciseHostedLifecycle(f, tenant, store.AgentPluginsFormat, repo, files, old, func(stage string, visible bool, reader string) {
+	exerciseHostedLifecycle(f, tenant, store.AgentPluginsFormat, repo, files, old, old[:1], func(stage string, visible bool, reader string) {
 		t.Helper()
 		var search struct{ Items []store.Artifact }
 		code, raw := f.request("GET", "/api/v1/search?format="+store.AgentPluginsFormat+"&package=notes&version=1.9.0", "", nil)

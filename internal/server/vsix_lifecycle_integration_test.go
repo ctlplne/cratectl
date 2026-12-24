@@ -18,7 +18,7 @@ func TestVSIXRepositoryLifecycle(t *testing.T) {
 	const base = "/vscode/" + repo + "/"
 	f := newReclaimProcesses(t, tenant)
 	files, manifests, old := vsixFixtures(t)
-	exerciseHostedLifecycle(f, tenant, store.VSIXFormat, repo, files, old, func(stage string, visible bool, reader string) {
+	exerciseHostedLifecycle(f, tenant, store.VSIXFormat, repo, files, old, old[:1], func(stage string, visible bool, reader string) {
 		t.Helper()
 		var search struct{ Items []store.Artifact }
 		code, raw := f.request("GET", "/api/v1/search?format="+store.VSIXFormat+"&package=cratectl.helpers&version=1.9.0", "", nil)

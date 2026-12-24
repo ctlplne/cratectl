@@ -108,7 +108,7 @@ func TestJetBrainsPluginRepositoryLifecycle(t *testing.T) {
 			}
 		}
 	}
-	exerciseHostedLifecycle(f, tenant, "jetbrains", repo, files, old, func(stage string, visible bool, reader string) {
+	exerciseHostedLifecycle(f, tenant, "jetbrains", repo, files, old, old[:1], func(stage string, visible bool, reader string) {
 		t.Helper()
 		var search struct {
 			Items []store.Artifact `json:"items"`

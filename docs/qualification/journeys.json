@@ -1463,7 +1463,8 @@
         "evidence/2026-11-03/github-17ded1c-checkpoint.json",
         "evidence/2026-11-03/github-080c312-checkpoint.json",
         "evidence/2026-11-03/nuget-catalog-console-development.json",
-        "evidence/2026-11-03/github-09e641c-checkpoint.json"
+        "evidence/2026-11-03/github-09e641c-checkpoint.json",
+        "evidence/2026-12-24/package-lifecycle-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -1530,7 +1531,8 @@
         "limits": "Selected bounded declarations only. Original/projected interpretation uses actual SDK framework/range/asset readers; not a Go framework alias implementation or full graph/metadata/feed/client qualification. Go strict malformed-range admission differs from SDK leniency and is explicitly documented.",
         "candidate": "17ded1c7eeb4cba2322bd99b4598606eb6b25c21",
         "replay": "evidence/2026-11-03/nuget-17ded1c-checkpoint.json"
-      }
+      },
+      "limits": "On 2026-12-24 TestNuGetPackagesRetireRestoreAndCollectWithStockDotnet passed retirement, restore, a hold, purge and collection with the stock client; local macOS only."
     },
     {
       "id": "J.GO.HOSTED",
@@ -3437,7 +3439,8 @@
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
-        "evidence/2026-12-21/linux-ci-155ef30-integration.json"
+        "evidence/2026-12-21/linux-ci-155ef30-integration.json",
+        "evidence/2026-12-24/package-lifecycle-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3445,7 +3448,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Both original 08ab66c Linux architectures passed 85 scoped checks per job and matched 40 source files, including six native lifecycle checks with stock Composer 2.11.2 and PostgreSQL 16.15. Preview kept the reviewed ZIP available. Retirement hid it from discovery and made the original lock fail. Verified restore and restart recovered the exact archive under the unchanged lockfile. Retention at 2477490: A retention policy keeping one version retired cratectl/kept 1.0.0 and 1.1.0 and kept 2.0.0: stock composer installed ^2.0, could not install 1.1.0, and installed it again after restore. Scheduled retention at 441ca05: After 3.0.0 was published, an approved retention schedule that runs at once retired 2.0.0 and the previously restored 1.1.0 without a reviewed run; stock composer installed ^3.0 and could install neither ^2.0 nor 1.1.0. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
+      "limits": "Both original 08ab66c Linux architectures passed 85 scoped checks per job and matched 40 source files, including six native lifecycle checks with stock Composer 2.11.2 and PostgreSQL 16.15. Preview kept the reviewed ZIP available. Retirement hid it from discovery and made the original lock fail. Verified restore and restart recovered the exact archive under the unchanged lockfile. Retention at 2477490: A retention policy keeping one version retired cratectl/kept 1.0.0 and 1.1.0 and kept 2.0.0: stock composer installed ^2.0, could not install 1.1.0, and installed it again after restore. Scheduled retention at 441ca05: After 3.0.0 was published, an approved retention schedule that runs at once retired 2.0.0 and the previously restored 1.1.0 without a reviewed run; stock composer installed ^3.0 and could install neither ^2.0 nor 1.1.0. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. On 2026-12-24 TestComposerPackagesRetireRestoreAndCollectWithStockComposer passed retirement, restore, a hold, purge and collection with the stock client; local macOS only.",
       "next_action": "Qualify retained group precedence, scheduled retention, physical collection and additional production graphs."
     },
     {
@@ -3830,7 +3833,8 @@
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
         "evidence/2026-12-21/linux-ci-155ef30-integration.json",
-        "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json"
+        "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json",
+        "evidence/2026-12-24/package-lifecycle-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3838,7 +3842,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial. Retention at 3b82b2a: With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. Micromamba 2.9.0 verified two builds per version and downloaded the current dependency graph after physical removal of both old builds.",
+      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial. Retention at 3b82b2a: With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. Micromamba 2.9.0 verified two builds per version and downloaded the current dependency graph after physical removal of both old builds. On 2026-12-24 TestCondaRetirementRestoreAndCollectionWithStockMicromamba passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only.",
       "next_action": "Replay the new collection journey on Linux amd64 and arm64, then qualify larger graphs and production storage."
     },
     {
@@ -4003,7 +4007,8 @@
         "evidence/2026-11-19/github-fc54a58-cran-hosted-stock-r-native.json",
         "evidence/2026-11-19/cran-c4570e8-platform-binary-native.json",
         "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json",
-        "evidence/2026-12-21/cran-group-0949ba08-local.json"
+        "evidence/2026-12-21/cran-group-0949ba08-local.json",
+        "evidence/2026-12-24/package-lifecycle-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4011,7 +4016,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The real PostgreSQL 16.16 regression removed the exact source version from both discovery and download, then verified its retained bytes and restored the exact earlier index after restart. The separate stock profile checked digest denial and exact restarts. Both original fc54a58 Linux x64 and ARM64 jobs passed the hosted source installation and historical archive profile with stock R 4.3.3 and PostgreSQL 16.15. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. R 4.6.2 checked the source archive alias and Windows and macOS channels. Three retired objects were removed and four current objects retained. At 0949ba08 on macOS arm64, 11 scoped CRAN integration tests passed in ordinary and race modes. A hosted Windows build stayed unavailable through its group after retirement. Stock R retrieved the same archive after exact restore and restart. The independent collection test also passed.",
+      "limits": "The real PostgreSQL 16.16 regression removed the exact source version from both discovery and download, then verified its retained bytes and restored the exact earlier index after restart. The separate stock profile checked digest denial and exact restarts. Both original fc54a58 Linux x64 and ARM64 jobs passed the hosted source installation and historical archive profile with stock R 4.3.3 and PostgreSQL 16.15. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. R 4.6.2 checked the source archive alias and Windows and macOS channels. Three retired objects were removed and four current objects retained. At 0949ba08 on macOS arm64, 11 scoped CRAN integration tests passed in ordinary and race modes. A hosted Windows build stayed unavailable through its group after retirement. Stock R retrieved the same archive after exact restore and restart. The independent collection test also passed. On 2026-12-24 TestCRANRetirementRestoreAndCollectionWithStockR passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only.",
       "next_action": "Replay hosted collection and mixed group lifecycle on native Linux and qualify production storage."
     },
     {
@@ -6698,7 +6703,8 @@
       "evidence": [
         "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
         "evidence/2026-12-22/console-60a7ba37cb.json",
-        "evidence/2026-12-22/agent-plugins-first-observations.json"
+        "evidence/2026-12-22/agent-plugins-first-observations.json",
+        "evidence/2026-12-24/package-lifecycle-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6706,7 +6712,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign. On 2026-12-24 TestAgentPluginRepositoryLifecycle passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only.",
       "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
     },
     {
@@ -6849,7 +6855,8 @@
         "evidence/2026-12-21/console-ae0dca6f96.json",
         "evidence/2026-12-22/vsix-proxy-first-observations.json",
         "evidence/2026-12-22/vsix-proxy-438c3e04-local.json",
-        "evidence/2026-12-22/console-17f003f56e.json"
+        "evidence/2026-12-22/console-17f003f56e.json",
+        "evidence/2026-12-24/package-lifecycle-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6857,7 +6864,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Local Apple Silicon only. Exercise concurrent retries, interrupted install recovery, promotion conflicts, retirement, restart, scheduled policies and physical collection. Inert snippets and test gateway. Microsoft VS Code, Cursor, Kiro, Devin and the full campaign remain open. Replayed at 438c3e04 with additional reviewed proxy installation and upgrade, concurrent cache, policy, transfer and outage checks.",
+      "limits": "Local Apple Silicon only. Exercise concurrent retries, interrupted install recovery, promotion conflicts, retirement, restart, scheduled policies and physical collection. Inert snippets and test gateway. Microsoft VS Code, Cursor, Kiro, Devin and the full campaign remain open. Replayed at 438c3e04 with additional reviewed proxy installation and upgrade, concurrent cache, policy, transfer and outage checks. On 2026-12-24 TestVSIXRepositoryLifecycle passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only.",
       "next_action": "Exercise legal holds, interrupted workers, tiering and installation after restore. Run the complete native qualification campaign."
     },
     {
@@ -6983,7 +6990,8 @@
       "evidence": [
         "evidence/2026-12-21/jetbrains-first-observations.json",
         "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
-        "evidence/2026-12-21/console-6172ea6e15.json"
+        "evidence/2026-12-21/console-6172ea6e15.json",
+        "evidence/2026-12-24/package-lifecycle-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6991,7 +6999,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Local macOS Apple Silicon only. Retire, restore and reclaim plugin releases through manual and scheduled policies. Exercise CLI search and approval for exact files. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
+      "limits": "Local macOS Apple Silicon only. Retire, restore and reclaim plugin releases through manual and scheduled policies. Exercise CLI search and approval for exact files. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof. On 2026-12-24 TestJetBrainsPluginRepositoryLifecycle passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only.",
       "next_action": "Exercise holds, interrupted publication and deletion, recovery after worker loss and updates in a previously used IDE profile. Run the complete native qualification campaign."
     },
     {

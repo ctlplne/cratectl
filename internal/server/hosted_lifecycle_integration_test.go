@@ -41,8 +41,9 @@ type hostedLifecycle struct {
 }
 
 // Exercise the same authenticated HTTP, CLI and worker paths across hosted
-// formats, publishing with stock curl.
-func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, files map[string][]byte, old []string, check func(stage string, visible bool, reader string)) {
+// formats, publishing with stock curl. held names the files of one previous
+// version, which a hold on the first of them keeps.
+func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, files map[string][]byte, old, held []string, check func(stage string, visible bool, reader string)) {
 	t := f.t
 	t.Helper()
 	prefix := "/" + format + "/" + repo + "/"
@@ -52,7 +53,7 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 	if format == store.VSIXFormat {
 		prefix = "/vscode/" + repo + "/"
 	}
-	hostedLifecycle{tenant: tenant, format: format, repo: repo, route: prefix, check: check, publish: func() (map[string][]byte, []string) {
+	hostedLifecycle{tenant: tenant, format: format, repo: repo, route: prefix, held: held, check: check, publish: func() (map[string][]byte, []string) {
 		publishWithCurl(f, prefix, files, old)
 		return files, old
 	}}.run(f)

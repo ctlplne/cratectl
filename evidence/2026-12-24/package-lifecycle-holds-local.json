@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15, with the race detector",
+  "clients": {
+    ".NET SDK": "10.0.403",
+    "Composer": "2.11.4",
+    "micromamba": "2.9.0"
+  },
+  "new_journeys": [
+    "TestNuGetPackagesRetireRestoreAndCollectWithStockDotnet",
+    "TestComposerPackagesRetireRestoreAndCollectWithStockComposer"
+  ],
+  "extended_journeys": [
+    "TestCondaRetirementRestoreAndCollectionWithStockMicromamba",
+    "TestCRANRetirementRestoreAndCollectionWithStockR",
+    "TestAgentPluginRepositoryLifecycle",
+    "TestVSIXRepositoryLifecycle",
+    "TestJetBrainsPluginRepositoryLifecycle"
+  ],
+  "journey": "The journey of foundation-lifecycle-local.json for more formats: retirement by a policy, exact restore, a hold across a killed daemon, scheduled retirement, purge and collection through real daemon and worker processes. The extended journeys had all of this but the hold.",
+  "holds": "After the restart a deletion of the held file was refused, and the plan kept every file of its version: both builds of a Conda version and the source and two binaries of a CRAN version. Other previous versions stayed eligible.",
+  "limits": [
+    "Linux has not run this, native or in a container.",
+    "The hold was checked against the plan of a run. The execution of a run beside a hold is covered by TestRetentionGroupsMavenFilesAndHonorsALateHold.",
+    "Composer packages were uploaded with curl, because Composer has no upload command.",
+    "NuGet used plain HTTP on the loopback.",
+    "Ages were set in the test database and file system."
+  ]
+}

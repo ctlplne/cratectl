@@ -13,6 +13,9 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Lifecycle of more formats](evidence/2026-12-24/package-lifecycle-holds-local.json).** NuGet and Composer versions
+  passed the same journey. The Conda, CRAN, agent plugin, editor extension
+  and JetBrains journeys now include a hold. Local macOS only.
 - **[Campaign at `7f5f991` lost](evidence/2026-12-24/ci-7f5f991-download-refused.json).** A server refused one download of a
   build tool, so the candidate cannot be accepted. CI downloads now retry
   after any error.

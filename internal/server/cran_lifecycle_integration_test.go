@@ -94,5 +94,6 @@ func TestCRANRetirementRestoreAndCollectionWithStockR(t *testing.T) {
 			}
 		}
 	}
-	exerciseHostedLifecycle(f, tenant, "cran", repo, files, []string{old["SOURCE"], old["MAC"], old["WINDOWS"]}, check)
+	retired := []string{old["SOURCE"], old["MAC"], old["WINDOWS"]}
+	exerciseHostedLifecycle(f, tenant, "cran", repo, files, retired, retired, check)
 }

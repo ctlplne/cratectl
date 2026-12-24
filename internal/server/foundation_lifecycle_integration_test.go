@@ -366,3 +366,108 @@ func TestCargoCratesRetireRestoreAndCollectWithStockCargo(t *testing.T) {
 			}
 		}}.run(f)
 }
+
+func TestNuGetPackagesRetireRestoreAndCollectWithStockDotnet(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The project's pinned SDK locally; the runner's stock SDK on CI.
+	dotnet := filepath.Join(root, ".cache/cratectl-dotnet-sdk-10.0.403/install/dotnet")
+	if _, err := os.Stat(dotnet); err != nil {
+		if dotnet, err = exec.LookPath("dotnet"); err != nil {
+			t.Fatal("stock dotnet is required; integration never silently skips", err)
+		}
+	}
+	const tenant, repo, id = "nuget-life", "feed", "Cratectl.Lifecycle.Words"
+	f := newReclaimProcesses(t, tenant)
+	run := func(token, dir string, args ...string) (string, error) {
+		t.Helper()
+		// dotnet on macOS trusts only the system store, so the feed is plain
+		// loopback HTTP, as in the other NuGet journeys.
+		config := lifecycleFile(t, dir, "NuGet.Config", []byte(`<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="cratectl" value="`+f.url()+"/nuget/"+repo+
+			`/index.json" allowInsecureConnections="true" /></packageSources><packageSourceCredentials><cratectl><add key="Username" value="token" /><add key="ClearTextPassword" value="`+token+`" /></cratectl></packageSourceCredentials></configuration>`))
+		return lifecycleClient(t, dir, token, []string{"HOME=" + f.private, "TMPDIR=" + dir, "DOTNET_CLI_HOME=" + filepath.Join(f.private, "dotnet-home"), "DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1", "DOTNET_NOLOGO=1",
+			"NUGET_PACKAGES=" + filepath.Join(dir, "packages"), "NUGET_HTTP_CACHE_PATH=" + filepath.Join(dir, "http-cache"), "NUGET_API_KEY=" + token, "MSBUILDDISABLENODEREUSE=1", "DOTNET_CLI_USE_MSBUILD_SERVER=0"},
+			dotnet, append(args, "--configfile", config)...)
+	}
+	path := func(version string) string { return store.NuGetPath(strings.ToLower(id), version) }
+	packages := map[string][]byte{}
+	hostedLifecycle{tenant: tenant, format: "nuget", repo: repo, loopback: true, held: []string{path("1.0.0")},
+		publish: func() (map[string][]byte, []string) {
+			files := map[string][]byte{}
+			for _, version := range []string{"1.0.0", "2.0.0"} {
+				packages[version] = nugetPackage(t, id, version, "", "words "+version+"\n")
+				files[path(version)] = packages[version]
+				dir := t.TempDir()
+				if out, err := run(f.admin, dir, "nuget", "push", lifecycleFile(t, dir, id+"."+version+".nupkg", packages[version]), "--source", "cratectl", "--no-symbols"); err != nil {
+					t.Fatal("dotnet nuget push", version, err, out)
+				}
+			}
+			return files, []string{path("1.0.0")}
+		},
+		check: func(stage string, visible bool, reader string) {
+			t.Helper()
+			for request, version := range map[string]string{"*": "2.0.0", "[1.0.0]": "1.0.0"} {
+				dir := t.TempDir()
+				project := lifecycleFile(t, dir, "Owned.csproj", []byte(`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit>`+
+					`<EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><PackageReference Include="`+id+`" Version="`+request+`" /></ItemGroup></Project>`))
+				out, err := run(reader, dir, "restore", project, "--packages", filepath.Join(dir, "restored"), "--no-http-cache", "--force", "--verbosity", "minimal")
+				if version == "1.0.0" && !visible {
+					if err == nil || !strings.Contains(out, "NU1102") {
+						t.Fatal(stage, "dotnet restored a retired version", err, out)
+					}
+					continue
+				}
+				key := strings.ToLower(id)
+				if err != nil || !bytes.Equal(mustRead(t, filepath.Join(dir, "restored", key, version, key+"."+version+".nupkg")), packages[version]) {
+					t.Fatal(stage, "dotnet restore", request, err, out)
+				}
+			}
+		}}.run(f)
+}
+
+func TestComposerPackagesRetireRestoreAndCollectWithStockComposer(t *testing.T) {
+	composer, err := exec.LookPath("composer")
+	if err != nil {
+		t.Fatal("stock composer is required; integration never silently skips", err)
+	}
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Fatal("stock php is required; integration never silently skips", err)
+	}
+	const tenant, repo, name = "composer-life", "php", "cratectl/lifecycle"
+	f := newReclaimProcesses(t, tenant)
+	path := func(version string) string { return "dist/" + name + "/" + version + ".zip" }
+	files, old := map[string][]byte{}, []string{path("1.0.0")}
+	for _, version := range []string{"1.0.0", "2.0.0"} {
+		files[path(version)] = composerArchive(t, name, version, "", "Words "+version+".\n")
+	}
+	hostedLifecycle{tenant: tenant, format: "composer", repo: repo, held: old,
+		publish: func() (map[string][]byte, []string) {
+			publishWithCurl(f, "/composer/"+repo+"/", files, old)
+			return files, old
+		},
+		check: func(stage string, visible bool, reader string) {
+			t.Helper()
+			auth, _ := json.Marshal(map[string]any{"http-basic": map[string]any{strings.TrimPrefix(f.url(), "https://"): map[string]string{"username": "token", "password": reader}}})
+			for constraint, version := range map[string]string{"*": "2.0.0", "1.0.0": "1.0.0"} {
+				dir := t.TempDir()
+				project, _ := json.Marshal(map[string]any{"name": "cratectl/lifecycle-consumer", "require": map[string]string{name: constraint},
+					"repositories": []any{map[string]string{"type": "composer", "url": f.url() + "/composer/" + repo + "/"}, map[string]bool{"packagist.org": false}},
+					"config":       map[string]any{"preferred-install": "dist", "allow-plugins": false}})
+				lifecycleFile(t, dir, "composer.json", project)
+				out, err := lifecycleClient(t, dir, reader, []string{"HOME=" + dir, "COMPOSER_HOME=" + filepath.Join(dir, "home"), "COMPOSER_CACHE_DIR=" + filepath.Join(dir, "cache"), "COMPOSER_CAFILE=" + f.ca, "COMPOSER_AUTH=" + string(auth)},
+					php, composer, "--no-interaction", "--no-ansi", "--no-scripts", "--no-plugins", "update", "--prefer-dist", "--no-progress", "--no-autoloader")
+				if version == "1.0.0" && !visible {
+					if err == nil || !strings.Contains(out, name) {
+						t.Fatal(stage, "composer installed a retired version", err, out)
+					}
+					continue
+				}
+				if err != nil || string(mustRead(t, filepath.Join(dir, "vendor", name, "src/owned.txt"))) != "Words "+version+".\n" {
+					t.Fatal(stage, "composer update", constraint, err, out)
+				}
+			}
+		}}.run(f)
+}
