@@ -19,6 +19,11 @@ class ArchitectureBoundary(unittest.TestCase):
   self.write('internal/store/store.go','// SPDX-License-Identifier: BUSL-1.1\n'+','.join('"'+name+'"'for name in TENANT_TABLES))
  def write(self,name,text):
   p=self.root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
+ def test_a_parser_needs_a_fuzz_target(self):
+  self.write('internal/words/words.go','// SPDX-License-Identifier: BUSL-1.1\npackage words\nfunc ParseIndex(raw []byte) error { return nil }\n')
+  self.assertEqual(architecture_errors(self.root),['internal/words: parses input without a fuzz target'])
+  self.write('internal/words/words_test.go','// SPDX-License-Identifier: BUSL-1.1\npackage words\nimport "testing"\nfunc FuzzIndex(f *testing.F) {}\n')
+  self.assertEqual(architecture_errors(self.root),[])
  def test_owned_integration_fixture_is_excluded_from_product_and_keeps_crypto_boundary(self):
   for name in CLIENT_FIXTURES:
    p = "internal/server/" + name

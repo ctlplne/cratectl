@@ -222,6 +222,11 @@ def architecture_errors(workspace=pathlib.Path('.')):
    if p.parent!=pathlib.Path('internal/crypto') and re.search(r'"(?:crypto/[^\"]+|hash/[^\"]+)"',text): errors.append(f'{p}: crypto outside boundary')
    if re.search(r'"[^\"]*/ee(?:/|\")',text): errors.append(f'{p}: core imports ee')
    if p.parent==pathlib.Path('internal/server') and re.search(r'"os/exec"',text) and not (p in SERVER_EXEC_TESTS and re.match(r'//go:build integration( && [a-z_]+)?\n',text)):errors.append(f'{p}: registry HTTP process may not invoke package/build execution')
+ # Fuzz every parser that untrusted input reaches (GOAL section 18).
+ for directory in sorted((workspace / 'internal').iterdir()) if (workspace / 'internal').exists() else []:
+  sources=[p for p in directory.glob('*.go') if not p.name.endswith('_test.go')]
+  if any(re.search(r'^func (?:Parse|Inspect|Decode)\w*\(',p.read_text(),re.M) for p in sources) and not any(re.search(r'^func Fuzz\w+\(',p.read_text(),re.M) for p in directory.glob('*_test.go')):
+   errors.append(f'{directory.relative_to(workspace)}: parses input without a fuzz target')
  for table in TENANT_TABLES:
   if f'"{table}"' not in (workspace / 'internal/store/store.go').read_text():errors.append(f'{table}: missing forced RLS migration')
  return errors

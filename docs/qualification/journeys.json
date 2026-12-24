@@ -11780,7 +11780,9 @@
       "capability": "QUAL.FUZZ",
       "state": "implementing",
       "candidate": null,
-      "evidence": [],
+      "evidence": [
+        "evidence/2026-12-24/fuzz-every-parser-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -11803,7 +11805,9 @@
           "evidence": "evidence/2026-11-02/github-ci-1678ed5-checkpoint.json",
           "scope": "All nine named main CI jobs passed. Earlier repair-browser defect remains open; full capability is unfinished."
         }
-      ]
+      ],
+      "limits": "On 2026-12-24 every internal package that parses input gained a fuzz target, 116 in all, and the architecture check requires one of new packages; local macOS only.",
+      "next_action": "Review against an accepted campaign that ran all 116 targets on Linux amd64, Linux arm64 and macOS. Then run a long campaign and keep its corpus."
     },
     {
       "id": "J.QUAL.FRONTEND",

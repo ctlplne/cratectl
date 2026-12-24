@@ -13,6 +13,13 @@ implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Every parser is fuzzed](evidence/2026-12-24/fuzz-every-parser-local.json).** 34 packages that read untrusted
+  archives and metadata had no fuzz target. All have one now, with four
+  more for signatures, paths, inventories and requests. No product defect
+  was found. macOS only.
+- **[Two more campaigns lost](evidence/2026-12-24/ci-5905fc0-lost.json).** A new Maven test relied on a folder
+  that a new machine does not have, at `5905fc0` and `7ba0343`. It now
+  passes in a new Linux container.
 - **[First Linux run of schema 23](evidence/2026-12-24/ci-7f5f991-first-linux-failures.json).** 813 server tests passed on
   arm64 and two failed, both through what the tests expected. The campaigns
   at `7f5f991` and `5905fc0` are lost with them.

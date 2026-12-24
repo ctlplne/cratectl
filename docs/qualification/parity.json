@@ -32951,9 +32951,11 @@
       ],
       "state": "implementing",
       "candidate": null,
-      "evidence": [],
-      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open.",
-      "next_action": "Repair and replay the open CI defects, then complete every applicable GOAL.md acceptance case for this gate.",
+      "evidence": [
+        "evidence/2026-12-24/fuzz-every-parser-local.json"
+      ],
+      "limits": "Named CI slices are observed in the scoped checkpoint. The complete capability is unfinished; recurring browser, remaining platforms, deeper campaigns and all product requirements remain open. On 2026-12-24 every internal package that parses input gained a fuzz target, 116 in all, and the architecture check requires one of new packages; local macOS only.",
+      "next_action": "Review against an accepted campaign that ran all 116 targets on Linux amd64, Linux arm64 and macOS. Then run a long campaign and keep its corpus.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",

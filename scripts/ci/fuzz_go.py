@@ -16,7 +16,7 @@ for directory in ('internal', 'cmd'):
     for path in sorted((root / directory).rglob('*_test.go')):
         for match in re.finditer(r'^func\s+(Fuzz[A-Za-z0-9_]+)\s*\(', path.read_text(), re.MULTILINE):
             targets.append((f'./{path.parent.relative_to(root)}', match.group(1)))
-if not targets or len(targets) > 100:
+if not targets or len(targets) > 130:
     raise SystemExit('Go fuzz target inventory is empty or exceeds its CI bound')
 
 environment = dict(os.environ, GOTOOLCHAIN='local', GOCACHE=str(root / '.cache/go-build'), GOMODCACHE=str(root / '.cache/go-mod'))

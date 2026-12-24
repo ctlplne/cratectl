@@ -1,0 +1,45 @@
+{
+  "date": "2026-12-24",
+  "candidate": "5905fc08178e8c5a91251c5f7b7ca0350d1cd878",
+  "run_id": 51469875116,
+  "jobs": {
+    "race arm64": 159070223749,
+    "race amd64": 159070223592
+  },
+  "result": "With race, 819 server tests passed on arm64 and 828 on amd64. The same two failed on both.",
+  "failures": [
+    {
+      "test": "TestCASReferenceFenceCoversEveryDigestColumn",
+      "cause": "Known from 7f5f991 and repaired in 7ba03437."
+    },
+    {
+      "test": "TestMavenArtifactsRetireRestoreAndCollectWithStockMaven",
+      "cause": "The test copied a folder of Maven plugins that other tests create later on a new machine. It existed on the workstation where the test was written.",
+      "product_effect": "None",
+      "repair": "The test creates the folder and lets Maven fetch what is missing."
+    }
+  ],
+  "consequence": "7ba034370a9dc16dda767b3915563746f56a3021 contains the same test, and TestProtectedHostedNamesStopDependencyConfusionWithStockClients makes the same mistake, so it cannot be accepted either.",
+  "local_replay": "Both Maven tests passed on macOS without the folder and in a new Linux arm64 container. The npm, PyPI, generic, NuGet, Composer and image purge journeys passed in the container as well.",
+  "job_without_race": {
+    "amd64": 159070223531,
+    "arm64": 159070223589
+  },
+  "suites": [
+    {
+      "suite": "conformance_sweeps.py, both architectures",
+      "cause": "It expected a sweep to include the chunk of a cancelled upload. ADR 0244 stopped that, and the suite was not run after the change.",
+      "repair": "It expects the chunk of an open upload and not the one of a cancelled upload."
+    },
+    {
+      "suite": "conformance_console.py, amd64",
+      "cause": "One of 25 browser workflows read a response that Chromium had already discarded. The product had answered.",
+      "repair": "The workflow reads the new record through the API, as the retention workflow does."
+    }
+  ],
+  "suite_replay": "On macOS the sweep suite passed 78 checks, the changed browser workflow 6, inventories 65, jobs 69, legal holds 30, native lifecycle 334 and installation 29. The lease suite passed once in three runs: it gives an upload four seconds, and the workstation was overloaded. It passed on GitHub at 7f5f991 and 5905fc0. The whole browser suite ran out of its ten minutes twice for the same reason.",
+  "also": "At 7f5f991 the Packagist journey failed once on amd64: the runner's resolver answered api.github.com with 127.0.0.2, as on 2026-12-19, and the proxy refused to go there. The test now waits up to five minutes for a public address and then fails.",
+  "limits": [
+    "The container ran on a workstation and used Ubuntu's build of the JDK."
+  ]
+}
