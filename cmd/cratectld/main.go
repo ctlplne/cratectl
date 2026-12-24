@@ -197,7 +197,7 @@ func run() error {
 		goUpload := f.Int64("go-module-upload-bytes", 64<<20, "maximum Go module ZIP32 bytes, up to 1 GiB")
 		goExpanded := f.Int64("go-module-expanded-bytes", 512<<20, "maximum expanded Go module ZIP32 bytes, up to 1 TiB")
 		goDirectory := f.Int64("go-module-directory-bytes", 4<<20, "maximum Go module ZIP central-directory bytes, up to 16 MiB")
-		goFiles := f.Int("go-module-file-budget", 16384, "maximum Go module ZIP entries, up to 16384")
+		goFiles := f.Int("go-module-file-budget", 16384, "maximum Go module ZIP entries, up to 65534")
 		nugetUpload := f.Int64("nuget-upload-bytes", 64<<20, "maximum NuGet package bytes, up to 1 GiB; multipart overhead has a separate 1 MiB allowance")
 		nugetExpanded := f.Int64("nuget-expanded-bytes", 256<<20, "maximum expanded NuGet ZIP32 bytes, up to 1 TiB")
 		nugetFiles := f.Int("nuget-file-budget", 10000, "maximum NuGet ZIP32 entries, up to 16384")
@@ -384,8 +384,8 @@ func run() error {
 		if *nugetUpload <= 0 || *nugetUpload > 1<<30 || *nugetExpanded <= 0 || *nugetExpanded > 1<<40 || *nugetFiles <= 0 || *nugetFiles > 16384 {
 			return errors.New("NuGet package/expanded/file budgets must be positive and within 1 GiB/1 TiB/16384")
 		}
-		if *goUpload <= 0 || *goUpload > 1<<30 || *goExpanded <= 0 || *goExpanded > 1<<40 || *goDirectory <= 0 || *goDirectory > 16<<20 || *goFiles <= 0 || *goFiles > 16384 {
-			return errors.New("Go module ZIP budgets must be positive and within 1 GiB/1 TiB/16 MiB/16384")
+		if *goUpload <= 0 || *goUpload > 1<<30 || *goExpanded <= 0 || *goExpanded > 1<<40 || *goDirectory <= 0 || *goDirectory > 16<<20 || *goFiles <= 0 || *goFiles > 65534 {
+			return errors.New("Go module ZIP budgets must be positive and within 1 GiB/1 TiB/16 MiB/65534")
 		}
 		h.GoModuleUploadBytes, h.GoModuleExpandedBytes, h.GoModuleDirectoryBytes, h.GoModuleFileLimit = *goUpload, *goExpanded, *goDirectory, *goFiles
 		h.NuGetUploadBytes, h.NuGetExpandedBytes, h.NuGetFileLimit = *nugetUpload, *nugetExpanded, *nugetFiles

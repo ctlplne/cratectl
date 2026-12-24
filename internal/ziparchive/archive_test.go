@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"testing"
 )
@@ -75,5 +76,41 @@ func TestCallbackCancellationDominatesAndLeavesNoInventory(t *testing.T) {
 	got, e := Inspect(ctx, bytes.NewReader(data), int64(len(data)), limits, func(string, bool, int64) (io.Writer, error) { cancel(); return nil, errors.New("owned callback error") })
 	if !errors.Is(e, context.Canceled) || got != (Inventory{}) {
 		t.Fatal(got, e)
+	}
+}
+
+func TestArchiveFileCeilingAndBudgetErrors(t *testing.T) {
+	var data bytes.Buffer
+	w := zip.NewWriter(&data)
+	const files = 16500
+	for n := range files {
+		if _, err := w.CreateHeader(&zip.FileHeader{Name: fmt.Sprintf("f/%05d", n), Method: zip.Store}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	limits := Limits{CompressedBytes: 64 << 20, ExpandedBytes: 1 << 20, DirectoryBytes: 4 << 20, Files: files}
+	inspect := func(change func(*Limits)) (int, error) {
+		l := limits
+		change(&l)
+		got, err := Inspect(t.Context(), bytes.NewReader(data.Bytes()), int64(data.Len()), l, func(string, bool, int64) (io.Writer, error) { return io.Discard, nil })
+		return got.Files, err
+	}
+	if n, err := inspect(func(l *Limits) { l.ManyFiles = true }); err != nil || n != files {
+		t.Fatal("many files", n, err)
+	}
+	if _, err := inspect(func(*Limits) {}); err == nil || errors.Is(err, ErrBudget) {
+		t.Fatal("the ceiling holds only on request", err)
+	}
+	for name, change := range map[string]func(*Limits){
+		"files":      func(l *Limits) { l.Files = 100 },
+		"compressed": func(l *Limits) { l.CompressedBytes = 1000 },
+		"directory":  func(l *Limits) { l.DirectoryBytes = 1000 },
+	} {
+		if _, err := inspect(change); !errors.Is(err, ErrBudget) || !errors.Is(err, ErrArchive) {
+			t.Error(name, "is not reported as a budget", err)
+		}
 	}
 }

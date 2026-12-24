@@ -160,7 +160,9 @@ Defaults admit 64MiB compressed ZIP, 512MiB expanded bytes, 4MiB central directo
 16,384 entries and 1MiB root go.mod. Operators can configure ZIP/expanded/directory/
 entry budgets through `--go-module-upload-bytes`, `--go-module-expanded-bytes`,
 `--go-module-directory-bytes` and `--go-module-file-budget`. These are resource
-budgets. ZIP64, split archives, links and alternate path records are rejected.
+budgets. A module over one of them is refused as `go_module_budget`. For example,
+`github.com/Azure/azure-sdk-for-go` 68.0.0 has 65 MiB and 18,327 files. The file
+budget can go up to 65,534. ZIP64, split archives, links and alternate path records are rejected.
 
 Hosted versions use the shared retained-delete and verified-restore
 operations (`PUT /api/v1/repositories/{repo}/artifacts/lifecycle`). Each of a

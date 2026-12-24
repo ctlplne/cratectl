@@ -194,6 +194,7 @@ func inspectArchive(ctx context.Context, input io.ReaderAt, size int64, c Coordi
 		}
 		return nil
 	}
+	limits.ManyFiles = true
 	inventory, err := ziparchive.Inspect(ctx, input, size, limits, func(name string, directory bool, expanded int64) (io.Writer, error) {
 		if !strings.HasPrefix(name, prefix) {
 			return nil, ErrModule

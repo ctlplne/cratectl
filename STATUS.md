@@ -6,6 +6,19 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
+## 2026-12-25 progress
+
+- **[Go proxies are open](evidence/2026-12-25/go-proxy-local.json).** A Go repository can now fetch from
+  `proxy.golang.org` or another module proxy, and checks every module
+  against the checksum database that it names. The go command can work with
+  cratectl as its only source, because cratectl relays that database. Trials
+  with public modules found six gaps that the closed code had not shown; all
+  are repaired. Large graphs take two to four times as long as directly when
+  nothing is stored yet. Local evidence only (ADR 0249 and 0250).
+- **[Access rules with four more clients](evidence/2026-12-25/access-journeys-more-formats-local.json).** dotnet, the go command,
+  the JFrog CLI and a JetBrains IDE behind a gateway passed the journey that
+  Maven, ORAS and Cargo passed before. Local evidence only.
+
 ## 2026-12-24 progress
 
 265 capabilities are verified at their recorded candidates, 179 are
@@ -14,7 +27,7 @@ The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
 - **[Security tests listed by area](evidence/2026-12-24/security-tests-by-area-local.json).** `make security` now runs
-  54 tests for the 12 areas the goal names. New ones try all 191 API
+  56 tests for the 12 areas the goal names. New ones try all 191 API
   operations as outsiders, race refusals on two servers, and look for
   credentials in logs and tables. They found that release stages named
   private repositories to other members of the tenant (DEFECT.0266,

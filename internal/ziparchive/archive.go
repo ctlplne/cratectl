@@ -34,6 +34,9 @@ type Limits struct {
 	ExpandedBytes   int64
 	DirectoryBytes  int64
 	Files           int
+	// ManyFiles raises the ceiling of Files from 16,384 to the 65,534 that the
+	// format allows. Some public Go modules need it.
+	ManyFiles bool
 	// AllowSizedLocalZIP64 admits a sized local header from streaming package
 	// writers when its two ZIP64 sizes match the bounded ZIP32 directory.
 	AllowSizedLocalZIP64 bool
@@ -280,7 +283,11 @@ func Inspect(ctx context.Context, input io.ReaderAt, size int64, limits Limits, 
 	if limits.CompressedBytes > 0 && size > limits.CompressedBytes && size < 1<<32 {
 		return Inventory{}, ErrBudget
 	}
-	if input == nil || size < 22 || size >= 1<<32 || limits.CompressedBytes <= 0 || size > limits.CompressedBytes || limits.ExpandedBytes <= 0 || limits.ExpandedBytes > 1<<40 || limits.DirectoryBytes <= 0 || limits.DirectoryBytes > 16<<20 || limits.Files <= 0 || limits.Files > 16384 {
+	ceiling := 16384
+	if limits.ManyFiles {
+		ceiling = 65534
+	}
+	if input == nil || size < 22 || size >= 1<<32 || limits.CompressedBytes <= 0 || size > limits.CompressedBytes || limits.ExpandedBytes <= 0 || limits.ExpandedBytes > 1<<40 || limits.DirectoryBytes <= 0 || limits.DirectoryBytes > 16<<20 || limits.Files <= 0 || limits.Files > ceiling {
 		return Inventory{}, ErrArchive
 	}
 	r := archiveReader{ctx: ctx, r: input}

@@ -3514,10 +3514,11 @@
         "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
         "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
         "evidence/2026-12-21/nuget-8c7e907d-local.json",
-        "evidence/2026-12-21/nuget-access-a1973282-local.json"
+        "evidence/2026-12-21/nuget-access-a1973282-local.json",
+        "evidence/2026-12-25/access-journeys-more-formats-local.json"
       ],
-      "limits": "Named library/order and hosted native/runtime/browser subsets verified only. Scalar reader actual SDK matching, complete metadata/registration/search/unlist/relist/signature/symbol/proxy/group/nativeTLS/platform/full-format and readiness remain unfinished. PowerShell at daa528b: stock PowerShell 7.7.1's PSResourceGet 1.3.1, over HTTPS, refused a reader's publication with 403 (Forbidden), published two versions each of a module and of a module requiring it, found them, installed the dependent module with its requirement and ran it, and installed an exact older version; a wrong credential installed nothing, another tenant installed only its own module of the same name, and a denied version left installs on the older one. Local macOS ARM64 host with Linux PowerShell in the pinned Ubuntu image; Linux replay pending; evidence/2026-12-20/nuget-powershell-daa528b-local.json. Review at 7f7b1b9 (2026-12-21, verification-review.json). The requested Linux replays passed in both phases on amd64 and arm64. PowerShell exercised publication refusal, same-name tenant separation and denial. The shared catalog, hosted and group cases exercised credential and grant revocation. Native Windows client authorization is still unqualified. Local macOS arm64 at a1973282 (ADR 0230, DEFECT.0228). All 14 selected NuGet cases passed in ordinary and race runs with PostgreSQL 16.15, stock dotnet 10.0.403 and PowerShell 7.7.1 in a Linux container. An ungranted reader was refused on the warm registration cache. A concurrent decision withheld the denied version and a membership change withdrew the prior response.",
-      "next_action": "Replay the expanded NuGet suite on native Linux amd64 and arm64. Exercise the same tenant collision, reader publication refusal, member grants and revocation in native nuget.exe and Chocolatey workflows on Windows.",
+      "limits": "Named library/order and hosted native/runtime/browser subsets verified only. Scalar reader actual SDK matching, complete metadata/registration/search/unlist/relist/signature/symbol/proxy/group/nativeTLS/platform/full-format and readiness remain unfinished. PowerShell at daa528b: stock PowerShell 7.7.1's PSResourceGet 1.3.1, over HTTPS, refused a reader's publication with 403 (Forbidden), published two versions each of a module and of a module requiring it, found them, installed the dependent module with its requirement and ran it, and installed an exact older version; a wrong credential installed nothing, another tenant installed only its own module of the same name, and a denied version left installs on the older one. Local macOS ARM64 host with Linux PowerShell in the pinned Ubuntu image; Linux replay pending; evidence/2026-12-20/nuget-powershell-daa528b-local.json. Review at 7f7b1b9 (2026-12-21, verification-review.json). The requested Linux replays passed in both phases on amd64 and arm64. PowerShell exercised publication refusal, same-name tenant separation and denial. The shared catalog, hosted and group cases exercised credential and grant revocation. Native Windows client authorization is still unqualified. Local macOS arm64 at a1973282 (ADR 0230, DEFECT.0228). All 14 selected NuGet cases passed in ordinary and race runs with PostgreSQL 16.15, stock dotnet 10.0.403 and PowerShell 7.7.1 in a Linux container. An ungranted reader was refused on the warm registration cache. A concurrent decision withheld the denied version and a membership change withdrew the prior response. On 2026-12-25 TestNuGetAccessRulesHoldAcrossKillsWithStockDotnet showed reader, stranger, group, tenant, denial, grant and credential rules with stock dotnet across killed daemons, on macOS and in a Linux arm64 container; local only.",
+      "next_action": "Review the dotnet part at the next accepted campaign that includes TestNuGetAccessRulesHoldAcrossKillsWithStockDotnet. nuget.exe and Chocolatey need a Windows host, which waits on the owner.",
       "hosted_development": {
         "record": "evidence/2026-11-03/nuget-hosted-development.json",
         "state": "implemented; named native runtime/client scope replayed ondfc9381; full outcomes remain unfinished",
@@ -3954,11 +3955,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "internal/server/go_module_*.go, go_checksum_management.go; internal/store/go_checksum*.go, go_module*.go, retrieval.go; cmd/cratectl/go_checksum.go; web/src/go-checksum.tsx. Public Go proxy creation/routing remains gated.",
+      "implementation": "A Go repository can proxy a module proxy, with a named checksum database or explicitly without one (ADR 0045, 0249, 0250). internal/server/go_module*.go, go_mod_file.go, go_checksum_relay.go, go_sources.go; internal/store/go_module*.go, go_mod_file.go, go_checksum*.go.",
       "surfaces": {
-        "api": "Read-only /api/v1/repositories/{repository}/go/checksum and failures/evidence for retained configured records; admin-only history/raw bodies",
-        "cli": "cratectl management reads with --raw-response; offline go-checksum-verify with separately supplied key and trusted evidence digest",
-        "ui": "Checksum inspection modal for retained Go proxy records; safe reader state, admin summary paging/private export instructions. Browser replay pending; response stand-ins only."
+        "api": "/go/{repository}/ in proxy mode, its sumdb/ relay, repository settings go_checksum_authority and download_sources, and /api/v1/repositories/{repository}/go/checksum",
+        "cli": "The stock go command; cratectl management reads and go-checksum-verify",
+        "ui": "Creation of a proxy with its checksum database; checksum inspection"
       },
       "core": true,
       "dependencies": [
@@ -3970,7 +3971,10 @@
       "clients": [
         "go"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "go": "1.27.5",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -4071,10 +4075,11 @@
         "evidence/2026-11-07/github-1664c7c-checkpoint.json",
         "evidence/2026-11-07/go-export-set-collection-development.json",
         "evidence/2026-11-07/github-b937fd9-original-failure-checkpoint.json",
-        "evidence/2026-11-07/schema17-bootstrap-guard-development.json"
+        "evidence/2026-11-07/schema17-bootstrap-guard-development.json",
+        "evidence/2026-12-25/go-proxy-local.json"
       ],
-      "limits": "Exact166whole26jobs/19safe72reports accepted:277PG/99Go normalrace/312stock bothLinux,60fuzz3hosts/main19/151/15historical20upgrades/16portable; common metadata preview nativeverified. New17common-setcreation/lifecycle/current delivery/expiry/signedbinding/allmember collector locallyqualified butnative283PG/105Go/61fuzz/16historical21upgrades and extra selected library/focused profiles unverified. Complete fileproxy/fullclosure/current scanner/import/provenance/operator/production and all450/41/later scope/readiness remain incomplete.",
-      "next_action": "Replay bootstrap139repair and every original31nativeprofile on exactnewsource. No downstream integration/client/browser/upgrade/portable pass follows from failedb937bootstrap. Complete fileproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and everyremainingGOAL4.1requirement.",
+      "limits": "Local only: macOS arm64 with PostgreSQL 16 and the race detector, and the public journey in a Linux arm64 container. The stock go command built programs through a proxy as its only source, checked against a checksum database that the proxy also relays, during an outage and after a kill, with grants, denial, review and two tenants (TestGoModulesThroughProxiesAndGroupsWithStockGo), and through proxy.golang.org and sum.golang.org (TestGoProxyOfThePublicMirrorWithStockGo). A proxy without a database keeps the first content it sees. A version that is no longer fresh is fetched whole again. Archives above 16,384 files are refused by default, and branch or commit queries are not supported. The earlier notes on this row described the closed internal foundation.",
+      "next_action": "Review at the next accepted campaign that includes TestGoModulesThroughProxiesAndGroupsWithStockGo and TestGoProxyOfThePublicMirrorWithStockGo. Time large graphs on an idle host.",
       "native_amd64_checkpoint": "evidence/2026-11-06/go-module-1e38876-amd64-checkpoint.json",
       "native_checkpoint": "evidence/2026-11-07/go-module-5816b27-native-checkpoint.json",
       "latest_native_failure": "evidence/2026-11-07/go-checksum-31a4dd3-negative-fixture-first-failure.json",
@@ -4104,6 +4109,11 @@
           "source_parent": "c8901dda0e4f904281cf366c976d940bd1d5663e",
           "limits": "Latestwholeca44accepted26jobs/19safe72reports remains scoped. Source166preview native277PG/99Go/60fuzz whole acceptancepending. New ADR0063schema17common-setcreation/lifecycle/current whole-member delivery/expiry/roots/signedstatementbinding implemented/localqualified butnative283PG/105Go/61fuzz/16historical21upgrades unverified. No complete collection/offlineproxy/dependency/authority/permission/provenance/currentdestination scanner/import/operator/production claim; full450/41/laterreadiness incomplete.",
           "next_action": "Preserve/accept actual166campaign; qualify complete schema17native controls onboth actualLinux. Continue all-member durable collection/private offlineproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and every other GOAL4.1requirement."
+        },
+        {
+          "superseded_on": "2026-12-25",
+          "limits": "Exact166whole26jobs/19safe72reports accepted:277PG/99Go normalrace/312stock bothLinux,60fuzz3hosts/main19/151/15historical20upgrades/16portable; common metadata preview nativeverified. New17common-setcreation/lifecycle/current delivery/expiry/signedbinding/allmember collector locallyqualified butnative283PG/105Go/61fuzz/16historical21upgrades and extra selected library/focused profiles unverified. Complete fileproxy/fullclosure/current scanner/import/provenance/operator/production and all450/41/later scope/readiness remain incomplete.",
+          "next_action": "Replay bootstrap139repair and every original31nativeprofile on exactnewsource. No downstream integration/client/browser/upgrade/portable pass follows from failedb937bootstrap. Complete fileproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and everyremainingGOAL4.1requirement."
         }
       ],
       "current_implementation_candidate": "ca44b3789f4d26530d71fa29c7097321f3a12687"
@@ -4141,11 +4151,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Ordered groups of hosted repositories and proxies. The first member that has a version owns it (ADR 0044, 0249, 0250). internal/server/go_module*.go, go_mod_file.go, go_checksum_relay.go, go_sources.go; internal/store/go_module*.go, go_mod_file.go, go_checksum*.go.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/go/{repository}/ in group mode, with the sumdb/ relay of its first proxy that names the database",
+        "cli": "The stock go command",
+        "ui": "Creation and configuration of groups"
       },
       "core": true,
       "dependencies": [
@@ -4157,7 +4167,10 @@
       "clients": [
         "go"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "go": "1.27.5",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -4254,10 +4267,12 @@
         "evidence/2026-11-07/github-1664c7c-checkpoint.json",
         "evidence/2026-11-07/go-export-set-collection-development.json",
         "evidence/2026-11-07/github-b937fd9-original-failure-checkpoint.json",
-        "evidence/2026-11-07/schema17-bootstrap-guard-development.json"
+        "evidence/2026-11-07/schema17-bootstrap-guard-development.json",
+        "evidence/2026-12-25/go-proxy-local.json",
+        "evidence/2026-12-25/access-journeys-more-formats-local.json"
       ],
-      "limits": "Exact166whole26jobs/19safe72reports accepted:277PG/99Go normalrace/312stock bothLinux,60fuzz3hosts/main19/151/15historical20upgrades/16portable; common metadata preview nativeverified. New17common-setcreation/lifecycle/current delivery/expiry/signedbinding/allmember collector locallyqualified butnative283PG/105Go/61fuzz/16historical21upgrades and extra selected library/focused profiles unverified. Complete fileproxy/fullclosure/current scanner/import/provenance/operator/production and all450/41/later scope/readiness remain incomplete.",
-      "next_action": "Replay bootstrap139repair and every original31nativeprofile on exactnewsource. No downstream integration/client/browser/upgrade/portable pass follows from failedb937bootstrap. Complete fileproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and everyremainingGOAL4.1requirement.",
+      "limits": "Hosted groups were verified on both native Linux architectures at 809e826. Groups that mix hosted repositories and proxies are local only: TestGoModulesThroughProxiesAndGroupsWithStockGo on macOS arm64 with the race detector. A pinned private name stayed with its own repository although the source offered a newer version, and altered content, a denial, a missing grant and an outage of the source were refused or survived through the group as through its member.",
+      "next_action": "Review at the next accepted campaign that includes TestGoModulesThroughProxiesAndGroupsWithStockGo and TestGoAccessRulesHoldAcrossKillsWithStockGo.",
       "groups_development": "evidence/2026-11-04/go-module-groups-development.json",
       "first_native_failure": "evidence/2026-11-04/go-module-e62ac69-first-failure.json",
       "native_amd64_checkpoint": "evidence/2026-11-06/go-module-1e38876-amd64-checkpoint.json",
@@ -4289,6 +4304,11 @@
           "source_parent": "c8901dda0e4f904281cf366c976d940bd1d5663e",
           "limits": "Latestwholeca44accepted26jobs/19safe72reports remains scoped. Source166preview native277PG/99Go/60fuzz whole acceptancepending. New ADR0063schema17common-setcreation/lifecycle/current whole-member delivery/expiry/roots/signedstatementbinding implemented/localqualified butnative283PG/105Go/61fuzz/16historical21upgrades unverified. No complete collection/offlineproxy/dependency/authority/permission/provenance/currentdestination scanner/import/operator/production claim; full450/41/laterreadiness incomplete.",
           "next_action": "Preserve/accept actual166campaign; qualify complete schema17native controls onboth actualLinux. Continue all-member durable collection/private offlineproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and every other GOAL4.1requirement."
+        },
+        {
+          "superseded_on": "2026-12-25",
+          "limits": "Exact166whole26jobs/19safe72reports accepted:277PG/99Go normalrace/312stock bothLinux,60fuzz3hosts/main19/151/15historical20upgrades/16portable; common metadata preview nativeverified. New17common-setcreation/lifecycle/current delivery/expiry/signedbinding/allmember collector locallyqualified butnative283PG/105Go/61fuzz/16historical21upgrades and extra selected library/focused profiles unverified. Complete fileproxy/fullclosure/current scanner/import/provenance/operator/production and all450/41/later scope/readiness remain incomplete.",
+          "next_action": "Replay bootstrap139repair and every original31nativeprofile on exactnewsource. No downstream integration/client/browser/upgrade/portable pass follows from failedb937bootstrap. Complete fileproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and everyremainingGOAL4.1requirement."
         }
       ],
       "current_implementation_candidate": "ca44b3789f4d26530d71fa29c7097321f3a12687"
@@ -4497,11 +4517,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant identity, repository grants and exact digest decisions apply to every Go route, to all three files of a version together and to a go.mod served alone.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/go/{repository}/ and common repository management routes",
+        "cli": "The stock go command with a NETRC file; curl or cratectl to publish",
+        "ui": "Grants, decisions and credentials"
       },
       "core": true,
       "dependencies": [
@@ -4513,7 +4533,10 @@
       "clients": [
         "go"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "go": "1.27.5",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -4601,10 +4624,12 @@
         "evidence/2026-11-07/github-1664c7c-checkpoint.json",
         "evidence/2026-11-07/go-export-set-collection-development.json",
         "evidence/2026-11-07/github-b937fd9-original-failure-checkpoint.json",
-        "evidence/2026-11-07/schema17-bootstrap-guard-development.json"
+        "evidence/2026-11-07/schema17-bootstrap-guard-development.json",
+        "evidence/2026-12-25/access-journeys-more-formats-local.json",
+        "evidence/2026-12-25/go-proxy-local.json"
       ],
-      "limits": "Exact166whole26jobs/19safe72reports accepted:277PG/99Go normalrace/312stock bothLinux,60fuzz3hosts/main19/151/15historical20upgrades/16portable; common metadata preview nativeverified. New17common-setcreation/lifecycle/current delivery/expiry/signedbinding/allmember collector locallyqualified butnative283PG/105Go/61fuzz/16historical21upgrades and extra selected library/focused profiles unverified. Complete fileproxy/fullclosure/current scanner/import/provenance/operator/production and all450/41/later scope/readiness remain incomplete.",
-      "next_action": "Replay bootstrap139repair and every original31nativeprofile on exactnewsource. No downstream integration/client/browser/upgrade/portable pass follows from failedb937bootstrap. Complete fileproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and everyremainingGOAL4.1requirement.",
+      "limits": "Local only: macOS arm64 with PostgreSQL 16 and the race detector, and a Linux arm64 container without it. TestGoAccessRulesHoldAcrossKillsWithStockGo showed reader, stranger, group, tenant, denial, grant and credential rules with the stock go command across killed daemons. curl published the module, because the go command publishes nothing. TestGoModulesThroughProxiesAndGroupsWithStockGo showed that grants also cover proxies and the relayed checksum database, and that a denial covers the go.mod of a version.",
+      "next_action": "Review at the next accepted campaign that includes TestGoAccessRulesHoldAcrossKillsWithStockGo, TestGoModulesThroughProxiesAndGroupsWithStockGo and TestCompetingGrantChangesAcrossServers.",
       "hosted_development": "evidence/2026-11-04/go-module-hosted-development.json",
       "groups_development": "evidence/2026-11-04/go-module-groups-development.json",
       "first_native_failure": "evidence/2026-11-04/go-module-e62ac69-first-failure.json",
@@ -4637,6 +4662,11 @@
           "source_parent": "c8901dda0e4f904281cf366c976d940bd1d5663e",
           "limits": "Latestwholeca44accepted26jobs/19safe72reports remains scoped. Source166preview native277PG/99Go/60fuzz whole acceptancepending. New ADR0063schema17common-setcreation/lifecycle/current whole-member delivery/expiry/roots/signedstatementbinding implemented/localqualified butnative283PG/105Go/61fuzz/16historical21upgrades unverified. No complete collection/offlineproxy/dependency/authority/permission/provenance/currentdestination scanner/import/operator/production claim; full450/41/laterreadiness incomplete.",
           "next_action": "Preserve/accept actual166campaign; qualify complete schema17native controls onboth actualLinux. Continue all-member durable collection/private offlineproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and every other GOAL4.1requirement."
+        },
+        {
+          "superseded_on": "2026-12-25",
+          "limits": "Exact166whole26jobs/19safe72reports accepted:277PG/99Go normalrace/312stock bothLinux,60fuzz3hosts/main19/151/15historical20upgrades/16portable; common metadata preview nativeverified. New17common-setcreation/lifecycle/current delivery/expiry/signedbinding/allmember collector locallyqualified butnative283PG/105Go/61fuzz/16historical21upgrades and extra selected library/focused profiles unverified. Complete fileproxy/fullclosure/current scanner/import/provenance/operator/production and all450/41/later scope/readiness remain incomplete.",
+          "next_action": "Replay bootstrap139repair and every original31nativeprofile on exactnewsource. No downstream integration/client/browser/upgrade/portable pass follows from failedb937bootstrap. Complete fileproxy/fullclosure/currentscanner/import/provenance/operator/lifecycle/provider/platform/production and everyremainingGOAL4.1requirement."
         }
       ],
       "current_implementation_candidate": "ca44b3789f4d26530d71fa29c7097321f3a12687"
@@ -19979,10 +20009,11 @@
       "evidence": [
         "evidence/2026-12-22/agent-plugins-0dec84e9-local.json",
         "evidence/2026-12-22/console-60a7ba37cb.json",
-        "evidence/2026-12-22/agent-plugins-first-observations.json"
+        "evidence/2026-12-22/agent-plugins-first-observations.json",
+        "evidence/2026-12-25/access-journeys-more-formats-local.json"
       ],
-      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign.",
-      "next_action": "Qualify signed evidence with an external provider, actual install and update, interrupted recovery, distinct dependent plugins and production deployments."
+      "limits": "Local inert ZIP fixtures. Stock publication, discovery and download. Default CI installation refused missing JFrog evidence. No successful installation or update, independent hosts or full campaign. On 2026-12-25 TestJFPluginAccessRulesHoldAcrossKills showed the reader, stranger, group, tenant, denial, grant and credential rules with the stock JFrog CLI across killed daemons; macOS only.",
+      "next_action": "Review at the next accepted campaign that includes TestJFPluginAccessRulesHoldAcrossKills. An installation by the JFrog CLI needs evidence signed by JFrog's own service."
     },
     {
       "id": "FMT.AGENT-PLUGINS.LIFECYCLE",
@@ -21013,10 +21044,11 @@
       "evidence": [
         "evidence/2026-12-21/jetbrains-first-observations.json",
         "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
-        "evidence/2026-12-21/console-6172ea6e15.json"
+        "evidence/2026-12-21/console-6172ea6e15.json",
+        "evidence/2026-12-25/access-journeys-more-formats-local.json"
       ],
-      "limits": "Local macOS Apple Silicon only. Require standard repository access for metadata and bytes. Exercise scoped grants, TLS gateway authentication, denial and revocation. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
-      "next_action": "Replay with an operator-supplied gateway, multi-user identity mapping and additional IDE clients. Run the complete native qualification campaign."
+      "limits": "Local macOS Apple Silicon only. Require standard repository access for metadata and bytes. Exercise scoped grants, TLS gateway authentication, denial and revocation. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof. On 2026-12-25 TestJetBrainsIDEAccessRulesHoldAcrossKills took the stock IDE through the reader, stranger, group, tenant, denial, grant and credential rules across killed daemons, behind a gateway that knew several people; macOS only, with a test gateway.",
+      "next_action": "Review at the next accepted campaign that includes TestJetBrainsIDEAccessRulesHoldAcrossKills."
     },
     {
       "id": "FMT.JETBRAINS.LIFECYCLE",
@@ -33171,7 +33203,7 @@
       "evidence": [
         "evidence/2026-12-24/security-tests-by-area-local.json"
       ],
-      "limits": "54 tests are listed for the 12 areas of GOAL section 18, and make security runs them on Linux. CI runs the same tests in its unit and integration jobs, and the scans for secrets and known vulnerabilities in its security job. Local only so far.",
+      "limits": "56 tests are listed for the 12 areas of GOAL section 18, and make security runs them on Linux. CI runs the same tests in its unit and integration jobs, and the scans for secrets and known vulnerabilities in its security job. Local only so far.",
       "next_action": "Review at the first accepted campaign that includes b98422c0.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",

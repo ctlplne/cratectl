@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-25",
+  "candidate": "6638035c, before it was pushed",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16, with the race detector; NuGet and Go also in a new Linux arm64 container with PostgreSQL 16, without it",
+  "clients": {
+    "dotnet SDK": "10.0.403",
+    "Go": "1.27.5",
+    "JFrog CLI": "2.121.0 macOS arm64, SHA-256 a48984a9d43227678e55e9e1c9b312a954d04910be75158e4adee021a539ebaa",
+    "IntelliJ IDEA Community": "2025.2.6.6 (252.28539.187) macOS arm64, image SHA-256 e5e04be7cfc55768250ae98e0522210f457c879e30ba0b73255d63be6f486582"
+  },
+  "journeys": [
+    "TestNuGetAccessRulesHoldAcrossKillsWithStockDotnet",
+    "TestGoAccessRulesHoldAcrossKillsWithStockGo",
+    "TestJFPluginAccessRulesHoldAcrossKills",
+    "TestJetBrainsIDEAccessRulesHoldAcrossKills"
+  ],
+  "rules": [
+    "Those of evidence/2026-12-24/access-journeys-local.json: refused readers and strangers, a group that anybody may open, equal names in two tenants, a denial, a withdrawn grant and a revoked credential, each also after the daemon was killed."
+  ],
+  "gateway": "The IDE cannot send a registry credential. It showed a certificate to a gateway that added the credential of the person at it and verified the daemon's own certificate. The gateway was the only way to the daemon that the IDE had.",
+  "also_run": "The five earlier IDE journeys and three JFrog CLI journeys, whose set-up code changed, passed with the race detector.",
+  "limits": [
+    "Native Linux CI has not run these.",
+    "curl published the Go module and the IDE plugin, because their clients publish nothing.",
+    "The JFrog CLI downloaded plugins. It installs none without JFrog's own evidence.",
+    "The gateway is a test server, not a product that an operator would run."
+  ]
+}
