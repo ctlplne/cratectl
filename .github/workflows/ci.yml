@@ -88,8 +88,8 @@ jobs:
       - name: Build, unit, race and lint
         run: |
           make build BINDIR=.cache/ci-build
-          make test
-          make race
+          make test test-provider
+          make race test-mcp
           make lint
           make console-check
       - name: Fetch pinned scanner sandbox analyzers
@@ -109,7 +109,10 @@ jobs:
           go test -tags sandbox_tools -count=1 -v -run '^TestScannerSandboxRunsStockAnalyzers$' ./cmd/cratectl
           go test -race -tags sandbox_tools -count=1 -v -run '^TestScannerSandboxRunsStockAnalyzers$' ./cmd/cratectl
       - name: npm dependency audit
-        run: npm audit --prefix web --audit-level=high --ignore-scripts
+        run: |
+          for directory in web cmd/cratectl/eslint scripts/ci/vsce; do
+            npm audit --prefix "$directory" --package-lock-only --audit-level=high --ignore-scripts
+          done
       # GitHub gives a macOS runner to fewer than half of the jobs that ask.
       # One job runs both macOS checks, so a commit needs one runner, not two.
       - name: Exercise every checked-in fuzz target on this native runner
@@ -162,11 +165,16 @@ jobs:
           go-version-file: go.mod
       - name: Build binaries and scan called Go symbols
         run: |
-          make build BINDIR=.cache/ci-security
+          make build build-provider build-mcp BINDIR=.cache/ci-security
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
-          "$(go env GOPATH)/bin/govulncheck" ./...
-          "$(go env GOPATH)/bin/govulncheck" -mode=binary .cache/ci-security/cratectld
-          "$(go env GOPATH)/bin/govulncheck" -mode=binary .cache/ci-security/cratectl
+          govulncheck="$(go env GOPATH)/bin/govulncheck"
+          "$govulncheck" -version
+          for module in . integrations/mcp integrations/terraform; do
+            "$govulncheck" -C "$module" ./...
+          done
+          for binary in cratectld cratectl terraform-provider-cratectl cratectl-mcp; do
+            "$govulncheck" -mode=binary ".cache/ci-security/$binary"
+          done
       - name: Cache pinned public Gitleaks archive
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         timeout-minutes: 5

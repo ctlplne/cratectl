@@ -200,6 +200,23 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/credential_process_integration_test.go')}
 TENANT_TABLES=['tenants','repositories','artifacts','events','mutations','jobs','uploads','tags','repository_grants','retrievals','content_decisions','npm_tags','npm_sources','native_sources','python_yanks','queue_policies','event_projections','integrity_observations','upload_parts','sweep_items','inventory_entries','inventory_observations','bootstrap_receipts','artifact_lifecycle','repository_lifecycle','repository_configurations','integrity_schedules','integrity_schedule_revisions','integrity_schedule_runs','retention_policies','retention_revisions','retention_runs','retention_items','retention_observations','retention_schedules','retention_schedule_revisions','retention_schedule_runs','artifact_hold_cases','hold_matters','hold_matter_members','hold_matter_operations','hold_matter_targets','hold_matter_outcomes','go_checksum_checkpoint_revisions','go_checksum_checkpoints','go_module_checksum_receipts','replication_state','replication_entries','replication_conflicts','repository_labels','artifact_properties','repository_owners','repository_path_grants','repository_templates','release_stages','releases','release_approvals','release_promotions','release_stage_current','builds','build_artifacts','workload_trust_policies','artifact_sboms','intelligence_feeds','intelligence_snapshots','artifact_scans','vulnerability_waivers','artifact_vex','ldap_directories','emergency_access','release_bundle_signatures','release_distributions','scim_resources','scim_role_mappings','oidc_providers','passkeys','saml_providers','purge_schedules','workload_credentials','repository_owner_teams','cas_reclaim_schedules','release_closure_objects','tier_schedules','download_records','artifact_downloads','download_recording']
 
+# Every Go module and npm lock file is scanned for known vulnerabilities in CI
+# and followed by Dependabot (GOAL section 18). The Terraform provider's gRPC
+# library went unscanned until 2026-12-24.
+def unscanned_dependencies(workspace):
+ ci,updates=workspace/'.github/workflows/ci.yml',workspace/'.github/dependabot.yml'
+ if not ci.exists(): return []
+ scans={kind:set(' '.join(re.findall(r'for '+name+r' in ([^;]+);',ci.read_text())).split()) for kind,name in (('gomod','module'),('npm','directory'))}
+ followed={kind:{d.strip('/') or '.' for d in re.findall(r'package-ecosystem: '+kind+r'\n\s+directory: (\S+)',updates.read_text())} for kind in scans}
+ errors=[]
+ for kind,name in (('gomod','go.mod'),('npm','package-lock.json')):
+  for p in sorted({q for root in ('','web','cmd','pkg','internal','integrations','scripts') for q in ((workspace/root).rglob(name) if root else (workspace).glob(name))}):
+   directory=p.parent.relative_to(workspace)
+   if {'node_modules','testdata'}&set(directory.parts): continue
+   if directory.as_posix() not in scans[kind]: errors.append(f'{directory/name}: not scanned for known vulnerabilities in ci.yml')
+   if directory.as_posix() not in followed[kind]: errors.append(f'{directory/name}: not followed by Dependabot')
+ return errors
+
 def architecture_errors(workspace=pathlib.Path('.')):
  errors=[]
  # Client SDKs and protocol integrations use the MPL-2.0 client model and ship
@@ -227,6 +244,7 @@ def architecture_errors(workspace=pathlib.Path('.')):
   sources=[p for p in directory.glob('*.go') if not p.name.endswith('_test.go')]
   if any(re.search(r'^func (?:Parse|Inspect|Decode)\w*\(',p.read_text(),re.M) for p in sources) and not any(re.search(r'^func Fuzz\w+\(',p.read_text(),re.M) for p in directory.glob('*_test.go')):
    errors.append(f'{directory.relative_to(workspace)}: parses input without a fuzz target')
+ errors+=unscanned_dependencies(workspace)
  for table in TENANT_TABLES:
   if f'"{table}"' not in (workspace / 'internal/store/store.go').read_text():errors.append(f'{table}: missing forced RLS migration')
  return errors

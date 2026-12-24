@@ -24,6 +24,15 @@ class ArchitectureBoundary(unittest.TestCase):
   self.assertEqual(architecture_errors(self.root),['internal/words: parses input without a fuzz target'])
   self.write('internal/words/words_test.go','// SPDX-License-Identifier: BUSL-1.1\npackage words\nimport "testing"\nfunc FuzzIndex(f *testing.F) {}\n')
   self.assertEqual(architecture_errors(self.root),[])
+ def test_every_module_and_lock_file_is_scanned(self):
+  self.write('go.mod','module words\n');self.write('integrations/words/LICENSE','MPL-2.0');self.write('integrations/words/go.mod','module more\n');self.write('web/package-lock.json','{}')
+  self.write('web/node_modules/other/package-lock.json','{}')
+  self.write('.github/dependabot.yml','updates:\n  - package-ecosystem: gomod\n    directory: /\n  - package-ecosystem: npm\n    directory: /web\n')
+  self.write('.github/workflows/ci.yml','for module in .; do\nfor directory in web; do\n')
+  self.assertEqual(architecture_errors(self.root),['integrations/words/go.mod: not scanned for known vulnerabilities in ci.yml','integrations/words/go.mod: not followed by Dependabot'])
+  self.write('.github/workflows/ci.yml','for module in . integrations/words; do\nfor directory in web; do\n')
+  self.write('.github/dependabot.yml','updates:\n  - package-ecosystem: gomod\n    directory: /\n  - package-ecosystem: gomod\n    directory: /integrations/words\n  - package-ecosystem: npm\n    directory: /web\n')
+  self.assertEqual(architecture_errors(self.root),[])
  def test_owned_integration_fixture_is_excluded_from_product_and_keeps_crypto_boundary(self):
   for name in CLIENT_FIXTURES:
    p = "internal/server/" + name
