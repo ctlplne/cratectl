@@ -535,6 +535,9 @@ func TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet(t *testing.T) 
 // and pins each archive to the Forge's SHA-256. A local denial stops a fresh
 // install until it is lifted.
 func TestPuppetProxyOfThePublicForgeWithStockPuppet(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	p, done := newReplicationPair(t, "puppet-public-site")
 	defer done()
 	ctx := context.Background()

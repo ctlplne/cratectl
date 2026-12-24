@@ -60,6 +60,7 @@ class PackagesTest(unittest.TestCase):
     def test_a_passing_run_lists_tests_and_packages_without_their_logs(self):
         code, printed = self.run_packages(events(
             {'Action': 'output', 'Package': 'p/server', 'Test': 'TestA', 'Output': 'token=secret\n'},
+            {'Action': 'output', 'Package': 'p/server', 'Test': 'TestA', 'Output': '    public_journey_integration_test.go:48: REPEATED: TestA failed in attempt 1: transient_upstream_failure in galaxy\n'},
             {'Action': 'pass', 'Package': 'p/server', 'Test': 'TestA', 'Elapsed': 1.5},
             {'Action': 'pass', 'Package': 'p/server', 'Test': 'TestA/sub', 'Elapsed': 0.5},
             {'Action': 'skip', 'Package': 'p/server', 'Test': 'TestB', 'Elapsed': 0},
@@ -69,6 +70,7 @@ class PackagesTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertNotIn('secret', printed)
         self.assertNotIn('TestA/sub', printed)
+        self.assertIn('REPEATED: TestA failed in attempt 1: transient_upstream_failure in galaxy', printed)
         self.assertIn('--- PASS: TestA (1.50s) [p/server]', printed)
         self.assertIn('--- SKIP: TestB (0.00s) [p/server]', printed)
         self.assertIn('PASS p/server (2.00s): 1 passed, 0 failed, 1 skipped', printed)

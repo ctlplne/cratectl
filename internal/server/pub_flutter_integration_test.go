@@ -34,6 +34,9 @@ import (
 // package's widget. The repository serves the package's Flutter SDK
 // dependency and constraint as published, and a reader cannot publish.
 func TestPubFlutterPackagesWithStockFlutter(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	flutter, err := exec.LookPath("flutter")
 	if err != nil {
 		t.Fatal("stock flutter is required; integration never silently skips", err)

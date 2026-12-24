@@ -266,6 +266,9 @@ func expireProxyCache(t *testing.T, p *replicationPair, repo string) {
 // size and every LFS file's SHA-256 match the Hub's own tree, and a local
 // denial of a cached object stops a fresh download until it is lifted.
 func TestHuggingFaceProxyOfThePublicHubWithStockHF(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	hfCLI, err := exec.LookPath("hf")
 	if err != nil {
 		t.Fatal("stock hf (huggingface_hub) is required; integration never silently skips", err)

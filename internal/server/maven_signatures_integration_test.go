@@ -269,6 +269,9 @@ func TestMavenSignaturePolicyWithStockMavenAndGnuPG(t *testing.T) {
 // mirror of Central that CRATECTL_MAVEN_CENTRAL_MIRROR names when set (CI
 // sets Google's, since Central refuses shared runners), else Central.
 func TestMavenSigstorePolicyThroughCentralProxyWithStockMaven(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)

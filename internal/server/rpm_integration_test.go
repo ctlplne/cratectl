@@ -700,6 +700,9 @@ func TestRPMProxyFillOutlivesAClientThatGaveUpWithStockDNF(t *testing.T) {
 }
 
 func TestRPMProxyOfThePublicFedoraMirrorWithStockDNF(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	docker, err := exec.LookPath("docker")
 	if err != nil {
 		t.Fatal("stock docker is required to run dnf; integration never silently skips", err)

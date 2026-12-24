@@ -686,6 +686,9 @@ func TestBazelProxyAppliesPatchesAndOverlaysFromARedirectingRegistry(t *testing.
 // archive at the registry's SHA-256, and a local denial of it stops a build
 // with a fresh repository cache until it is lifted.
 func TestBazelProxyOfTheBazelCentralRegistryWithStockBazel(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	p, done := newReplicationPair(t, "bazel-bcr-site")
 	defer done()
 	fixture := newBazelFixture(t, p, "bzlsrc-bcr", "tenant")

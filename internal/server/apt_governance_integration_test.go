@@ -519,6 +519,9 @@ func TestAPTProxyWithStockAPT(t *testing.T) {
 // release, the index and the packages, and a denial of the cached jq
 // package refuses it until the denial is lifted.
 func TestAPTProxyOfThePublicDebianArchiveWithStockAPT(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	docker, err := exec.LookPath("docker")
 	if err != nil {
 		t.Fatal("stock docker is required to run apt; integration never silently skips", err)

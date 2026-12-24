@@ -614,6 +614,9 @@ WHERE repository=$1 AND path=$2 AND state='ready'`, repo, store.RubyGemsProxyCat
 // proxy refuses for rubygems.org's size (ADR 0229). (ruby2_keywords ships
 // with Ruby, which Bundler falls back to when the source withholds it.)
 func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	gemTool, err := exec.LookPath("gem")
 	if err != nil {
 		t.Fatal("stock gem is required; integration never silently skips", err)

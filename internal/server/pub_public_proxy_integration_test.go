@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -36,6 +35,9 @@ import (
 // makes a fresh resolution take the version before it, also from pub.dev,
 // until the denial is lifted.
 func TestPubProxyOfPubDevWithStockDart(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	dart, err := exec.LookPath("dart")
 	if err != nil {
 		t.Fatal("stock dart is required; integration never silently skips", err)
@@ -234,26 +236,4 @@ func awaitPublicHost(t *testing.T, s *Server, host string) {
 		}
 		t.Log("waiting for a public address of", host, addresses, err)
 	}
-}
-
-// publicRead reads a public URL directly, following redirects as clients do.
-func publicRead(t *testing.T, raw, accept string) []byte {
-	t.Helper()
-	request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, raw, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if accept != "" {
-		request.Header.Set("Accept", accept)
-	}
-	response, err := http.DefaultClient.Do(request)
-	if err != nil {
-		t.Fatal("public read", raw, err)
-	}
-	defer response.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(response.Body, 32<<20))
-	if err != nil || response.StatusCode != http.StatusOK {
-		t.Fatal("public read", raw, response.StatusCode, err)
-	}
-	return data
 }

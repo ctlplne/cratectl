@@ -307,6 +307,9 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 // the upstream mirror list, so every download is made through cratectl; a
 // denial of the cached bundle stops the build until it is lifted.
 func TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	root, _ := filepath.Abs("../..")
 	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
 	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")

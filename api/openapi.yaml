@@ -1276,7 +1276,7 @@ paths:
   /api/v1/release-stages:
     get:
       operationId: listReleaseStages
-      description: "Ordered release stages with their approval counts and target repositories."
+      description: "Ordered release stages with their approval counts and target repositories. Targets whose repositories the caller cannot read are left out."
       responses:
         '200': {description: items.}
   /api/v1/release-stages/{stage}:

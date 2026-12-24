@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -159,7 +160,68 @@ func newReclaimProcesses(t *testing.T, tenant string) *reclaimProcesses {
 		t.Fatal("worker identities", err)
 	}
 	f.environment = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private, "CRATECTL_DSN=" + f.database.RuntimeDSN}
+	issueToken(t, f.admin)
+	issueToken(t, workerToken)
+	// This runs after the processes have ended, and before the database and the
+	// private directory go.
+	database := f.database.OwnerDSN
+	t.Cleanup(func() { f.checkNoCredentialKept(database) })
 	return f
+}
+
+// issuedTokens holds the credentials that a test's fixtures made, by test.
+var issuedTokens sync.Map
+
+func issueToken(t *testing.T, token string) {
+	issued, _ := issuedTokens.LoadOrStore(t.Name(), &sync.Map{})
+	issued.(*sync.Map).Store(token, true)
+}
+
+// checkNoCredentialKept looks for every issued credential in the logs of the
+// journey's processes and in every table of the database it started with. Only
+// digests may be kept.
+func (f *reclaimProcesses) checkNoCredentialKept(database string) {
+	issued, ok := issuedTokens.LoadAndDelete(f.t.Name())
+	if !ok {
+		return
+	}
+	tokens := []string{}
+	issued.(*sync.Map).Range(func(token, _ any) bool { tokens = append(tokens, token.(string)); return true })
+	logs, _ := filepath.Glob(filepath.Join(f.private, "*.log"))
+	for _, log := range logs {
+		data, err := os.ReadFile(log)
+		if err != nil {
+			f.t.Error("read a process log", err)
+		}
+		for _, token := range tokens {
+			if bytes.Contains(data, []byte(token)) {
+				f.t.Error("a credential is in the log", filepath.Base(log))
+			}
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	db, err := pgx.Connect(ctx, database)
+	if err != nil {
+		f.t.Error("look for credentials in the database", err)
+		return
+	}
+	defer db.Close(ctx)
+	rows, _ := db.Query(ctx, `SELECT table_name FROM information_schema.tables WHERE table_schema='cratectl' AND table_type='BASE TABLE'`)
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(tables) < 80 {
+		f.t.Error("tables", len(tables), err)
+	}
+	for _, table := range tables {
+		text := "x::text"
+		if table == "mutations" {
+			text += "||encode(x.response,'escape')"
+		}
+		var found bool
+		if err := db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM `+pgx.Identifier{"cratectl", table}.Sanitize()+` x, unnest($1::text[]) token WHERE strpos(`+text+`,token)>0)`, tokens).Scan(&found); err != nil || found {
+			f.t.Error("a credential is in the table", table, found, err)
+		}
+	}
 }
 
 func (f *reclaimProcesses) process(label string, args ...string) *exec.Cmd {

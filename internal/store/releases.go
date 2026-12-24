@@ -239,13 +239,34 @@ func releaseTagsInTx(ctx context.Context, tx pgx.Tx, i Identity, stage ReleaseSt
 	return nil
 }
 
-// ReleaseStages lists the stages in order for any tenant member.
+// ReleaseStages lists the stages in order for any tenant member. Of a stage's
+// targets, a caller sees those whose two repositories it can read.
 func (s *Store) ReleaseStages(ctx context.Context, i Identity) ([]ReleaseStage, error) {
 	out := []ReleaseStage{}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		var err error
-		out, err = releaseStagesInTx(ctx, tx)
-		return err
+		if out, err = releaseStagesInTx(ctx, tx); err != nil {
+			return err
+		}
+		readable := map[string]bool{}
+		for _, stage := range out {
+			for source, target := range stage.Targets {
+				for _, name := range []string{source, target} {
+					if _, known := readable[name]; known {
+						continue
+					}
+					_, err := repositoryRecordInTx(ctx, tx, i, name, "read")
+					if err != nil && !errors.Is(err, ErrDenied) && !errors.Is(err, ErrNotFound) {
+						return err
+					}
+					readable[name] = err == nil
+				}
+				if !readable[source] || !readable[target] {
+					delete(stage.Targets, source)
+				}
+			}
+		}
+		return nil
 	})
 	return out, err
 }

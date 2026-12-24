@@ -36,6 +36,8 @@ lint:
 	@unformatted="$$("$$($(GO) env GOROOT)/bin/gofmt" -l cmd internal)"; if test -n "$$unformatted"; then printf 'gofmt required:\n%s\n' "$$unformatted"; exit 1; fi
 	python3 scripts/check_architecture.py
 	python3 scripts/test_architecture.py
+	python3 scripts/security_tests.py check
+	python3 scripts/test_security_tests.py
 	python3 scripts/check_console_assets.py
 	python3 scripts/check_openapi_descriptions.py
 	python3 scripts/test_qualification_contract.py
@@ -128,8 +130,10 @@ editor-clients-race: build
 	$(GO) test -p=1 -race -count=1 -timeout=20m -json $(editor_clients) > .cache/editor-clients-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/editor-clients-race-tests.json && exit $$status
 conformance: build
 	python3 scripts/conformance.py all
-security:
-	@echo 'Security campaign is not yet complete; see docs/qualification/remaining.json'; exit 1
+# Runs the tests listed for each security area of GOAL.md section 18. The scans
+# for secrets and known vulnerabilities are CI's security job.
+security: build
+	GO="$(GO)" CRATECTL_QUALIFICATION_BIN_DIR="$(abspath $(BINDIR))" python3 scripts/security_tests.py run
 packaging:
 	@echo 'Release packaging is not yet qualified; see docs/qualification/remaining.json'; exit 1
 package-linux:

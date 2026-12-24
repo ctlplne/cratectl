@@ -267,6 +267,9 @@ func TestTerraformProxyCachesGitModulesWithStockOpenTofu(t *testing.T) {
 // apply a configuration using it through each proxy, and each cached archive
 // is GitHub's own archive of that commit.
 func TestTerraformProxyOfThePublicRegistriesServesGitModulesWithStockOpenTofu(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	clients := iacClients(t)
 	s, database, _, admin := schemaServer(t)
 	ctx := context.Background()

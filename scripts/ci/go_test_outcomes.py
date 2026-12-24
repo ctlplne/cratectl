@@ -48,7 +48,9 @@ def report(lines):
                 kept.append(event.get('Output', ''))
         elif action in ('pass', 'fail', 'skip'):
             kept = output.pop(key, [])
-            tests.append((test, action, float(event.get('Elapsed') or 0), '' if action == 'pass' else ''.join(kept), package))
+            # A passing test shows only that a public journey was repeated.
+            shown = [line for line in kept if ': REPEATED: ' in line] if action == 'pass' else kept
+            tests.append((test, action, float(event.get('Elapsed') or 0), ''.join(shown), package))
     unfinished = [(test, ''.join(kept), package) for (package, test), kept in output.items()]
     return {'tests': [t[:4] for t in tests], 'qualified': tests, 'packages': packages, 'unfinished': unfinished}
 

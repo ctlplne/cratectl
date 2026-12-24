@@ -40,6 +40,9 @@ var huggingFaceStorageHosts = []string{"us.aws.cdn.hf.co", "eu.aws.cdn.hf.co", "
 // it up the local member serves. A local denial of one object at the Hub's
 // proxy fails a fresh clone until it is lifted.
 func TestGitLFSProxyOfAPublicGitHostWithStockGitLFS(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal("stock git is required; integration never silently skips", err)

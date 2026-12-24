@@ -587,6 +587,9 @@ func TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch(t *testing.T) {
 // listed commit, and a group of the proxy serves the same pin. A proxy
 // without first-fetch pins offers no version of the package.
 func TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	composerCLI, err := exec.LookPath("composer")
 	if err != nil {
 		t.Fatal("stock composer is required; integration never silently skips", err)

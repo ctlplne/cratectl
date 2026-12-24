@@ -131,7 +131,9 @@ described in `scripts/conformance.py`. The separate
 uses the initializer and verified TLS. Neither test installs a blank machine. Each run creates private fixtures,
 starts/stops its own server and retains a sanitized evidence JSON. Assertions
 cover only the listed journeys, not complete ecosystem conformance. `make security`
-and `make packaging` deliberately fail until the full required campaigns exist.
+runs the tests listed for each security area in `docs/qualification/security-tests.json`.
+It needs Linux, the integration database and the stock clients. `make packaging`
+deliberately fails until its full campaign exists.
 
 [API contract](api/openapi.yaml), [architecture](docs/adr/0001-foundations.md),
 [threat model](docs/threat-model.md), [licensing hold](docs/licensing.md).

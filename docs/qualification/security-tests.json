@@ -1,0 +1,136 @@
+{
+ "source": "GOAL.md section 18",
+ "areas": [
+  {
+   "area": "Broken object-level authorization",
+   "shows": "Every documented operation refuses callers without a credential, of another tenant and without a grant. Stock clients are held to grants, group members and withdrawn grants across killed servers.",
+   "tests": [
+    "TestEveryDocumentedOperationRefusesOutsiders",
+    "TestMavenAccessRulesHoldAcrossKillsWithStockMaven",
+    "TestOCIAccessRulesHoldAcrossKillsWithStockORAS",
+    "TestCargoAccessRulesHoldAcrossKillsWithStockCargo",
+    "TestCompetingGrantChangesAcrossServers"
+   ]
+  },
+  {
+   "area": "Cross-tenant storage, cache and search leakage",
+   "shows": "Row security is forced for every tenant table, stored bytes are separated by tenant, equal names in two tenants stay apart in hosted, proxied and searched content, and an answer does not tell that another tenant's object exists.",
+   "tests": [
+    "TestForcedRLSAndPublication",
+    "TestPublicationRejectsTenantNamespaceSymlink",
+    "TestEveryDocumentedOperationRefusesOutsiders",
+    "TestTenantSearchAcrossAuthorizedRepositoriesWithCurl",
+    "TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants",
+    "TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage"
+   ]
+  },
+  {
+   "area": "Token and signed-link expiry and revocation",
+   "shows": "Revoked, rotated and expired credentials and transfer links stop at once, also in the middle of a change and on another server.",
+   "tests": [
+    "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+    "TestDownloadGrantsAreScopedExpiringAndSeparateFromCursors",
+    "TestCredentialExpiringDuringBulkMutationRollsBack",
+    "TestRefusalsHoldAtOnceAcrossServersUnderLoad",
+    "TestSignInSessionsEndAcrossTrustChangesAndDaemonRestart"
+   ]
+  },
+  {
+   "area": "Replay",
+   "shows": "A captured sign-in answer is spent once in the whole installation, a repeated change happens once, and an older intelligence snapshot is refused.",
+   "tests": [
+    "TestSignInChallengeIsSpentOnceAcrossServers",
+    "TestRepeatedChangesHappenOnceAcrossDaemonsAndRestarts",
+    "TestIntakeSecurityWorkflowWithStockScannerAndSigner"
+   ]
+  },
+  {
+   "area": "Redirect and SSRF behavior",
+   "shows": "Upstreams, redirects, signed deliveries, notifications and key discovery reach configured hosts and networks only, checked at each connection, and never carry a credential elsewhere.",
+   "tests": [
+    "TestOperatorNetworkCeilingAndRebinding",
+    "TestRedirectsReachOnlyConfiguredRedirectSources",
+    "TestDestinationAndCredentialBoundary",
+    "TestOCISignedDeliveryRedirectBoundaries",
+    "TestNotificationEndpointValidation",
+    "TestWorkloadDiscoveryReachesPublicIssuersWithoutNetworks"
+   ]
+  },
+  {
+   "area": "Archive handling",
+   "shows": "Archives with links, paths outside, duplicates, bombs and lengths that disagree are refused without being unpacked. Every package that parses input has a fuzz target, which the architecture check requires.",
+   "tests": [
+    "TestArchiveRejectsAmbiguousAndUnsafeEntries",
+    "TestInspectArchiveRefusesUnsafeMembers",
+    "TestInspectRefusesUnsafeArchives",
+    "TestInspectZipRefusesUnsafeOrForeignContents",
+    "TestInspectRefusesUnsafeOrInconsistentGems",
+    "TestArchiveBudgetsPhysicalCountChecksumAndCancellation",
+    "TestInventoryDoesNotFollowObjectOrDirectorySymlinks"
+   ]
+  },
+  {
+   "area": "Signature and trust substitution",
+   "shows": "Signatures by other keys, for other content, under other identities or with revoked certificates do not count.",
+   "tests": [
+    "TestSigstoreConformanceCases",
+    "TestCosignSignaturePolicyWithStockCosign",
+    "TestNotationSignaturePolicyWithStockNotation",
+    "TestNotationRevocationListsWithStockNotation",
+    "TestLocalTrustBindsAuthorityAndExpiry",
+    "TestArchiveRejectsHeaderSubstitutionAndAdditionalByteViews"
+   ]
+  },
+  {
+   "area": "Policy races",
+   "shows": "A denial, a withdrawn grant and a revocation hold for every request that starts after they were answered, on every server under load. Competing deletions, restores, holds and grants have one outcome.",
+   "tests": [
+    "TestRefusalsHoldAtOnceAcrossServersUnderLoad",
+    "TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts",
+    "TestCompetingGrantChangesAcrossServers"
+   ]
+  },
+  {
+   "area": "Quarantine bypass",
+   "shows": "Content that waits for review or is denied is not served by another name, through a group, or because its scan is missing or old.",
+   "tests": [
+    "TestDigestDecisionsCoverExistingAndFutureAliases",
+    "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+    "TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM",
+    "TestNPMGroupDenialAndTagPrecedence",
+    "TestMavenSnapshotClassifiersLatestBuildAndNoDeniedFallback"
+   ]
+  },
+  {
+   "area": "Secret exposure",
+   "shows": "No issued credential is in the logs or tables of any journey that runs real servers (checkNoCredentialKept), and none in answers, errors or repository configurations.",
+   "tests": [
+    "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+    "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+    "TestCredentialResponseNeverPrintsTheToken",
+    "TestRegistryDeliveryNetworkErrorDoesNotExposeSignedURI",
+    "TestManagementRejectsCredentialValuesInRepositoryConfig",
+    "TestMetricsUsesDedicatedTLSCredentialAndFixedSeries"
+   ]
+  },
+  {
+   "area": "Plugin and scanner isolation",
+   "shows": "A scanner reads its input and writes its own directory, reaches neither the agent's credentials nor the network, and runs only if its digest is pinned.",
+   "tests": [
+    "TestScannerSandboxConfinesFilesAndNetwork",
+    "TestScannerSandboxConfinesEveryLaunch",
+    "TestScanAgentRequiresPinnedScanner"
+   ]
+  },
+  {
+   "area": "Excessive resource use",
+   "shows": "One tenant's endless uploads and stuck fetches leave room for others, quotas hold in a race, and a full server refuses quickly.",
+   "tests": [
+    "TestBusyTenantLeavesRoomForOthers",
+    "TestRepositoryQuotasRefuseWritesPastTheLimitWithStockClients",
+    "TestTransferAdmissionCountsRejectedRequests",
+    "TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly"
+   ]
+  }
+ ]
+}

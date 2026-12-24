@@ -523,6 +523,9 @@ func TestCocoaPodsProxyWithStockPod(t *testing.T) {
 // proxy without pod_git_archives serves the git source unchanged, and a
 // local denial of a cached archive stops a fresh install until it is lifted.
 func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	pod, ruby, gemHome := podTool(t)
 	p, done := newReplicationPair(t, "cocoapods-public-site")
 	defer done()

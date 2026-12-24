@@ -31,11 +31,12 @@ workflows and automated accessibility checks. These are real clients and a real 
 their exact versions and results are visible in the job logs. The ARM64 browser
 journey remains a separate gate until Chromium on that runner is qualified.
 
-The scoped security job runs Go source and binary vulnerability checks plus
-Gitleaks on the current tree and full reachable history. The source job runs the
-web dependency audit. Synthetic credential-rule fixtures verify Gitleaks exceptions
-in directory and Git history modes. The existing `make security` and `make packaging` gates
-still fail until their complete campaigns exist. A green CI run does not declare
+The scoped security job scans the sources of every Go module and four binaries for
+known vulnerabilities, and the current tree and full reachable history with
+Gitleaks. The source job audits every npm lock file. Synthetic credential-rule
+fixtures verify Gitleaks exceptions in directory and Git history modes. The unit
+and integration jobs run every test that `make security` lists. `make packaging`
+still fails until its complete campaign exists. A green CI run does not declare
 full product, release, platform or legal readiness. The capability and journey
 ledgers retain the remaining scope.
 

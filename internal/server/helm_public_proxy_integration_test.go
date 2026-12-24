@@ -33,6 +33,9 @@ import (
 // download sources lists none of the repository's charts, and a local denial
 // stops a fresh pull until it is lifted.
 func TestHelmHTTPProxyOfAPublicGitHubReleaseRepositoryWithStockHelm(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	helm, err := exec.LookPath("helm")
 	if err != nil {
 		t.Fatal("stock helm is required; integration never silently skips", err)
@@ -163,6 +166,9 @@ func TestHelmHTTPProxyOfAPublicGitHubReleaseRepositoryWithStockHelm(t *testing.T
 // and pinned by its fingerprint. The proxy serves the public archive at the
 // index's digest and the public provenance file unchanged.
 func TestHelmHTTPProxyOfSignedPublicChartsWithStockHelm(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	helm, err := exec.LookPath("helm")
 	if err != nil {
 		t.Fatal("stock helm is required; integration never silently skips", err)

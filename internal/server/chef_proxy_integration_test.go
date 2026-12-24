@@ -129,6 +129,9 @@ func TestChefProxyWithStockBerkshelf(t *testing.T) {
 // the Supermarket's, a proxy without that source refuses the archive, and a
 // local denial stops a fresh install until it is lifted.
 func TestChefProxyOfThePublicSupermarketWithStockBerkshelf(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	p, done := newReplicationPair(t, "chef-public-site")
 	defer done()
 	ctx := context.Background()

@@ -53,6 +53,31 @@ func (d Database) ExecDeleteFault(t *testing.T, tenant, query string) {
 	}
 }
 
+// PublicJourney names the environment variable that marks a journey through a
+// public registry, and PublicSourceFailed starts each line about a source that
+// failed for a moment during it.
+const (
+	PublicJourney      = "CRATECTL_PUBLIC_JOURNEY"
+	PublicSourceFailed = "PUBLIC SOURCE FAILED: "
+)
+
+// reportPublicSourceFailures prints what cratectl itself recorded as temporary
+// failures of a proxy's source in the database of a failed journey.
+func reportPublicSourceFailures(ctx context.Context, t *testing.T, owner *pgx.ConnConfig, name string) {
+	config := owner.Copy()
+	config.Database = name
+	c, e := pgx.ConnectConfig(ctx, config)
+	if e != nil {
+		return
+	}
+	defer c.Close(ctx)
+	rows, _ := c.Query(ctx, `SELECT DISTINCT repository FROM cratectl.retrievals WHERE last_error='transient_upstream_failure' ORDER BY 1 LIMIT 5`)
+	repositories, _ := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, repository := range repositories {
+		t.Log(PublicSourceFailed + "transient_upstream_failure in " + repository)
+	}
+}
+
 func New(t *testing.T) Database {
 	t.Helper()
 	owner, e := pgx.ParseConfig(os.Getenv("CRATECTL_OWNER_DSN"))
@@ -87,6 +112,9 @@ func New(t *testing.T) Database {
 			return
 		}
 		defer c.Close(ctx)
+		if t.Failed() && os.Getenv(PublicJourney) != "" {
+			reportPublicSourceFailures(ctx, t, owner, name)
+		}
 		if _, e = c.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); e != nil {
 			t.Error(e)
 		}

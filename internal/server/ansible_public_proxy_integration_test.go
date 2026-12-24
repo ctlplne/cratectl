@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -37,6 +36,9 @@ import (
 // the dependency's newest version makes a fresh install fall back to the
 // version before it until the denial is lifted.
 func TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	galaxyCLI, err := exec.LookPath("ansible-galaxy")
 	if err != nil {
 		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
@@ -96,24 +98,6 @@ func TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy(t *testing.T) {
 		}
 		return manifest.Info.Version
 	}
-	// publicGet reads Galaxy directly, following its redirects as clients do.
-	publicGet := func(raw string, limit int64) []byte {
-		t.Helper()
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		response, err := http.DefaultClient.Do(request)
-		if err != nil {
-			t.Fatal("Galaxy", raw, err)
-		}
-		defer response.Body.Close()
-		data, err := io.ReadAll(io.LimitReader(response.Body, limit))
-		if err != nil || response.StatusCode != http.StatusOK {
-			t.Fatal("Galaxy", raw, response.StatusCode, err)
-		}
-		return data
-	}
 	const dependency = "library_inventory_filtering_v1"
 	out, root, err := install("community.docker:==5.4.2")
 	newest := installed(root, "community", dependency)
@@ -123,12 +107,12 @@ func TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy(t *testing.T) {
 	// Each cached artifact is the exact archive Galaxy serves, pinned to the
 	// SHA-256 its detail advertises.
 	for name, version := range map[string]string{"docker": "5.4.2", dependency: newest} {
-		raw := publicGet("https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/"+name+"/versions/"+version+"/", galaxy.MaxPageBytes)
+		raw := publicRead(t, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/"+name+"/versions/"+version+"/", "")
 		detail, err := galaxy.ParseVersionDetail(raw, "community", name, version)
 		if err != nil {
 			t.Fatal("Galaxy's detail", name, version, err)
 		}
-		data := publicGet(detail.URL, 16<<20)
+		data := publicRead(t, detail.URL, "")
 		cached, err := p.s.DB.ArtifactForPublication(ctx, p.replica, proxy, galaxy.PinnedPath("community", name, version, detail.Digest))
 		if crypt.Digest(data) != detail.Digest || err != nil || cached.Digest != detail.Digest {
 			t.Fatal("the proxy's cached artifact differs from Galaxy's", name, version, err)
@@ -171,7 +155,7 @@ func TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy(t *testing.T) {
 	// install takes the version before it, also fetched from Galaxy.
 	pinned := func(version string) (string, string) {
 		t.Helper()
-		raw := publicGet("https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/"+dependency+"/versions/"+version+"/", galaxy.MaxPageBytes)
+		raw := publicRead(t, "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/"+dependency+"/versions/"+version+"/", "")
 		d, err := galaxy.ParseVersionDetail(raw, "community", dependency, version)
 		if err != nil {
 			t.Fatal("Galaxy's detail", version, err)

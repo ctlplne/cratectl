@@ -32,6 +32,9 @@ import (
 // policy is refused on a hosted repository and with an unusable trusted
 // root.
 func TestNPMProxyRequiresVerifiedProvenanceWithStockNPM(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	npm, err := exec.LookPath("npm")
 	if err != nil {
 		t.Fatal("stock npm is required; integration never silently skips", err)
@@ -140,6 +143,9 @@ func TestNPMProxyRequiresVerifiedProvenanceWithStockNPM(t *testing.T) {
 // sigstore 4.6.0, attested from sigstore-python, are refused. Accepting
 // sigstore-python's repository through a configuration change admits it.
 func TestPyPIProxyRequiresVerifiedProvenanceWithStockPip(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	root, _ := filepath.Abs("../..")
 	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
 	pip := filepath.Join(venv, "pip")

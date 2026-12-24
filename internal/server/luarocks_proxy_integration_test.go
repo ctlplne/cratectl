@@ -577,6 +577,9 @@ func TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage(t *tes
 // luarocks.org's own, and a local denial of luassert's source rock stops a
 // fresh install until it is lifted.
 func TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks(t *testing.T) {
+	if publicJourney(t) {
+		return
+	}
 	luarocks, err := exec.LookPath("luarocks")
 	if err != nil {
 		t.Fatal("stock luarocks is required; integration never silently skips", err)

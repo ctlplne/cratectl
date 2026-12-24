@@ -104,6 +104,7 @@ func grantActor(t *testing.T, dsn, tenant, actor, role string) string {
 	if err = store.Provision(t.Context(), dsn, tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
+	issueToken(t, token)
 	return token
 }
 

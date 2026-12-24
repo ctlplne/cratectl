@@ -20,7 +20,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/client_configuration_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_integration_test.go'),
                    pathlib.Path('internal/server/conda_lifecycle_integration_test.go'),
-                   pathlib.Path('internal/server/hosted_lifecycle_integration_test.go'),pathlib.Path('internal/server/foundation_lifecycle_integration_test.go'),pathlib.Path('internal/server/access_process_integration_test.go'),pathlib.Path('internal/server/npm_search_remote_integration_test.go'),pathlib.Path('internal/server/cargo_search_remote_integration_test.go'),pathlib.Path('internal/server/hosted_names_process_integration_test.go'),
+                   pathlib.Path('internal/server/hosted_lifecycle_integration_test.go'),pathlib.Path('internal/server/foundation_lifecycle_integration_test.go'),pathlib.Path('internal/server/access_process_integration_test.go'),pathlib.Path('internal/server/npm_search_remote_integration_test.go'),pathlib.Path('internal/server/public_journey_integration_test.go'),pathlib.Path('internal/server/cargo_search_remote_integration_test.go'),pathlib.Path('internal/server/hosted_names_process_integration_test.go'),
                    pathlib.Path('internal/server/jetbrains_integration_test.go'),
                    pathlib.Path('internal/server/jetbrains_ide_integration_test.go'),
                    pathlib.Path('internal/server/vsix_client_integration_test.go'),

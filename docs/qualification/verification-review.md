@@ -35,6 +35,13 @@ records, with references, that:
    Go journeys that exercise the same server paths for the row ran plainly
    and under the race detector. Every evidence candidate is an ancestor of
    the campaign candidate.
+   A journey through a public registry may run up to three times within one
+   test. It is repeated only if cratectl recorded a temporary failure of that
+   registry during the failed attempt (`transient_upstream_failure`), or a
+   direct read of it kept failing. Any other failure, a data race or a panic
+   fails at once. The log shows each repeat as `REPEATED`, and a review that
+   cites the journey says so. Jobs and workflows still count at their first
+   attempt only.
 4. **No open defect affects the row.**
 5. **The record is updated.** The row's candidate becomes the campaign
    candidate, its evidence gains the accepted campaign record, its limits
