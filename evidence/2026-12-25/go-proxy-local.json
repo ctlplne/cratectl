@@ -1,6 +1,6 @@
 {
   "date": "2026-12-25",
-  "candidate": "de3ba22b, before it was pushed",
+  "candidate": "the commit that adds the last journey, before it was pushed",
   "platform": "macOS 27.2 arm64 with PostgreSQL 16, with the race detector; the public journey also in a new Linux arm64 container, without it",
   "clients": {
     "Go": "1.27.5",
@@ -13,7 +13,7 @@
       "The go command had cratectld as its only source and checked every module itself through the relayed checksum database.",
       "It built and ran a program from a private module, a public one and an indirect one.",
       "Content that the checksum database does not know was refused, also in a group.",
-      "A group kept a private name to its own repository although the source offered a newer version.",
+      "A group kept a private name to its own repository although the source offered a newer version. In a plain group that lists the proxy first the stranger's version won, and in one that protects hosted names it could not be reached, also with the source down.",
       "Grants covered modules, groups and the relayed database. A denial hid a version and its go.mod. Nothing left a reviewed proxy before its review.",
       "Two tenants got their own content for one name and version.",
       "Six clients caused one download, and six clients with forty modules each all succeeded with the default slots.",
@@ -63,6 +63,7 @@
     "github.com/etcd-io/etcd 3.3.27": "a dependency declares another module path; the go command refuses it as well",
     "github.com/Azure/azure-sdk-for-go 68.0.0": "refused: 65 MiB and 18,327 files are over the default budgets of 64 MiB and 16,384. The ceiling of the file budget was raised to 65,534 for it"
   },
+  "existing_suites": "At this candidate 265 server tests of the formats that share the changed code passed with the race detector, and the hosted and group Go suite passed its 312 checks. One test needs a Linux PowerShell, which this computer lacks.",
   "not_run_here": [
     "Three hosted Go export tests need namespaces and a passwordless sudo, which neither this computer nor the container offers."
   ],

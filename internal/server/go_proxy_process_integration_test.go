@@ -269,7 +269,9 @@ func TestGoProxiesAndGroupsWithStockGo(t *testing.T) {
 	}
 	for _, repo := range []store.Repository{{Name: "own", Mode: "hosted", Access: "restricted"}, {Name: "public", Mode: "proxy", Access: "restricted", Settings: verified},
 		{Name: "unverified", Mode: "proxy", Access: "tenant", Settings: unverified}, {Name: "elsewhere", Mode: "proxy", Access: "tenant", Settings: elsewhere}, {Name: "reviewed", Mode: "proxy", Access: "tenant", RequireReview: true, Settings: verified},
-		{Name: "all", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"own", "public"}, NamespaceOwners: map[string]string{"example.test/own/": "own"}}}} {
+		{Name: "all", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"own", "public"}, NamespaceOwners: map[string]string{"example.test/own/": "own"}}},
+		{Name: "plain", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"public", "own"}}},
+		{Name: "protected", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"public", "own"}, ProtectHostedNames: true}}} {
 		repo.Format = "go"
 		if code, out := f.request("POST", "/api/v1/repositories", "create-"+repo.Name, repo); code != 0 {
 			t.Fatal("create", repo.Name, string(out))
@@ -344,6 +346,15 @@ func TestGoProxiesAndGroupsWithStockGo(t *testing.T) {
 		t.Fatal("the group asked the source for a name that is pinned to our own repository")
 	}
 
+	// A stranger's newer version of our name wins in a plain group, which shows
+	// that the attack works, and is out of reach in one that protects our names.
+	newer := "/" + own + "/@v/v1.9.0"
+	works("the attack", reader, "plain", own+" v1.9.0", "list", "-m", own+"@latest")
+	works("our name", reader, "protected", own+" v1.0.0", "list", "-m", own+"@latest")
+	works("our versions", reader, "protected", own+" v1.0.0", "list", "-m", "-versions", own)
+	works("a public name beside it", reader, "protected", lib+" v1.1.0", "list", "-m", lib+"@latest")
+	fails("the stranger's exact version", reader, "protected", key, "reading", "mod", "download", own+"@v1.9.0")
+
 	// Proxies made in the console do the same.
 	var console struct {
 		Errors, Axe    []string
@@ -385,6 +396,11 @@ func TestGoProxiesAndGroupsWithStockGo(t *testing.T) {
 		"/go/unverified/sumdb/" + database + "/supported": "404", "/go/public/sumdb/" + database + "/tile/8/data/000": "404", "/go/public/sumdb/" + database + "/latest": "200"} {
 		if got := code(reader, path); got != want {
 			t.Fatal("the relayed database", path, got, want)
+		}
+	}
+	for _, kind := range []string{".mod", ".info", ".zip"} {
+		if plain, protected := code(reader, "/go/plain"+newer+kind), code(reader, "/go/protected"+newer+kind); plain != "200" || protected != "404" {
+			t.Fatal("the stranger's version by its address", kind, plain, protected)
 		}
 	}
 	if got := code(stranger, "/go/public/sumdb/"+database+"/latest"); got == "200" {
@@ -522,6 +538,7 @@ func TestGoProxiesAndGroupsWithStockGo(t *testing.T) {
 	if got := code(reader, "/go/all/"+modOf(graph)); got != "200" {
 		t.Fatal("a go.mod alone without the source", got)
 	}
+	works("our name without the source", reader, "protected", own+" v1.0.0", "list", "-m", own+"@latest")
 	fails("a module that nobody fetched", reader, "all", "off", "502", "mod", "download", "example.test/unseen@v1.0.0")
 	source.set(func() { source.down = false })
 	time.Sleep(2100 * time.Millisecond)
