@@ -50,6 +50,9 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 from bounded_client import run_owned_client
 
 SHA = re.compile('[a-f0-9]{40}')
+# Schema generations whose baselines and jobs were reviewed. A new migration
+# joins them only together with its baseline below and its jobs.
+REVIEWED_SCHEMAS = (17, 18, 19, 20, 21, 22, 23)
 SCHEMA17_UPGRADE_WORKFLOW_SHA256 = 'e4a0131a608b12834014c54df68dd35875dc15d7c05a4e66287fac3b4324db22'
 SCHEMA17_SUMMARY_SHA256 = 'fe806ef5b8712bee40c7c89e40ba3348a8640445518edaab228c7b26f9971fb3'
 PATCHED_POSTGRES = b'docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e'
@@ -87,7 +90,7 @@ def compatible_contract(name, original, current, schema):
 def validate_baselines(baselines, schema):
     # Explicit reviewed schema generations only. Adding a migration does not
     # silently admit a missing historical daemon or a smaller older campaign.
-    require(schema in (17, 18, 19, 20, 21, 22, 23) and isinstance(baselines, list)
+    require(schema in REVIEWED_SCHEMAS and isinstance(baselines, list)
             and len(baselines) == schema - 1
             and all(isinstance(row, dict) for row in baselines)
             and [row.get('schema') for row in baselines] == [None, *range(2, schema)], 'unsupported_baseline_inventory')
@@ -143,7 +146,7 @@ class Source:
         self.cache = {}
         self.remaining = 64 << 20
         targets = re.findall(rb'^CURRENT_SCHEMA = (\d+)$', self('scripts/qualification_contract.py'), re.M)
-        require(len(targets) == 1 and int(targets[0]) in (17, 18, 19, 20, 21, 22), 'unsupported_schema_target')
+        require(len(targets) == 1 and int(targets[0]) in REVIEWED_SCHEMAS, 'unsupported_schema_target')
         self.schema = int(targets[0])
         self.compatibility = []
         optional = []
@@ -177,7 +180,9 @@ class Source:
                 pg.extend((name, n) for n in functions)
                 if re.fullmatch(r'internal/(store|server)/go_module.*_integration_test.go', name):
                     go.extend((name, n) for n in functions if n.startswith('TestGoModule'))
-        require(0 < len(pg) <= 10000 and 0 < len(go) <= len(pg) and 0 < len(fuzz) <= 100, 'source_test_inventory')
+        # These bounds only catch a misread source tree. Each fuzz job must report
+        # exactly the number of targets found here.
+        require(0 < len(pg) <= 10000 and 0 < len(go) <= len(pg) and 0 < len(fuzz) <= 250, 'source_test_inventory')
         # The macOS CocoaPods workflow runs every server CocoaPods journey.
         self.cocoapods = sorted(n for name, n in pg if name.startswith('internal/server/') and n.startswith('TestCocoaPods'))
         require(b'.Skip' not in self('internal/testdb/database.go'), 'source_database_skip')

@@ -40,6 +40,16 @@ class Source:
 
 
 class HistoricalBaselineAdmission(unittest.TestCase):
+    def test_the_current_schema_is_reviewed_everywhere(self):
+        # Schema 23 had its baseline and jobs, but the candidate check still
+        # ended at 22, and only the first campaign to get that far showed it.
+        current = int(re.findall(r'^CURRENT_SCHEMA = (\d+)$', (ROOT / 'scripts/qualification_contract.py').read_text(), re.M)[0])
+        self.assertEqual(acceptance.REVIEWED_SCHEMAS[-1], current)
+        baselines = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_text())['baselines']
+        acceptance.validate_baselines(baselines, current)
+        self.assertTrue(jobs('main', current) and jobs('upgrades', current))
+        self.assertEqual((ROOT / 'scripts/ci/accept_campaign.py').read_text().count('17, 18, 19'), 1)
+
     def test_only_exact_frozen_summary_baseline_bound_change_is_compatible(self):
         name = 'scripts/ci/evidence_summary.py'
         old = (ROOT / 'scripts/ci/testdata/schema17-evidence-summary.py.txt').read_bytes()
