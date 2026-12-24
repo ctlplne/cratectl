@@ -270,6 +270,21 @@ func (e *Endpoint) GetNuGetSearch(ctx context.Context, query url.Values) (*http.
 	return e.getUsing(ctx, &u, nil, &client)
 }
 
+// GetNPMSearch reads an npm registry's search address under the base,
+// -/v1/search, for one text, size and offset. Redirects are refused, so the
+// text and credential reach only this registry.
+func (e *Endpoint) GetNPMSearch(ctx context.Context, text string, size, from int) (*http.Response, error) {
+	if text == "" || len(text) > 512 || !utf8.ValidString(text) || strings.IndexFunc(text, unicode.IsControl) >= 0 || size < 1 || size > 250 || from < 0 || from > 10000 {
+		return nil, ErrPath
+	}
+	u := *e.base
+	u.Path += "-/v1/search"
+	u.RawQuery = url.Values{"text": {text}, "size": {strconv.Itoa(size)}, "from": {strconv.Itoa(from)}}.Encode()
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	return e.getUsing(ctx, &u, nil, &client)
+}
+
 // gitLFSLockKeys are the parameters git-lfs sends a lock listing.
 var gitLFSLockKeys = map[string]bool{"path": true, "id": true, "cursor": true, "limit": true, "refspec": true}
 

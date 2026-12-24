@@ -164,29 +164,120 @@ ORDER BY name LIMIT $6`, i.Tenant, members, i.Actor, i.Role == "admin", terms, m
 		if err != nil {
 			return err
 		}
-		versions, tags := MergeNPMMembers(sources)
-		for _, item := range versions {
-			v := item.Version
-			if v.Blocked || v.created.IsZero() {
-				continue
-			}
-			version, err := semver.StrictNewVersion(v.Version)
-			if err != nil || version.String() != v.Version || len(v.Version) > 128 {
-				return ErrConflict
-			}
-			var pkg struct {
-				Description json.RawMessage `json:"description"`
-			}
-			if json.Unmarshal(v.Package, &pkg) != nil {
-				return ErrConflict
-			}
-			var description string
-			_ = json.Unmarshal(pkg.Description, &description)
-			selectNPMSearchResult(selected, npmSearchCandidate{
-				pkg:     NPMSearchPackage{Name: name, Version: v.Version, Description: description, Date: v.created},
-				version: version, latest: tags["latest"] == v.Version,
-			})
+		if err := selectNPMVisible(name, sources, true, selected); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// selectNPMVisible offers the versions of a package that current policy lets
+// the caller install. stored leaves out versions whose bytes are not here.
+func selectNPMVisible(name string, sources []NPMMember, stored bool, selected map[string]npmSearchCandidate) error {
+	versions, tags := MergeNPMMembers(sources)
+	for _, item := range versions {
+		v := item.Version
+		if v.Blocked || stored && v.created.IsZero() {
+			continue
+		}
+		version, err := semver.StrictNewVersion(v.Version)
+		if err != nil || version.String() != v.Version || len(v.Version) > 128 {
+			return ErrConflict
+		}
+		var pkg struct {
+			Description json.RawMessage `json:"description"`
+		}
+		if json.Unmarshal(v.Package, &pkg) != nil {
+			return ErrConflict
+		}
+		var description string
+		_ = json.Unmarshal(pkg.Description, &description)
+		date := v.created
+		if date.IsZero() {
+			date = v.Published
+		}
+		selectNPMSearchResult(selected, npmSearchCandidate{
+			pkg:     NPMSearchPackage{Name: name, Version: v.Version, Description: description, Date: date},
+			version: version, latest: tags["latest"] == v.Version,
+		})
+	}
+	return nil
+}
+
+// NPMSearchAnswer is what an endpoint itself says about a package that its
+// upstream's search named. Package is the version it offers, if it offers one.
+// Open means that it knows nothing yet that would keep the package back.
+type NPMSearchAnswer struct {
+	Package *NPMSearchPackage
+	Open    bool
+}
+
+// NPMSearchAnswers judges the named versions of an upstream's search result by
+// the endpoint's own state, without asking the upstream (ADR 0247). A package
+// with a current catalog is described from it. Any other is open unless the
+// endpoint or its proxy requires review, a hosted member has the name, or that
+// version is known and denied or retired.
+func (s *Store) NPMSearchAnswers(ctx context.Context, i Identity, repo string, versions map[string]string, budget, maxTags int, maxBytes int64) (map[string]NPMSearchAnswer, error) {
+	if len(versions) > 250 || budget < 1 || maxTags < 1 || maxBytes < 1 {
+		return nil, ErrMetadataLimit
+	}
+	out := make(map[string]NPMSearchAnswer, len(versions))
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		if _, err := repositoryInTx(ctx, tx, i, repo, "read"); err != nil {
+			return err
+		}
+		remaining := npmViewBudget{versions: budget, tags: maxTags, bytes: maxBytes}
+		for _, name := range slices.Sorted(maps.Keys(versions)) {
+			sources, err := npmViewInTx(ctx, tx, i, repo, name, &remaining, true)
+			if err == nil {
+				selected := map[string]npmSearchCandidate{}
+				if err := selectNPMVisible(name, sources, false, selected); err != nil {
+					return err
+				}
+				answer := NPMSearchAnswer{}
+				if candidate, ok := selected[name]; ok {
+					answer.Package = &candidate.pkg
+				}
+				out[name] = answer
+				continue
+			}
+			if !errors.Is(err, errNativeSearchCatalog) {
+				return err
+			}
+			open, err := npmSearchOpen(ctx, tx, i, repo, name, versions[name])
+			if err != nil {
+				return err
+			}
+			out[name] = NPMSearchAnswer{Open: open}
+		}
+		return nil
+	})
+	return out, err
+}
+
+func npmSearchOpen(ctx context.Context, tx pgx.Tx, i Identity, repo, name, version string) (bool, error) {
+	endpoint, members, err := npmRepositories(ctx, tx, i, repo, name)
+	if nativeSearchSourceUnavailable(err) {
+		return false, nil
+	}
+	if err != nil || endpoint.RequireReview {
+		return false, err
+	}
+	names, proxied := []string{}, false
+	for _, member := range members {
+		if member.Mode == "proxy" && member.Settings.NPMSearch {
+			if member.RequireReview {
+				return false, nil
+			}
+			proxied = true
+		}
+		names = append(names, member.Name)
+	}
+	if !proxied {
+		return false, nil
+	}
+	var kept bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository) `+decisionJoin+nativeLifecycleJoin+`
+WHERE a.repository=ANY($1::text[]) AND a.metadata->>'name'=$2 AND (r.mode='hosted' OR a.metadata->>'version'=$3 AND (COALESCE(nl.deleted,false) OR COALESCE(d.decision,a.decision)='denied')))`, names, name, version).Scan(&kept)
+	return !kept, err
 }

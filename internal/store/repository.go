@@ -83,6 +83,9 @@ type RepositorySettings struct {
 	// archives carry none: each archive is pinned to the bytes of its first
 	// fetch from its source URL, and other bytes are refused thereafter.
 	ComposerFirstFetchPins bool `json:"composer_first_fetch_pins,omitempty"`
+	// NPMSearch lets an npm proxy pass client searches on to its upstream's
+	// search address, -/v1/search (ADR 0247).
+	NPMSearch bool `json:"npm_search,omitempty"`
 	// NPMSignatureKeys pins an npm proxy's registry signing keys, as the
 	// registry's -/npm/v1/keys lists them. The proxy then offers only
 	// versions with a registry signature by a pinned key, every one of which
@@ -415,6 +418,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		endpoint.Close()
 	} else if r.Settings.OCITokenService != "" {
 		return errors.New("OCI token service requires its approved endpoint")
+	}
+	if r.Settings.NPMSearch && (r.Format != "npm" || r.Mode != "proxy") {
+		return errors.New("npm_search applies to npm proxies")
 	}
 	if r.Mode != "group" && r.Settings.ProtectHostedNames {
 		return errors.New("only a group can protect hosted names")

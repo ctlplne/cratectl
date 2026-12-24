@@ -39,11 +39,28 @@ target is unavailable, the highest visible semantic version. The result
 includes the selected package description when present. Use
 `--searchlimit` to request up to 100 packages. Search uses current grants,
 digest decisions and retained lifecycle state. Proxy and group search
-uses retained archives whose catalog is currently admitted. It never
-contacts an upstream. A group preserves its existing version, tag and
+uses retained archives whose catalog is currently admitted. Unless you
+[turn on upstream search](#search-a-proxys-upstream), it never contacts an
+upstream. A group preserves its existing version, tag and
 namespace precedence. A current cached upstream absence can admit a
 lower member. An unknown or expired selected catalog hides the result
 until a normal package request refreshes it.
+
+### Search a proxy's upstream
+
+A proxy normally finds only what somebody has already fetched. To find the
+upstream's packages as well, set `"npm_search": true` in the proxy's settings.
+Each search then goes to the upstream's `-/v1/search`, with only the text, the
+size and the offset, so the upstream learns what your people search for.
+
+- A package that is denied, retired or waits for review is left out. A proxy
+  that requires review shows only what you have allowed.
+- A group with such a proxy searches it too, within the first 100 results. Turn on
+  [protect_hosted_names](proxy-and-group.md#stop-dependency-confusion) as well:
+  the group then describes your own packages by your own versions.
+- If the upstream does not answer, the search fails. It does not return an empty
+  list.
+- The total is the upstream's own and counts packages that were left out.
 
 If metadata returns `metadata_budget_exceeded`, inspect the package's version,
 tag and metadata volume, then size the server's `--native-version-budget`,

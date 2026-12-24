@@ -29,6 +29,9 @@ func literalSearch(query string) string {
 	return pattern.String()
 }
 
+// SearchDescription is a search result's text: bounded and without controls.
+func SearchDescription(text string) string { return searchDescription(text) }
+
 func searchDescription(text string) string {
 	var description strings.Builder
 	for _, r := range text {

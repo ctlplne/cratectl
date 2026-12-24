@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15, with the race detector, and a new Linux arm64 container with PostgreSQL 16, without it",
+  "clients": {
+    "npm": "11.16.0 on macOS; Node 26.15.1's npm on Linux"
+  },
+  "journey": "TestNPMSearchThroughProxiesAndGroupsWithStockNPM",
+  "results": [
+    "A proxy with npm_search found packages that nobody had fetched. Its source received one request with the text, size and offset and none of npm's other parameters.",
+    "A proxy without the setting asked its source nothing.",
+    "A proxy that requires review showed nothing that had not been allowed, and a denied package disappeared.",
+    "A name and a version that no npm client can install were left out.",
+    "A group that protects hosted names described the private package by its own version while the source offered 99.0.0 of its name.",
+    "A caller without access to the hosted member could not search the group.",
+    "With the source down after a restart, the search failed. It worked again once the source was back."
+  ],
+  "real_registry": "The parser read a response of registry.npmjs.org with 100 results completely. Stock npm was not run against the real registry through a proxy.",
+  "limits": [
+    "The source is a controlled server on the loopback.",
+    "Native Linux CI has not run this.",
+    "A group assembles at most 100 results.",
+    "pnpm and Yarn were not used for searching."
+  ]
+}

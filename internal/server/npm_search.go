@@ -27,8 +27,7 @@ func (s *Server) npmSearch(w http.ResponseWriter, r *http.Request, i store.Ident
 		fail(w, http.StatusBadRequest, "invalid_npm_search", "Use bounded search text, size and offset.")
 		return
 	}
-	results, total, err := s.DB.NPMSearch(r.Context(), i, repo.Name, text, from, size, min(s.NativeVersionLimit, 10000),
-		s.NativeTagLimit, s.NativeMetadataBytes)
+	results, total, err := s.npmSearchPackages(r.Context(), i, repo, text, from, size)
 	if err != nil {
 		respondErr(w, err)
 		return

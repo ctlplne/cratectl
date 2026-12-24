@@ -953,6 +953,7 @@ paths:
                         networks: {type: array, minItems: 1, maxItems: 64, items: {type: string}}
                         credential_ref: {type: string, description: Operator-owned tenant-scoped reference; never a credential value.}
                         authentication: {type: string, enum: [bearer, basic, token], default: bearer}
+                    npm_search: {type: boolean, default: false, description: "npm proxy only. Searches are passed on to the upstream's -/v1/search with only text, size and from. Results are kept that the proxy or its group would serve."}
                     nuget_search:
                       type: object
                       description: NuGet proxy only. The exact URL of the remote's search resource (SearchQueryService). The proxy advertises search and forwards only q, skip, take, prerelease and semVerLevel to it, keeping the versions current policy lists (ADR 0216).

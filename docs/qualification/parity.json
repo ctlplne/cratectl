@@ -2020,10 +2020,11 @@
       "evidence": [
         "evidence/2026-11-19/github-8ddda89-npm-search-native.json",
         "evidence/2026-11-19/npm-e2eb432-cached-search-native.json",
-        "evidence/2026-11-19/npm-1fcfc66-hosted-search-native.json"
+        "evidence/2026-11-19/npm-1fcfc66-hosted-search-native.json",
+        "evidence/2026-12-24/npm-upstream-search-local.json"
       ],
-      "limits": "Stock npm 11.16.0 on macOS ARM64 and 10.9.9 on native Linux x64 and ARM64 pass nine hosted name-search and nine cached proxy and mixed-group checks with native PostgreSQL. Coverage includes current grants, review and tags, tenant isolation, exact bytes after restart, and preferred-source fencing or authoritative absence.",
-      "next_action": "Qualify uncached discovery, alternate clients, additional query fields, and larger workloads."
+      "limits": "Stock npm 11.16.0 on macOS ARM64 and 10.9.9 on native Linux x64 and ARM64 pass nine hosted name-search and nine cached proxy and mixed-group checks with native PostgreSQL. Coverage includes current grants, review and tags, tenant isolation, exact bytes after restart, and preferred-source fencing or authoritative absence. On 2026-12-24 a proxy could be set to pass searches on to its upstream (ADR 0247), so that stock npm finds packages nobody has fetched, under the proxy's and group's own rules; local only.",
+      "next_action": "Review at the next accepted campaign that includes TestNPMSearchThroughProxiesAndGroupsWithStockNPM. Search with alternate clients."
     },
     {
       "id": "FMT.NPM.AUTHORIZATION",
