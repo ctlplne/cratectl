@@ -76,8 +76,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-fc7ad95c82.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -115,10 +115,11 @@
         "evidence/2026-11-03/github-e2208e7-checkpoint.json",
         "evidence/2026-11-03/github-6854e80-checkpoint.json",
         "evidence/2026-11-19/helm-oci-2af9921-tls-native.json",
-        "evidence/2026-12-24/foundation-restart-local.json"
+        "evidence/2026-12-24/foundation-restart-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean OCI creation-age/newest/tag-aware retirement, immutable approval/outcomes, native ORAS/CLI process/restart/cancellation/current-authority restore and Chromium workflows pass. Logical tombstones retain all bytes and reclaim zero storage. Other formats/rules, calendar and remaining scheduled-retirement rules, legal-hold administration, release/replica/restore protections, physical GC, providers/platforms, clock/fault/scale and production recovery remain required. Scoped scheduled-retirement, native/browser/recovery/schema-2\u20137 regression and corrected-clock/browser-driver qualification now identifies clean 399f37a048d73fddd8f6b98b93669f5ba2c3fad5; the linked checkpoint preserves exact coverage and all remaining scope. Native Helm 4.2.2 macOS ARM64 passed 12 scoped hosted OCI checks over trusted HTTPS with PostgreSQL 16.16, including build metadata, exact chart bytes, current graph review, restart and grants. On 2026-12-24 stock ORAS copied whole graphs with referrers across an interrupted and a resumed upload, a layer the origin broke off, a killed server and an origin that stayed down, which exposed DEFECT.0260, now repaired; macOS and a Linux container only.",
-      "next_action": "Review against an accepted campaign that ran TestOCISurviveDaemonRestartAndInterruptedTransfers, together with the native OCI client workflow.",
+      "limits": "Named clean OCI creation-age/newest/tag-aware retirement, immutable approval/outcomes, native ORAS/CLI process/restart/cancellation/current-authority restore and Chromium workflows pass. Logical tombstones retain all bytes and reclaim zero storage. Other formats/rules, calendar and remaining scheduled-retirement rules, legal-hold administration, release/replica/restore protections, physical GC, providers/platforms, clock/fault/scale and production recovery remain required. Scoped scheduled-retirement, native/browser/recovery/schema-2\u20137 regression and corrected-clock/browser-driver qualification now identifies clean 399f37a048d73fddd8f6b98b93669f5ba2c3fad5; the linked checkpoint preserves exact coverage and all remaining scope. Native Helm 4.2.2 macOS ARM64 passed 12 scoped hosted OCI checks over trusted HTTPS with PostgreSQL 16.16, including build metadata, exact chart bytes, current graph review, restart and grants. On 2026-12-24 stock ORAS copied whole graphs with referrers across an interrupted and a resumed upload, a layer the origin broke off, a killed server and an origin that stayed down, which exposed DEFECT.0260, now repaired; macOS and a Linux container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. An upload cut off midway published nothing, and a published version could not be replaced after a kill of the server (TestOCISurviveDaemonRestartAndInterruptedTransfers). The native OCI client workflow passed at the candidate, and TestSelectorsScopeOCIImagesWithStockORAS shows access with stock ORAS. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions.",
       "scoped_hold_regression": {
         "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",
         "evidence": "evidence/2026-10-31/hold-checkpoint.json",
@@ -214,8 +215,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-38b3dc09da.json",
         "evidence/2026-10-28/conformance-6ba43fbbe9.json",
@@ -237,10 +238,11 @@
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-11-03/github-e2208e7-checkpoint.json",
         "evidence/2026-11-03/github-6854e80-checkpoint.json",
-        "evidence/2026-12-24/foundation-restart-local.json"
+        "evidence/2026-12-24/foundation-restart-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock ORAS copied whole graphs with referrers across an interrupted and a resumed upload, a layer the origin broke off, a killed server and an origin that stayed down, which exposed DEFECT.0260, now repaired; macOS and a Linux container only.",
-      "next_action": "Review against an accepted campaign that ran TestOCISurviveDaemonRestartAndInterruptedTransfers, together with the native OCI client workflow.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock ORAS copied whole graphs with referrers across an interrupted and a resumed upload, a layer the origin broke off, a killed server and an origin that stayed down, which exposed DEFECT.0260, now repaired; macOS and a Linux container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A file that the source broke off was neither served nor kept, and cached bytes stayed exact through a kill of the server and an outage (TestOCISurviveDaemonRestartAndInterruptedTransfers). The native OCI client workflow passed at the candidate, and TestSelectorsScopeOCIImagesWithStockORAS shows access with stock ORAS. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions.",
       "native_client_development": {
         "state": "implemented but unverified",
         "evidence": "evidence/2026-11-02/oci-clients-development-preflight.json",
@@ -331,8 +333,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-38b3dc09da.json",
         "evidence/2026-10-28/conformance-6ba43fbbe9.json",
@@ -354,10 +356,11 @@
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-11-03/github-e2208e7-checkpoint.json",
         "evidence/2026-11-03/github-6854e80-checkpoint.json",
-        "evidence/2026-12-24/foundation-restart-local.json"
+        "evidence/2026-12-24/foundation-restart-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock ORAS copied whole graphs with referrers across an interrupted and a resumed upload, a layer the origin broke off, a killed server and an origin that stayed down, which exposed DEFECT.0260, now repaired; macOS and a Linux container only.",
-      "next_action": "Review against an accepted campaign that ran TestOCISurviveDaemonRestartAndInterruptedTransfers, together with the native OCI client workflow.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock ORAS copied whole graphs with referrers across an interrupted and a resumed upload, a layer the origin broke off, a killed server and an origin that stayed down, which exposed DEFECT.0260, now repaired; macOS and a Linux container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A reserved name kept resolving through a kill and an outage, and a group stopped where an absent source might hold the name (TestOCISurviveDaemonRestartAndInterruptedTransfers). The native OCI client workflow passed at the candidate, and TestSelectorsScopeOCIImagesWithStockORAS shows access with stock ORAS. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions.",
       "native_client_development": {
         "state": "implemented but unverified",
         "evidence": "evidence/2026-11-02/oci-clients-development-preflight.json",
@@ -621,8 +624,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-fc7ad95c82.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -647,10 +650,11 @@
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-11-03/github-e2208e7-checkpoint.json",
         "evidence/2026-11-03/github-6854e80-checkpoint.json",
-        "evidence/2026-12-24/access-journeys-local.json"
+        "evidence/2026-12-24/access-journeys-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 TestOCIAccessRulesHoldAcrossKillsWithStockORAS showed reader, stranger, group, tenant, denial, grant and credential rules with the stock client across killed daemons; local only.",
-      "next_action": "Review at the next accepted campaign that includes TestOCIAccessRulesHoldAcrossKillsWithStockORAS and TestCompetingGrantChangesAcrossServers.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 TestOCIAccessRulesHoldAcrossKillsWithStockORAS showed reader, stranger, group, tenant, denial, grant and credential rules with the stock client across killed daemons; local only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock ORAS was held to grants, a restricted member of an open group, two tenants with the same names, a denial, a withdrawn grant and a revoked credential, each also after a kill of the server (TestOCIAccessRulesHoldAcrossKillsWithStockORAS). Competing grant changes on two servers are shown for the shared rules by TestCompetingGrantChangesAcrossServers. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with the other clients of the format.",
       "scoped_native_clients": {
         "candidate": "6854e80fc1e3cf049b3ffc0fe68d90e4dc8bf9a2",
         "checkpoint": "evidence/2026-11-03/github-6854e80-checkpoint.json",
@@ -860,8 +864,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -898,10 +902,11 @@
         "evidence/2026-11-04/github-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/sbt-snapshots-0cff4b8-checkpoint.json",
-        "evidence/2026-12-24/foundation-restart-local.json"
+        "evidence/2026-12-24/foundation-restart-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock Maven resolved a project with a parent POM, an imported BOM, a classifier and a version range across an interrupted upload, a jar the origin broke off, a killed server and an origin that stayed down; macOS and a Linux container only.",
-      "next_action": "Review against an accepted campaign that ran TestMavenSurviveDaemonRestartAndInterruptedTransfers, together with the native JVM client workflow.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock Maven resolved a project with a parent POM, an imported BOM, a classifier and a version range across an interrupted upload, a jar the origin broke off, a killed server and an origin that stayed down; macOS and a Linux container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. An upload cut off midway published nothing, and a published version could not be replaced after a kill of the server (TestMavenSurviveDaemonRestartAndInterruptedTransfers). The native JVM client workflow passed at the candidate, and TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven shows access with stock Maven. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions.",
       "native_gradle_checkpoint": "evidence/2026-11-04/gradle-9985847-checkpoint.json",
       "native_jvm_checkpoint": "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
       "native_ivy_metadata_checkpoint": "evidence/2026-11-04/ivy-72b98be-checkpoint.json",
@@ -998,8 +1003,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -1031,10 +1036,11 @@
         "evidence/2026-11-04/github-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/sbt-snapshots-0cff4b8-checkpoint.json",
-        "evidence/2026-12-24/foundation-restart-local.json"
+        "evidence/2026-12-24/foundation-restart-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock Maven resolved a project with a parent POM, an imported BOM, a classifier and a version range across an interrupted upload, a jar the origin broke off, a killed server and an origin that stayed down; macOS and a Linux container only.",
-      "next_action": "Review against an accepted campaign that ran TestMavenSurviveDaemonRestartAndInterruptedTransfers, together with the native JVM client workflow.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock Maven resolved a project with a parent POM, an imported BOM, a classifier and a version range across an interrupted upload, a jar the origin broke off, a killed server and an origin that stayed down; macOS and a Linux container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A file that the source broke off was neither served nor kept, and cached bytes stayed exact through a kill of the server and an outage (TestMavenSurviveDaemonRestartAndInterruptedTransfers). The native JVM client workflow passed at the candidate, and TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven shows access with stock Maven. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions.",
       "native_gradle_checkpoint": "evidence/2026-11-04/gradle-9985847-checkpoint.json",
       "native_jvm_checkpoint": "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
       "native_ivy_metadata_checkpoint": "evidence/2026-11-04/ivy-72b98be-checkpoint.json",
@@ -1126,8 +1132,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -1160,10 +1166,11 @@
         "evidence/2026-11-04/github-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/sbt-snapshots-0cff4b8-checkpoint.json",
-        "evidence/2026-12-24/foundation-restart-local.json"
+        "evidence/2026-12-24/foundation-restart-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock Maven resolved a project with a parent POM, an imported BOM, a classifier and a version range across an interrupted upload, a jar the origin broke off, a killed server and an origin that stayed down; macOS and a Linux container only.",
-      "next_action": "Review against an accepted campaign that ran TestMavenSurviveDaemonRestartAndInterruptedTransfers, together with the native JVM client workflow.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 stock Maven resolved a project with a parent POM, an imported BOM, a classifier and a version range across an interrupted upload, a jar the origin broke off, a killed server and an origin that stayed down; macOS and a Linux container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A reserved name kept resolving through a kill and an outage, and a group stopped where an absent source might hold the name (TestMavenSurviveDaemonRestartAndInterruptedTransfers). The native JVM client workflow passed at the candidate, and TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven shows access with stock Maven. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions.",
       "native_gradle_checkpoint": "evidence/2026-11-04/gradle-9985847-checkpoint.json",
       "native_jvm_checkpoint": "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
       "native_ivy_metadata_checkpoint": "evidence/2026-11-04/ivy-72b98be-checkpoint.json",
@@ -1423,8 +1430,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -1456,10 +1463,11 @@
         "evidence/2026-11-04/github-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/sbt-snapshots-0cff4b8-checkpoint.json",
-        "evidence/2026-12-24/access-journeys-local.json"
+        "evidence/2026-12-24/access-journeys-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 TestMavenAccessRulesHoldAcrossKillsWithStockMaven showed reader, stranger, group, tenant, denial, grant and credential rules with the stock client across killed daemons; local only.",
-      "next_action": "Review at the next accepted campaign that includes TestMavenAccessRulesHoldAcrossKillsWithStockMaven and TestCompetingGrantChangesAcrossServers.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 TestMavenAccessRulesHoldAcrossKillsWithStockMaven showed reader, stranger, group, tenant, denial, grant and credential rules with the stock client across killed daemons; local only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock Maven was held to grants, a restricted member of an open group, two tenants with the same names, a denial, a withdrawn grant and a revoked credential, each also after a kill of the server (TestMavenAccessRulesHoldAcrossKillsWithStockMaven). Competing grant changes on two servers are shown for the shared rules by TestCompetingGrantChangesAcrossServers. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with the other clients of the format.",
       "native_gradle_checkpoint": "evidence/2026-11-04/gradle-9985847-checkpoint.json",
       "native_jvm_checkpoint": "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
       "native_ivy_metadata_checkpoint": "evidence/2026-11-04/ivy-72b98be-checkpoint.json",
@@ -1527,7 +1535,10 @@
         "ivy",
         "sbt"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "Maven": "3.10.0",
+        "JDK": "21.0.13+2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -1543,8 +1554,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "5483878b211f9d30ebf4e72a9bc6ed20fc9d7040",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
@@ -1567,10 +1578,11 @@
         "evidence/2026-11-04/github-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/jvm-0edd1a4-checkpoint.json",
         "evidence/2026-11-04/sbt-snapshots-0cff4b8-checkpoint.json",
-        "evidence/2026-12-24/foundation-lifecycle-local.json"
+        "evidence/2026-12-24/foundation-lifecycle-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 TestMavenArtifactsRetireRestoreAndCollectWithStockMaven passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only.",
-      "next_action": "Review at the next accepted campaign that includes this journey.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-24 TestMavenArtifactsRetireRestoreAndCollectWithStockMaven passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept by a hold, purged and removed from disk, and the stock client saw each stage (TestMavenArtifactsRetireRestoreAndCollectWithStockMaven). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat collection on object storage and independent hosts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
@@ -1673,8 +1685,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -1683,10 +1695,11 @@
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. An upload cut off midway published nothing, and a published version could not be replaced after a kill of the server (TestNPMSurviveDaemonRestartAndInterruptedTransfers). Stock npm, pnpm and Yarn showed access, denial and tenant cases (TestNPMRepositoriesWithStockPnpmAndYarn). Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.NPM.PROXY",
@@ -1760,8 +1773,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
@@ -1771,10 +1784,11 @@
         "evidence/2026-12-19/defect-0209-conformance-review-first-failure-ci.json",
         "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Stock npm 11.16.0 installed semver 7.8.6, @sigstore/core 4.0.2 and ms 2.1.3 through a cratectl proxy of the public registry.npmjs.org, and npm audit signatures through the proxy verified their 3 registry signatures and 2 packages' attestations. Packuments carried the registry's signatures unchanged and attestation links on the proxy. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the npmproxy mode's 40 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists the versions it never fetched; the conventional route and the advertised tarball link store a version's bytes for review and are refused; held versions leave the metadata; and an allowed version returns. Linux CI at 2acf086 had failed the check that predated ADR 0173; the corrected check has not yet run on Linux. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Stock npm 11.16.0 installed semver 7.8.6, @sigstore/core 4.0.2 and ms 2.1.3 through a cratectl proxy of the public registry.npmjs.org, and npm audit signatures through the proxy verified their 3 registry signatures and 2 packages' attestations. Packuments carried the registry's signatures unchanged and attestation links on the proxy. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the npmproxy mode's 40 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists the versions it never fetched; the conventional route and the advertised tarball link store a version's bytes for review and are refused; held versions leave the metadata; and an allowed version returns. Linux CI at 2acf086 had failed the check that predated ADR 0173; the corrected check has not yet run on Linux. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A file that the source broke off was neither served nor kept, and cached bytes stayed exact through a kill of the server and an outage (TestNPMSurviveDaemonRestartAndInterruptedTransfers). Stock npm, pnpm and Yarn showed access, denial and tenant cases (TestNPMRepositoriesWithStockPnpmAndYarn). Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.NPM.GROUP",
@@ -1848,8 +1862,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
@@ -1857,10 +1871,11 @@
         "evidence/2026-12-18/fmt-npm-group-2aac0ab-signatures-and-provenance-local.json",
         "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestNPMSurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestNPMSurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A reserved name kept resolving through a kill and an outage, and a group stopped where an absent source might hold the name (TestNPMSurviveDaemonRestartAndInterruptedTransfers). Stock npm, pnpm and Yarn showed access, denial and tenant cases (TestNPMRepositoriesWithStockPnpmAndYarn). Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.NPM.REPLICATION",
@@ -2015,16 +2030,17 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "8ddda89177f65ca6d384e7846ccce51736b26b4a",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-11-19/github-8ddda89-npm-search-native.json",
         "evidence/2026-11-19/npm-e2eb432-cached-search-native.json",
         "evidence/2026-11-19/npm-1fcfc66-hosted-search-native.json",
-        "evidence/2026-12-24/npm-upstream-search-local.json"
+        "evidence/2026-12-24/npm-upstream-search-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Stock npm 11.16.0 on macOS ARM64 and 10.9.9 on native Linux x64 and ARM64 pass nine hosted name-search and nine cached proxy and mixed-group checks with native PostgreSQL. Coverage includes current grants, review and tags, tenant isolation, exact bytes after restart, and preferred-source fencing or authoritative absence. On 2026-12-24 a proxy could be set to pass searches on to its upstream (ADR 0247), so that stock npm finds packages nobody has fetched, under the proxy's and group's own rules; local only.",
-      "next_action": "Review at the next accepted campaign that includes TestNPMSearchThroughProxiesAndGroupsWithStockNPM. Search with alternate clients."
+      "limits": "Stock npm 11.16.0 on macOS ARM64 and 10.9.9 on native Linux x64 and ARM64 pass nine hosted name-search and nine cached proxy and mixed-group checks with native PostgreSQL. Coverage includes current grants, review and tags, tenant isolation, exact bytes after restart, and preferred-source fencing or authoritative absence. On 2026-12-24 a proxy could be set to pass searches on to its upstream (ADR 0247), so that stock npm finds packages nobody has fetched, under the proxy's and group's own rules; local only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock npm found packages that nobody had fetched through a proxy set to pass searches on, and only what the proxy and a protected group would serve. With the source down the search failed rather than looking empty (TestNPMSearchThroughProxiesAndGroupsWithStockNPM). The native npm search workflow, which covers hosted and cached names and tenants, passed at the candidate. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Search with pnpm and Yarn."
     },
     {
       "id": "FMT.NPM.AUTHORIZATION",
@@ -2165,7 +2181,10 @@
         "pnpm",
         "yarn"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "npm": "11.20.0",
+        "Node": "26.13.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -2181,8 +2200,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
@@ -2194,10 +2213,11 @@
         "evidence/2026-10-31/native-lifecycle-primary-schema11.json",
         "evidence/2026-12-17/fmt-npm-lifecycle-38f2bdc-retention-local.json",
         "evidence/2026-12-21/mcp-a940de8c-local.json",
-        "evidence/2026-12-24/foundation-lifecycle-local.json"
+        "evidence/2026-12-24/foundation-lifecycle-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version and protecting tagged versions retired only 1.1.0 of retained-words 1.0.0 (dist-tag lts), 1.1.0, 2.0.0 (latest) and 3.0.0-beta.1 (next); the plan listed each version's dist-tags; stock npm view listed 1.0.0, 2.0.0 and 3.0.0-beta.1, installed latest, lts and next, failed ETARGET for 1.1.0, and installed 1.1.0 again after restore. At a940de8c on macOS arm64, stock npm refused a deleted version and recovered the identical approved archive after restore and restart. MCP reported the matching revision and digest. This covers one version. On 2026-12-24 TestNPMPackagesRetireRestoreAndCollectWithStockNPM passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only.",
-      "next_action": "Review at the next accepted campaign that includes this journey.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version and protecting tagged versions retired only 1.1.0 of retained-words 1.0.0 (dist-tag lts), 1.1.0, 2.0.0 (latest) and 3.0.0-beta.1 (next); the plan listed each version's dist-tags; stock npm view listed 1.0.0, 2.0.0 and 3.0.0-beta.1, installed latest, lts and next, failed ETARGET for 1.1.0, and installed 1.1.0 again after restore. At a940de8c on macOS arm64, stock npm refused a deleted version and recovered the identical approved archive after restore and restart. MCP reported the matching revision and digest. This covers one version. On 2026-12-24 TestNPMPackagesRetireRestoreAndCollectWithStockNPM passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept by a hold, purged and removed from disk, and the stock client saw each stage (TestNPMPackagesRetireRestoreAndCollectWithStockNPM). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat collection on object storage and independent hosts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
@@ -2295,8 +2315,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -2305,10 +2325,11 @@
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-20/pypi-clients-276c538-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. An upload cut off midway published nothing, and a published version could not be replaced after a kill of the server (TestPyPISurviveDaemonRestartAndInterruptedTransfers). Stock pip, twine, uv and Poetry showed access, denial and tenant cases (TestPyPIRepositoriesWithStockUVAndPoetry). Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.PYPI.PROXY",
@@ -2384,8 +2405,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
@@ -2394,10 +2415,11 @@
         "evidence/2026-12-19/defect-0209-conformance-review-first-failure-ci.json",
         "evidence/2026-12-20/pypi-clients-276c538-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the pypiproxy mode's 30 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists files it never fetched; a download stores the bytes for review and is refused; held files leave the index; and an allowed file returns with its PEP 658 sidecar. The corrected check has not yet run on Linux. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the pypiproxy mode's 30 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists files it never fetched; a download stores the bytes for review and is refused; held files leave the index; and an allowed file returns with its PEP 658 sidecar. The corrected check has not yet run on Linux. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A file that the source broke off was neither served nor kept, and cached bytes stayed exact through a kill of the server and an outage (TestPyPISurviveDaemonRestartAndInterruptedTransfers). Stock pip, twine, uv and Poetry showed access, denial and tenant cases (TestPyPIRepositoriesWithStockUVAndPoetry). Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.PYPI.GROUP",
@@ -2473,18 +2495,19 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-20/pypi-clients-276c538-local.json",
         "evidence/2026-12-21/locked-clients-0f3b0dd-local.json",
-        "evidence/2026-12-23/npm-pypi-recovery-local.json"
+        "evidence/2026-12-23/npm-pypi-recovery-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestPyPISurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv. TestPyPISurviveDaemonRestartAndInterruptedTransfers covers interrupted publication and transfer and recovery after a kill and restart with the origin down; it passed on macOS, plain and under race. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A reserved name kept resolving through a kill and an outage, and a group stopped where an absent source might hold the name (TestPyPISurviveDaemonRestartAndInterruptedTransfers). Stock pip, twine, uv and Poetry showed access, denial and tenant cases (TestPyPIRepositoriesWithStockUVAndPoetry). Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.PYPI.REPLICATION",
@@ -2794,7 +2817,10 @@
         "twine",
         "poetry"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "pip": "the build that comes with Python 3.14.10 in CI",
+        "Python": "3.14.10"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -2810,8 +2836,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "5483878b211f9d30ebf4e72a9bc6ed20fc9d7040",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
@@ -2822,10 +2848,11 @@
         "evidence/2026-10-31/native-lifecycle-clients-runtime.json",
         "evidence/2026-10-31/native-lifecycle-primary-schema11.json",
         "evidence/2026-12-17/fmt-pypi-lifecycle-38f2bdc-retention-local.json",
-        "evidence/2026-12-24/foundation-lifecycle-local.json"
+        "evidence/2026-12-24/foundation-lifecycle-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version retired both wheels (py3 and py2) of 1.0 and 1.1 of retained-words and kept both of 2.0; stock pip index versions listed only 2.0, pip download fetched the 2.0 wheel and found no matching distribution for ==1.1, and after both 1.1 wheels were restored pip listed 2.0 and 1.1 and downloaded 1.1. On 2026-12-24 TestPythonDistributionsRetireRestoreAndCollectWithStockPip passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only.",
-      "next_action": "Review at the next accepted campaign that includes this journey.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version retired both wheels (py3 and py2) of 1.0 and 1.1 of retained-words and kept both of 2.0; stock pip index versions listed only 2.0, pip download fetched the 2.0 wheel and found no matching distribution for ==1.1, and after both 1.1 wheels were restored pip listed 2.0 and 1.1 and downloaded 1.1. On 2026-12-24 TestPythonDistributionsRetireRestoreAndCollectWithStockPip passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept by a hold, purged and removed from disk, and the stock client saw each stage (TestPythonDistributionsRetireRestoreAndCollectWithStockPip). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat collection on object storage and independent hosts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
@@ -4078,8 +4105,8 @@
         "evidence/2026-11-07/schema17-bootstrap-guard-development.json",
         "evidence/2026-12-25/go-proxy-local.json"
       ],
-      "limits": "Local only: macOS arm64 with PostgreSQL 16 and the race detector, and the public journey in a Linux arm64 container. The stock go command built programs through a proxy as its only source, checked against a checksum database that the proxy also relays, during an outage and after a kill, with grants, denial, review and two tenants (TestGoModulesThroughProxiesAndGroupsWithStockGo), and through proxy.golang.org and sum.golang.org (TestGoProxyOfThePublicMirrorWithStockGo). A proxy without a database keeps the first content it sees. A version that is no longer fresh is fetched whole again. Archives above 16,384 files are refused by default, and branch or commit queries are not supported. The earlier notes on this row described the closed internal foundation.",
-      "next_action": "Review at the next accepted campaign that includes TestGoModulesThroughProxiesAndGroupsWithStockGo and TestGoProxyOfThePublicMirrorWithStockGo. Time large graphs on an idle host.",
+      "limits": "Local only: macOS arm64 with PostgreSQL 16 and the race detector, and the public journey in a Linux arm64 container. The stock go command built programs through a proxy as its only source, checked against a checksum database that the proxy also relays, during an outage and after a kill, with grants, denial, review and two tenants (TestGoProxiesAndGroupsWithStockGo), and through proxy.golang.org and sum.golang.org (TestGoProxyOfThePublicMirrorWithStockGo). A proxy without a database keeps the first content it sees. A version that is no longer fresh is fetched whole again. Archives above 16,384 files are refused by default, and branch or commit queries are not supported. The earlier notes on this row described the closed internal foundation.",
+      "next_action": "Review at the next accepted campaign that includes TestGoProxiesAndGroupsWithStockGo and TestGoProxyOfThePublicMirrorWithStockGo. Time large graphs on an idle host.",
       "native_amd64_checkpoint": "evidence/2026-11-06/go-module-1e38876-amd64-checkpoint.json",
       "native_checkpoint": "evidence/2026-11-07/go-module-5816b27-native-checkpoint.json",
       "latest_native_failure": "evidence/2026-11-07/go-checksum-31a4dd3-negative-fixture-first-failure.json",
@@ -4271,8 +4298,8 @@
         "evidence/2026-12-25/go-proxy-local.json",
         "evidence/2026-12-25/access-journeys-more-formats-local.json"
       ],
-      "limits": "Hosted groups were verified on both native Linux architectures at 809e826. Groups that mix hosted repositories and proxies are local only: TestGoModulesThroughProxiesAndGroupsWithStockGo on macOS arm64 with the race detector. A pinned private name stayed with its own repository although the source offered a newer version, and altered content, a denial, a missing grant and an outage of the source were refused or survived through the group as through its member.",
-      "next_action": "Review at the next accepted campaign that includes TestGoModulesThroughProxiesAndGroupsWithStockGo and TestGoAccessRulesHoldAcrossKillsWithStockGo.",
+      "limits": "Hosted groups were verified on both native Linux architectures at 809e826. Groups that mix hosted repositories and proxies are local only: TestGoProxiesAndGroupsWithStockGo on macOS arm64 with the race detector. A pinned private name stayed with its own repository although the source offered a newer version, and altered content, a denial, a missing grant and an outage of the source were refused or survived through the group as through its member.",
+      "next_action": "Review at the next accepted campaign that includes TestGoProxiesAndGroupsWithStockGo and TestGoAccessRulesHoldAcrossKillsWithStockGo.",
       "groups_development": "evidence/2026-11-04/go-module-groups-development.json",
       "first_native_failure": "evidence/2026-11-04/go-module-e62ac69-first-failure.json",
       "native_amd64_checkpoint": "evidence/2026-11-06/go-module-1e38876-amd64-checkpoint.json",
@@ -4628,8 +4655,8 @@
         "evidence/2026-12-25/access-journeys-more-formats-local.json",
         "evidence/2026-12-25/go-proxy-local.json"
       ],
-      "limits": "Local only: macOS arm64 with PostgreSQL 16 and the race detector, and a Linux arm64 container without it. TestGoAccessRulesHoldAcrossKillsWithStockGo showed reader, stranger, group, tenant, denial, grant and credential rules with the stock go command across killed daemons. curl published the module, because the go command publishes nothing. TestGoModulesThroughProxiesAndGroupsWithStockGo showed that grants also cover proxies and the relayed checksum database, and that a denial covers the go.mod of a version.",
-      "next_action": "Review at the next accepted campaign that includes TestGoAccessRulesHoldAcrossKillsWithStockGo, TestGoModulesThroughProxiesAndGroupsWithStockGo and TestCompetingGrantChangesAcrossServers.",
+      "limits": "Local only: macOS arm64 with PostgreSQL 16 and the race detector, and a Linux arm64 container without it. TestGoAccessRulesHoldAcrossKillsWithStockGo showed reader, stranger, group, tenant, denial, grant and credential rules with the stock go command across killed daemons. curl published the module, because the go command publishes nothing. TestGoProxiesAndGroupsWithStockGo showed that grants also cover proxies and the relayed checksum database, and that a denial covers the go.mod of a version.",
+      "next_action": "Review at the next accepted campaign that includes TestGoAccessRulesHoldAcrossKillsWithStockGo, TestGoProxiesAndGroupsWithStockGo and TestCompetingGrantChangesAcrossServers.",
       "hosted_development": "evidence/2026-11-04/go-module-hosted-development.json",
       "groups_development": "evidence/2026-11-04/go-module-groups-development.json",
       "first_native_failure": "evidence/2026-11-04/go-module-e62ac69-first-failure.json",
@@ -5173,18 +5200,19 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "ee1e9552a26aa18abdb9e4dbdb7d56fa4e077577",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-11-19/github-ee1e955-cargo-tenants-native.json",
         "evidence/2026-11-19/cargo-f21dc28-tenants-native.json",
         "evidence/2026-11-19/github-f65b296-cargo-search-native.json",
         "evidence/2026-11-19/cargo-2af9921-search-native.json",
         "evidence/2026-11-19/cargo-35c3708-search-native.json",
-        "evidence/2026-12-24/cargo-upstream-search-local.json"
+        "evidence/2026-12-24/cargo-upstream-search-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Stock Cargo 1.100.0 verifies hosted and locally cached proxy and group search on macOS ARM64 and both Linux architectures with native PostgreSQL. All three profiles also verify distinct descriptions at the same coordinate in independent tenants. On 2026-12-24 a proxy could be given its upstream's web API address (ADR 0248), so that stock Cargo finds crates nobody has fetched, under the proxy's and group's own rules; local only.",
-      "next_action": "Review at the next accepted campaign that includes TestCargoSearchThroughProxiesAndGroupsWithStockCargo."
+      "limits": "Stock Cargo 1.100.0 verifies hosted and locally cached proxy and group search on macOS ARM64 and both Linux architectures with native PostgreSQL. All three profiles also verify distinct descriptions at the same coordinate in independent tenants. On 2026-12-24 a proxy could be given its upstream's web API address (ADR 0248), so that stock Cargo finds crates nobody has fetched, under the proxy's and group's own rules; local only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock Cargo found crates that nobody had fetched through a proxy given its upstream web API address, and only what the proxy or group would serve. With the source down the search failed rather than looking empty (TestCargoSearchThroughProxiesAndGroupsWithStockCargo). The native Cargo workflow, which covers hosted and cached names and tenants, passed at the candidate. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Search with a separate credential for the search address."
     },
     {
       "id": "FMT.CARGO.AUTHORIZATION",
@@ -5253,8 +5281,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "ee1e9552a26aa18abdb9e4dbdb7d56fa4e077577",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-11-19/github-ee1e955-cargo-tenants-native.json",
         "evidence/2026-11-19/cargo-f21dc28-tenants-native.json",
@@ -5262,10 +5290,11 @@
         "evidence/2026-11-19/cargo-910359d-historical-adoption-native.json",
         "evidence/2026-11-19/cargo-fa6b4f7-ownership-native.json",
         "evidence/2026-11-18/cargo-a39c952-native.json",
-        "evidence/2026-12-24/access-journeys-local.json"
+        "evidence/2026-12-24/access-journeys-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Stock Cargo 1.100.0 schema 19 ownership and grants have native PostgreSQL evidence on macOS ARM64 and both Linux architectures. All three profiles also exercise the same Cargo group and coordinate names in two independent tenants with distinct archive bytes and search results. On 2026-12-24 TestCargoAccessRulesHoldAcrossKillsWithStockCargo showed reader, stranger, group, tenant, denial, grant and credential rules with the stock client across killed daemons; local only.",
-      "next_action": "Review at the next accepted campaign that includes TestCargoAccessRulesHoldAcrossKillsWithStockCargo and TestCompetingGrantChangesAcrossServers."
+      "limits": "Stock Cargo 1.100.0 schema 19 ownership and grants have native PostgreSQL evidence on macOS ARM64 and both Linux architectures. All three profiles also exercise the same Cargo group and coordinate names in two independent tenants with distinct archive bytes and search results. On 2026-12-24 TestCargoAccessRulesHoldAcrossKillsWithStockCargo showed reader, stranger, group, tenant, denial, grant and credential rules with the stock client across killed daemons; local only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock Cargo was held to grants, a restricted member of an open group, two tenants with the same names, a denial, a withdrawn grant and a revoked credential, each also after a kill of the server (TestCargoAccessRulesHoldAcrossKillsWithStockCargo). Competing grant changes on two servers are shown for the shared rules by TestCompetingGrantChangesAcrossServers. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with the other clients of the format."
     },
     {
       "id": "FMT.CARGO.LIFECYCLE",
@@ -5334,16 +5363,17 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "910359d7e5f8dc72059724b5e61c4d377a42630c",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-11-19/cargo-910359d-historical-adoption-native.json",
         "evidence/2026-11-19/cargo-fa6b4f7-ownership-native.json",
         "evidence/2026-11-18/cargo-a39c952-native.json",
-        "evidence/2026-12-24/foundation-lifecycle-local.json"
+        "evidence/2026-12-24/foundation-lifecycle-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Scoped stock Cargo 1.100.0 schema 19 ownership evidence on macOS ARM64 with PostgreSQL 16.16. Repository grants apply on every mutation and the last owner remains protected. On 2026-12-24 TestCargoCratesRetireRestoreAndCollectWithStockCargo passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only.",
-      "next_action": "Review at the next accepted campaign that includes this journey."
+      "limits": "Scoped stock Cargo 1.100.0 schema 19 ownership evidence on macOS ARM64 with PostgreSQL 16.16. Repository grants apply on every mutation and the last owner remains protected. On 2026-12-24 TestCargoCratesRetireRestoreAndCollectWithStockCargo passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept by a hold, purged and removed from disk, and the stock client saw each stage (TestCargoCratesRetireRestoreAndCollectWithStockCargo). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat collection on object storage and independent hosts."
     },
     {
       "id": "FMT.APT.HOSTED",
@@ -9321,7 +9351,9 @@
       "clients": [
         "composer 2"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "composer": "the runner's build in CI, 2.11.4 locally"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -9337,8 +9369,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "08ab66c11d0980abe07dcf638d40f4a91b87a9b2",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-11-19/composer-60cd693-checksum-proxy-postgres.json",
         "evidence/2026-11-19/github-08ab66c-composer-retained-lifecycle-native.json",
@@ -9349,10 +9381,11 @@
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
         "evidence/2026-12-21/linux-ci-155ef30-integration.json",
-        "evidence/2026-12-24/package-lifecycle-holds-local.json"
+        "evidence/2026-12-24/package-lifecycle-holds-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Both original 08ab66c Linux architectures passed 85 scoped checks per job and matched 40 source files, including six native lifecycle checks with stock Composer 2.11.2 and PostgreSQL 16.15. Preview kept the reviewed ZIP available. Retirement hid it from discovery and made the original lock fail. Verified restore and restart recovered the exact archive under the unchanged lockfile. Retention at 2477490: A retention policy keeping one version retired cratectl/kept 1.0.0 and 1.1.0 and kept 2.0.0: stock composer installed ^2.0, could not install 1.1.0, and installed it again after restore. Scheduled retention at 441ca05: After 3.0.0 was published, an approved retention schedule that runs at once retired 2.0.0 and the previously restored 1.1.0 without a reviewed run; stock composer installed ^3.0 and could install neither ^2.0 nor 1.1.0. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. On 2026-12-24 TestComposerPackagesRetireRestoreAndCollectWithStockComposer passed retirement, restore, a hold, purge and collection with the stock client; local macOS only.",
-      "next_action": "Qualify retained group precedence, physical collection and additional production graphs."
+      "limits": "Both original 08ab66c Linux architectures passed 85 scoped checks per job and matched 40 source files, including six native lifecycle checks with stock Composer 2.11.2 and PostgreSQL 16.15. Preview kept the reviewed ZIP available. Retirement hid it from discovery and made the original lock fail. Verified restore and restart recovered the exact archive under the unchanged lockfile. Retention at 2477490: A retention policy keeping one version retired cratectl/kept 1.0.0 and 1.1.0 and kept 2.0.0: stock composer installed ^2.0, could not install 1.1.0, and installed it again after restore. Scheduled retention at 441ca05: After 3.0.0 was published, an approved retention schedule that runs at once retired 2.0.0 and the previously restored 1.1.0 without a reviewed run; stock composer installed ^3.0 and could install neither ^2.0 nor 1.1.0. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 6 journeys behind this row's local evidence (TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants, TestRetentionRetiresCRANSourceAndBinariesTogether, TestRetentionRetiresOlderNuGetVersions, TestRetentionScheduleHTTPExplicitAuthorityAndWorkerFences, TestRetentionWithStockComposerRetiresOlderVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. On 2026-12-24 TestComposerPackagesRetireRestoreAndCollectWithStockComposer passed retirement, restore, a hold, purge and collection with the stock client; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept whole by a hold, purged and removed from disk, and the stock client saw each stage (TestComposerPackagesRetireRestoreAndCollectWithStockComposer). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts, and collection from object storage by TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess. A group keeps its owner of a retired name (TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs). No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with larger graphs and new client versions."
     },
     {
       "id": "FMT.RUBYGEMS.HOSTED",
@@ -10557,8 +10590,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-11-19/conda-5b86b01-hosted-postgres.json",
         "evidence/2026-11-19/conda-85fcca5-hosted-micromamba-native.json",
@@ -10570,10 +10603,11 @@
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
         "evidence/2026-12-21/linux-ci-155ef30-integration.json",
         "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json",
-        "evidence/2026-12-24/package-lifecycle-holds-local.json"
+        "evidence/2026-12-24/package-lifecycle-holds-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial. Retention at 3b82b2a: With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. Micromamba 2.9.0 verified two builds per version and downloaded the current dependency graph after physical removal of both old builds. On 2026-12-24 TestCondaRetirementRestoreAndCollectionWithStockMicromamba passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only.",
-      "next_action": "Replay the new collection journey on Linux amd64 and arm64, then qualify larger graphs and production storage."
+      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial. Retention at 3b82b2a: With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. Micromamba 2.9.0 verified two builds per version and downloaded the current dependency graph after physical removal of both old builds. On 2026-12-24 TestCondaRetirementRestoreAndCollectionWithStockMicromamba passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept whole by a hold, purged and removed from disk, and the stock client saw each stage (TestCondaRetirementRestoreAndCollectionWithStockMicromamba). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts, and collection from object storage by TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with larger graphs and new client versions."
     },
     {
       "id": "FMT.CRAN.HOSTED",
@@ -11141,8 +11175,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "0949ba084a217836578def20dfca00deea82b80b",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-11-19/cran-d25394c-hosted-postgres.json",
         "evidence/2026-11-19/cran-530472a-hosted-stock-r-native.json",
@@ -11152,10 +11186,11 @@
         "evidence/2026-11-19/cran-c4570e8-platform-binary-native.json",
         "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json",
         "evidence/2026-12-21/cran-group-0949ba08-local.json",
-        "evidence/2026-12-24/package-lifecycle-holds-local.json"
+        "evidence/2026-12-24/package-lifecycle-holds-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "The real PostgreSQL 16.16 regression removed the exact source version from both discovery and download, then verified its retained bytes and restored the exact earlier index after restart. The separate stock profile checked digest denial and exact restarts. Both original fc54a58 Linux x64 and ARM64 jobs passed the hosted source installation and historical archive profile with stock R 4.3.3 and PostgreSQL 16.15. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. R 4.6.2 checked the source archive alias and Windows and macOS channels. Three retired objects were removed and four current objects retained. At 0949ba08 on macOS arm64, 11 scoped CRAN integration tests passed in ordinary and race modes. A hosted Windows build stayed unavailable through its group after retirement. Stock R retrieved the same archive after exact restore and restart. The independent collection test also passed. On 2026-12-24 TestCRANRetirementRestoreAndCollectionWithStockR passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only.",
-      "next_action": "Replay hosted collection and mixed group lifecycle on native Linux and qualify production storage."
+      "limits": "The real PostgreSQL 16.16 regression removed the exact source version from both discovery and download, then verified its retained bytes and restored the exact earlier index after restart. The separate stock profile checked digest denial and exact restarts. Both original fc54a58 Linux x64 and ARM64 jobs passed the hosted source installation and historical archive profile with stock R 4.3.3 and PostgreSQL 16.15. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. R 4.6.2 checked the source archive alias and Windows and macOS channels. Three retired objects were removed and four current objects retained. At 0949ba08 on macOS arm64, 11 scoped CRAN integration tests passed in ordinary and race modes. A hosted Windows build stayed unavailable through its group after retirement. Stock R retrieved the same archive after exact restore and restart. The independent collection test also passed. On 2026-12-24 TestCRANRetirementRestoreAndCollectionWithStockR passed with a hold that outlasted a killed daemon and kept every file of its version; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept whole by a hold, purged and removed from disk, and the stock client saw each stage (TestCRANRetirementRestoreAndCollectionWithStockR). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts, and collection from object storage by TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with larger graphs and new client versions."
     },
     {
       "id": "FMT.COCOAPODS.HOSTED",
@@ -18853,8 +18888,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "8d677c8ebe05ed76140da545a4bf359a977e78af",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-12-04/huggingface-8d677c8-stock-hub-search-local.json",
         "evidence/2026-12-18/fmt-huggingface-search-905d576-card-filters-local.json",
@@ -18863,10 +18898,11 @@
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
         "evidence/2026-12-21/linux-ci-155ef30-integration.json",
         "evidence/2026-12-23/huggingface-gated-local.json",
-        "evidence/2026-12-23/download-records-local.json"
+        "evidence/2026-12-23/download-records-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 8d677c8: with three models and a dataset, a reader's hf models ls --search (case-insensitive), --author and --limit, hf datasets ls --search and list_models returned exactly the matching repositories of that type with their current main commit; the library's paginate followed Link headers across pages and sort=last_modified listed newest first. An unsupported --filter returned 400. Denial moved a listing to the previous commit, review hid unreviewed repositories until allowed, and another tenant listed nothing. Tags, pipeline tags, gating, downloads and native Linux replay remain. Card filters at 905d576: Card filters: stock hf 2.5.0 listed models and a dataset by the card metadata of each main revision's README front matter: --filter matched card tags, the library, license:, a language and task_categories:, several --filter values all applied, --pipeline-tag matched the card's pipeline tag, and an unmatched filter listed nothing; huggingface_hub's list_models returned tags, pipeline_tag and cardData; denying a README withdrew its revision and so its card. --gated is still refused. The other Hugging Face journeys, including search, author and paging listings, passed in the same run. Linux CI at 70641e4 (run 50227590342): the 532 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 532 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 10 journeys behind this row's local evidence (TestHFNextLinkFollowsOnlyTheNextRelation, TestHuggingFaceBranchesAndTagsWithStockHF, TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF, TestHuggingFaceListingsFilterByCardMetadataWithStockHF, TestHuggingFaceProxyOfThePublicHubWithStockHF, TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 10 journeys behind this row's local evidence (TestHFNextLinkFollowsOnlyTheNextRelation, TestHuggingFaceBranchesAndTagsWithStockHF, TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF, TestHuggingFaceListingsFilterByCardMetadataWithStockHF, TestHuggingFaceProxyOfThePublicHubWithStockHF, TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. On 2026-12-23 the gated filter was added: stock hf lists every match with --no-gated and none with --gated, since grants decide access; local only. Download counts were added: after stock hf downloads, hf models ls --sort downloads ordered the models and list_models returned their counts; local only.",
-      "next_action": "Verify in an accepted campaign that includes the gated filter and download counts."
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 8d677c8: with three models and a dataset, a reader's hf models ls --search (case-insensitive), --author and --limit, hf datasets ls --search and list_models returned exactly the matching repositories of that type with their current main commit; the library's paginate followed Link headers across pages and sort=last_modified listed newest first. An unsupported --filter returned 400. Denial moved a listing to the previous commit, review hid unreviewed repositories until allowed, and another tenant listed nothing. Tags, pipeline tags, gating, downloads and native Linux replay remain. Card filters at 905d576: Card filters: stock hf 2.5.0 listed models and a dataset by the card metadata of each main revision's README front matter: --filter matched card tags, the library, license:, a language and task_categories:, several --filter values all applied, --pipeline-tag matched the card's pipeline tag, and an unmatched filter listed nothing; huggingface_hub's list_models returned tags, pipeline_tag and cardData; denying a README withdrew its revision and so its card. --gated is still refused. The other Hugging Face journeys, including search, author and paging listings, passed in the same run. Linux CI at 70641e4 (run 50227590342): the 532 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 532 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 10 journeys behind this row's local evidence (TestHFNextLinkFollowsOnlyTheNextRelation, TestHuggingFaceBranchesAndTagsWithStockHF, TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF, TestHuggingFaceListingsFilterByCardMetadataWithStockHF, TestHuggingFaceProxyOfThePublicHubWithStockHF, TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 10 journeys behind this row's local evidence (TestHFNextLinkFollowsOnlyTheNextRelation, TestHuggingFaceBranchesAndTagsWithStockHF, TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF, TestHuggingFaceListingsFilterByCardMetadataWithStockHF, TestHuggingFaceProxyOfThePublicHubWithStockHF, TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. On 2026-12-23 the gated filter was added: stock hf lists every match with --no-gated and none with --gated, since grants decide access; local only. Download counts were added: after stock hf downloads, hf models ls --sort downloads ordered the models and list_models returned their counts; local only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Stock hf listed repositories by card metadata, access and downloads (TestHuggingFaceListingsFilterByCardMetadataWithStockHF). Listings show only what the caller may read. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new versions of the client."
     },
     {
       "id": "FMT.HUGGINGFACE.AUTHORIZATION",
@@ -19075,7 +19111,9 @@
       "clients": [
         "curl"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0 (Ubuntu 24.04)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19091,17 +19129,18 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "b19d1ae393320a2adc051f61db24693fec62591a",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-31/schedule-checkpoint.json",
         "evidence/2026-10-31/schedule-clean-postgres-race.txt",
-        "evidence/2026-12-23/generic-process-local.json"
+        "evidence/2026-12-23/generic-process-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
+      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. An upload cut off midway published nothing, and a published version could not be replaced after a kill of the server (TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl). The same journey with stock curl shows grants, denials and tenants. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.GENERIC.PROXY",
@@ -19152,7 +19191,9 @@
       "clients": [
         "curl"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0 (Ubuntu 24.04)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19168,16 +19209,17 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "a848b9d7e3bc12b99d5269ed4e7669bf7e055e2c",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-12-03/proxy-101c15d-live-lease-wait-local.json",
-        "evidence/2026-12-23/generic-process-local.json"
+        "evidence/2026-12-23/generic-process-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. Development evidence at 101c15d (local macOS, real PostgreSQL, race): contenders join a slow live renewed lease, while tenant fetch saturation refuses promptly. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
+      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. Development evidence at 101c15d (local macOS, real PostgreSQL, race): contenders join a slow live renewed lease, while tenant fetch saturation refuses promptly. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A file that the source broke off was neither served nor kept, and cached bytes stayed exact through a kill of the server and an outage (TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl). The same journey with stock curl shows grants, denials and tenants. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.GENERIC.GROUP",
@@ -19228,7 +19270,9 @@
       "clients": [
         "curl"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0 (Ubuntu 24.04)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19244,15 +19288,16 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "a848b9d7e3bc12b99d5269ed4e7669bf7e055e2c",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
-        "evidence/2026-12-23/generic-process-local.json"
+        "evidence/2026-12-23/generic-process-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0259 and ran TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl."
+      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. On 2026-12-23 a stock curl journey against a daemon killed five times covered interrupted uploads and downloads, a source that breaks off or is down, member order, grants, denials and tenants. Replication, export, lifecycle and search have their own rows. Linux arm64 container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A reserved name kept resolving through a kill and an outage, and a group stopped where an absent source might hold the name (TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl). The same journey with stock curl shows grants, denials and tenants. Replication, export, lifecycle and search have their own rows, and so do repair, retention and collection. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new client versions."
     },
     {
       "id": "FMT.GENERIC.REPLICATION",
@@ -19539,7 +19584,9 @@
       "clients": [
         "curl"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0 (Ubuntu 24.04)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19555,8 +19602,8 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "implementing",
-      "candidate": "5483878b211f9d30ebf4e72a9bc6ed20fc9d7040",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-30/repair-checkpoint.json",
         "evidence/2026-10-30/repair-clean-postgres-race.txt",
@@ -19569,10 +19616,11 @@
         "evidence/2026-10-31/native-lifecycle-clients-runtime.json",
         "evidence/2026-10-31/native-lifecycle-primary-schema11.json",
         "evidence/2026-12-17/fmt-generic-lifecycle-a836157-retention-local.json",
-        "evidence/2026-12-24/foundation-lifecycle-local.json"
+        "evidence/2026-12-24/foundation-lifecycle-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. Retention at a836157: A keep-one retention policy on a hosted generic repository retired releases/app/app-1.0.tgz and app-1.1.tgz and kept app-2.0.tgz and docs/readme.txt, the only file of its directory (ADR 0155); stock curl downloaded only the kept files with exact bytes, and after app-1.1.tgz was restored curl downloaded its exact bytes. On 2026-12-24 TestGenericFilesRetireRestoreAndCollectWithStockCurl passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only.",
-      "next_action": "Review at the next accepted campaign that includes this journey.",
+      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. Retention at a836157: A keep-one retention policy on a hosted generic repository retired releases/app/app-1.0.tgz and app-1.1.tgz and kept app-2.0.tgz and docs/readme.txt, the only file of its directory (ADR 0155); stock curl downloaded only the kept files with exact bytes, and after app-1.1.tgz was restored curl downloaded its exact bytes. On 2026-12-24 TestGenericFilesRetireRestoreAndCollectWithStockCurl passed: retention, restore, a hold across a killed daemon, scheduled retirement, purge and collection of the bytes with the stock client; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Versions were retired by a policy and a schedule, restored with their exact bytes after a kill, kept by a hold, purged and removed from disk, and the stock client saw each stage (TestGenericFilesRetireRestoreAndCollectWithStockCurl). Access, tenants, denial and competing changes are shown for the shared lifecycle by TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat collection on object storage and independent hosts.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "source_parent": "46e0b538a6897b3cc98e607e1233f84800e466ee",
@@ -24649,7 +24697,12 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.DEPENDENCY-CONFUSION",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "npm": "11.16.0",
+        "pip": "26.1.2",
+        "Maven": "3.10.0",
+        "ORAS": "1.3.6"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -24662,15 +24715,16 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "7f0ce80f9fc8b5f55200495331f9f1a61ba521cc",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-12-23/source-rules-local.json",
-        "evidence/2026-12-24/protected-hosted-names-local.json"
+        "evidence/2026-12-24/protected-hosted-names-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Early generic/Maven raw proof only; full client/mode, metadata merge, private HTTPS/PKI, process-crash, fair scheduling and scale qualification remain open. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. On 2026-12-24 groups gained protect_hosted_names (ADR 0246). With stock npm, pip, Maven and ORAS a stranger's higher version reached a plain group and not a protected one, also across a killed daemon, a source outage and the retirement of the private version; local macOS only.",
-      "next_action": "Review at the next accepted campaign that includes TestProtectedHostedNamesStopDependencyConfusionWithStockClients. Cover Go once its proxies are open to clients."
+      "limits": "Early generic/Maven raw proof only; full client/mode, metadata merge, private HTTPS/PKI, process-crash, fair scheduling and scale qualification remain open. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. On 2026-12-24 groups gained protect_hosted_names (ADR 0246). With stock npm, pip, Maven and ORAS a stranger's higher version reached a plain group and not a protected one, also across a killed daemon, a source outage and the retirement of the private version; local macOS only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A stranger's higher version of a private name reached stock npm, pip, Maven and ORAS through a plain group and not through a protected one, also after a kill, in an outage of the source and once the private version was retired (TestProtectedHostedNamesStopDependencyConfusionWithStockClients, TestGroupsProtectHostedNames). Reserved names are shown by TestSourceRulesHoldAcrossOutagesAndDaemonRestarts. Go proxies were not open to clients at this candidate, so Go had the storage test only. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Go proxies are open since 84a6fc9e. Add stock Go to the protected names journey."
     },
     {
       "id": "REPO.CACHE-FRESHNESS",
@@ -24810,7 +24864,10 @@
       "dependencies": [],
       "acceptance_journey": "J.REPO.STALE-POLICY",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "8.5.0 (Ubuntu 24.04)",
+        "ORAS": "1.3.6"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -24823,18 +24880,19 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-23/source-rules-local.json",
         "evidence/2026-12-23/remembered-absence-local.json",
-        "evidence/2026-12-24/foundation-restart-local.json"
+        "evidence/2026-12-24/foundation-restart-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. DEFECT.0256, found on 2026-12-23, is repaired: a removed file could return from the cache when a client demanded a recheck during an outage. The repair has run on macOS only. DEFECT.0260, found on 2026-12-24, is repaired: during an outage a cached OCI graph could be read only once within its stale window. The repair has run on macOS and in a Linux container only.",
-      "next_action": "Review against an accepted campaign that includes the repair of DEFECT.0260 and ran TestSourceRulesHoldAcrossOutagesAndDaemonRestarts and TestOCISurviveDaemonRestartAndInterruptedTransfers."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. On 2026-12-23 a journey with stock curl against a killed and restarted daemon covered this rule locally, plain and race, for generic repositories: remembered 404s, stale windows, member order, reserved names, denial, grants and tenants. DEFECT.0256, found on 2026-12-23, is repaired: a removed file could return from the cache when a client demanded a recheck during an outage. The repair has run on macOS only. DEFECT.0260, found on 2026-12-24, is repaired: during an outage a cached OCI graph could be read only once within its stale window. The repair has run on macOS and in a Linux container only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Cached files were served within their stale window and not after it, never against a denial, and must-revalidate was honoured, across outages and kills (TestSourceRulesHoldAcrossOutagesAndDaemonRestarts). A cached OCI graph now serves every pull in an outage (TestOCISurviveDaemonRestartAndInterruptedTransfers), which replays the repair of DEFECT.0260. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Add the rule to each new format's proxy journey."
     },
     {
       "id": "REPO.RETENTION",
@@ -28232,8 +28290,8 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-12-16/release-stages-0e41824-curl-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
@@ -28242,10 +28300,11 @@
         "evidence/2026-12-18/release-stages-4d2d024-evidence-gates-local.json",
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
         "evidence/2026-12-19/github-72209eb-exact-accepted.json",
-        "evidence/2026-12-24/security-tests-by-area-local.json"
+        "evidence/2026-12-24/security-tests-by-area-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: an administrator defined ordered staging and prod stages with approval counts and targets (a reader could not), and promotion to prod before staging stayed pending. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at 122d279: the full real-Chromium console suite (23 workflows, 193 assertions, clean build; evidence/2026-12-18/console-4688b5d481.json) defined a stage in the new Releases page, recorded a release there and was refused approving it as its creator, promoted it after another writer approved, approved and promoted a writer's second release, saw it current and verified, rolled the stage back to the first release and passed the page's accessibility check. Linux CI at 70641e4 (run 50227590342): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Evidence gates at 4d2d024: An administrator added, with stock curl, an audited stage requiring assessment and build evidence (an unknown evidence kind was refused). Promotion of release app 1.0 to it stayed release_pending, naming a missing allowed assessment, until an administrator allowed the artifact's bytes in the source repository; then stayed release_pending, naming a missing recorded build, until a build listing those bytes was ingested; it was then promoted and the exact bytes were served from the audited repository. Release 1.1, whose bytes were denied in the source repository, was refused with release_denied under the assessment gate. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestReleasesPromoteApprovedBytesThroughStagesWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, schema 22 is accepted at 72209eb, and the campaign accepted there (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Releases keep their exact bytes through promotion with each format's stock client, a creator cannot approve their own release, evidence gates hold promotion pending until the required assessment and build exist, denied bytes are refused, and a stage rolls back to an earlier release; access follows the common authorization path's grants and tenant isolation. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. Returned to implementing on 2026-12-24: the list of stages named private repositories to members who may not read them (DEFECT.0266). Repaired; local only.",
-      "next_action": "Verify again at the first accepted campaign that includes b98422c0."
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: an administrator defined ordered staging and prod stages with approval counts and targets (a reader could not), and promotion to prod before staging stayed pending. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at 122d279: the full real-Chromium console suite (23 workflows, 193 assertions, clean build; evidence/2026-12-18/console-4688b5d481.json) defined a stage in the new Releases page, recorded a release there and was refused approving it as its creator, promoted it after another writer approved, approved and promoted a writer's second release, saw it current and verified, rolled the stage back to the first release and passed the page's accessibility check. Linux CI at 70641e4 (run 50227590342): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Evidence gates at 4d2d024: An administrator added, with stock curl, an audited stage requiring assessment and build evidence (an unknown evidence kind was refused). Promotion of release app 1.0 to it stayed release_pending, naming a missing allowed assessment, until an administrator allowed the artifact's bytes in the source repository; then stayed release_pending, naming a missing recorded build, until a build listing those bytes was ingested; it was then promoted and the exact bytes were served from the audited repository. Release 1.1, whose bytes were denied in the source repository, was refused with release_denied under the assessment gate. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestReleasesPromoteApprovedBytesThroughStagesWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, schema 22 is accepted at 72209eb, and the campaign accepted there (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Releases keep their exact bytes through promotion with each format's stock client, a creator cannot approve their own release, evidence gates hold promotion pending until the required assessment and build exist, denied bytes are refused, and a stage rolls back to an earlier release; access follows the common authorization path's grants and tenant isolation. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. Returned to implementing on 2026-12-24: the list of stages named private repositories to members who may not read them (DEFECT.0266). Repaired; local only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. A stage now names only the repositories that the caller may read (TestEveryDocumentedOperationRefusesOutsiders), which replays the repair of DEFECT.0266. Stages, approvals, evidence gates and rollback are shown by TestReleasesPromoteCargoCratesWithStockCargo and the other promotion journeys. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat after a change to this capability."
     },
     {
       "id": "RELEASE.APPROVALS",
@@ -30072,8 +30131,8 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-12-16/store-quotas-b3842e4-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
@@ -30083,10 +30142,11 @@
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
         "evidence/2026-12-19/github-72209eb-exact-accepted.json",
-        "evidence/2026-12-24/image-purge-local.json"
+        "evidence/2026-12-24/image-purge-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "An administrator set a quota on a hosted generic repository; stock curl uploads stopped at the artifact limit with 507 repository_quota_exceeded, two concurrent uploads racing for the last slot stored exactly one, usage reported 2 artifacts and 11 bytes, and removing the quota admitted the next upload. On a hosted npm repository stock npm publish was refused past a 100-byte quota with nothing stored and succeeded after the quota was raised. A reader could not set a quota and a negative quota was refused. At b3842e4 on macOS ARM64 with PostgreSQL 16. Proxy cache quotas, console controls and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 342 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel, TestBazelRegistryAuthorizationWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxy caches at 7169e0d: Proxy caches and console: a generic proxy of a hosted repository took a one-artifact quota; its first proxied read was cached, the second answered 507 repository_quota_exceeded twice (also within the refused fill's retry window) and cached nothing, usage stayed at one artifact, and raising the quota admitted the read. The full real-Chromium console suite at this candidate (23 workflows, 188 assertions, clean build; evidence/2026-12-18/console-1036c03c5a.json) set a one-artifact quota in repository settings, saw an upload refused with 507 while usage reported the quota, removed it in the console and uploaded. Linux CI at 70641e4 (run 50227590342): the 342 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel, TestBazelRegistryAuthorizationWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 342 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel, TestBazelRegistryAuthorizationWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRepositoryQuotasRefuseWritesPastTheLimitWithStockClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, schema 22 is accepted at 72209eb, and the campaign accepted there (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed (the Nexus and Vagrant journeys on amd64 only, as the candidate's workflow declares). Uploads stop at the quota with 507 and nothing stored, two uploads racing for the last slot store exactly one, a reader cannot set a quota, and removing or raising it admits the next upload with stock curl and npm. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. On 2026-12-24 DEFECT.0263 was found: purged content still counted against the quota. The repair passed locally on macOS; no campaign includes it.",
-      "next_action": "Review again at the next accepted campaign that includes the repair of DEFECT.0263."
+      "limits": "An administrator set a quota on a hosted generic repository; stock curl uploads stopped at the artifact limit with 507 repository_quota_exceeded, two concurrent uploads racing for the last slot stored exactly one, usage reported 2 artifacts and 11 bytes, and removing the quota admitted the next upload. On a hosted npm repository stock npm publish was refused past a 100-byte quota with nothing stored and succeeded after the quota was raised. A reader could not set a quota and a negative quota was refused. At b3842e4 on macOS ARM64 with PostgreSQL 16. Proxy cache quotas, console controls and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 342 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel, TestBazelRegistryAuthorizationWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxy caches at 7169e0d: Proxy caches and console: a generic proxy of a hosted repository took a one-artifact quota; its first proxied read was cached, the second answered 507 repository_quota_exceeded twice (also within the refused fill's retry window) and cached nothing, usage stayed at one artifact, and raising the quota admitted the read. The full real-Chromium console suite at this candidate (23 workflows, 188 assertions, clean build; evidence/2026-12-18/console-1036c03c5a.json) set a one-artifact quota in repository settings, saw an upload refused with 507 while usage reported the quota, removed it in the console and uploaded. Linux CI at 70641e4 (run 50227590342): the 342 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel, TestBazelRegistryAuthorizationWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 342 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel, TestBazelRegistryAuthorizationWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRepositoryQuotasRefuseWritesPastTheLimitWithStockClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, schema 22 is accepted at 72209eb, and the campaign accepted there (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed (the Nexus and Vagrant journeys on amd64 only, as the candidate's workflow declares). Uploads stop at the quota with 507 and nothing stored, two uploads racing for the last slot store exactly one, a reader cannot set a quota, and removing or raising it admits the next upload with stock curl and npm. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. On 2026-12-24 DEFECT.0263 was found: purged content still counted against the quota. The repair passed locally on macOS; no campaign includes it. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Uploads past the quota stored nothing, and a race for the last slot had one winner (TestRepositoryQuotasRefuseWritesPastTheLimitWithStockClients). Purged content no longer counts (TestPurgeCollectsImagesAndUnnamedLayersWithStockORAS), which replays the repair of DEFECT.0263. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat after a change to this capability."
     },
     {
       "id": "STORE.ENCRYPTION",
@@ -32763,7 +32823,9 @@
       "dependencies": [],
       "acceptance_journey": "J.QUAL.UNIT",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Go": "1.27.5"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -32776,13 +32838,14 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": null,
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
-        "evidence/2026-12-24/unscanned-modules-local.json"
+        "evidence/2026-12-24/unscanned-modules-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Each campaign runs the main module's unit tests on Linux amd64, Linux arm64 and macOS arm64. Until 897ec811 CI never ran those of the MCP server, and ran those of the Terraform provider on Linux only.",
-      "next_action": "Review at the first accepted campaign that includes 897ec811.",
+      "limits": "Each campaign runs the main module's unit tests on Linux amd64, Linux arm64 and macOS arm64. Until 897ec811 CI never ran those of the MCP server, and ran those of the Terraform provider on Linux only. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. The unit tests of all three Go modules passed on Linux amd64, Linux arm64 and macOS arm64. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Run on Windows once a host is available.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -32929,7 +32992,7 @@
         "evidence/2026-12-24/unscanned-modules-local.json"
       ],
       "limits": "Each campaign runs the main module's unit tests with the race detector on Linux amd64, Linux arm64 and macOS arm64, and all integration tests with it on both Linux architectures. The MCP server's tests joined at 897ec811.",
-      "next_action": "Review at the first accepted campaign that includes 897ec811.",
+      "next_action": "Run the unit tests of the Terraform provider under the race detector in CI, and review at the next accepted campaign.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33185,7 +33248,11 @@
       "dependencies": [],
       "acceptance_journey": "J.QUAL.SECURITY",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "Go": "1.27.5",
+        "gitleaks": "8.30.1",
+        "govulncheck": "1.9.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -33198,13 +33265,14 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": null,
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
-        "evidence/2026-12-24/security-tests-by-area-local.json"
+        "evidence/2026-12-24/security-tests-by-area-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "56 tests are listed for the 12 areas of GOAL section 18, and make security runs them on Linux. CI runs the same tests in its unit and integration jobs, and the scans for secrets and known vulnerabilities in its security job. Local only so far.",
-      "next_action": "Review at the first accepted campaign that includes b98422c0.",
+      "limits": "56 tests are listed for the 12 areas of GOAL section 18, and make security runs them on Linux. CI runs the same tests in its unit and integration jobs, and the scans for secrets and known vulnerabilities in its security job. Local only so far. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Each of the 12 areas that GOAL section 18 names has listed tests, 54 in all (docs/qualification/security-tests.json), and all of them passed. The scans for secrets and for known vulnerabilities in every module passed as well. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Add tests with each new protocol and each defect in these areas.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33250,7 +33318,10 @@
       "dependencies": [],
       "acceptance_journey": "J.QUAL.DEPENDENCY-SCAN",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "govulncheck": "1.9.0",
+        "npm": "11.20.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -33263,14 +33334,15 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": null,
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
       "evidence": [
         "evidence/2026-12-16/candidate-scan-provenance-bd81213-local.json",
-        "evidence/2026-12-24/unscanned-modules-local.json"
+        "evidence/2026-12-24/unscanned-modules-local.json",
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
       ],
-      "limits": "Each campaign scans the main Go module and its binaries with govulncheck, audits the console's npm packages and scans both Linux candidates with osv-scanner. The Terraform provider and the MCP server were not scanned until 897ec811, which found DEFECT.0265.",
-      "next_action": "Review at the first accepted campaign that includes 897ec811.",
+      "limits": "Each campaign scans the main Go module and its binaries with govulncheck, audits the console's npm packages and scans both Linux candidates with osv-scanner. The Terraform provider and the MCP server were not scanned until 897ec811, which found DEFECT.0265. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. govulncheck found no called vulnerability in the three Go modules and four binaries, npm audit none from high severity in three lock files, and osv-scanner none in the two Linux candidates, with a positive control. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Scan container images and offline bundles.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",
@@ -33316,7 +33388,9 @@
       "dependencies": [],
       "acceptance_journey": "J.QUAL.SECRET-SCAN",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "gitleaks": "8.30.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -33329,11 +33403,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "implementing",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Each campaign scans the tree and the complete history with Gitleaks 8.30.1, and shows with synthetic secrets that the project's narrow exceptions still catch real ones. The scan reads source only, so one platform is enough.",
-      "next_action": "Review at the next accepted campaign.",
+      "state": "verified",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "evidence": [
+        "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+      ],
+      "limits": "Each campaign scans the tree and the complete history with Gitleaks 8.30.1, and shows with synthetic secrets that the project's narrow exceptions still catch real ones. The scan reads source only, so one platform is enough. Verified at 9db54a1 (verification review, 2026-12-25; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 9db54a1 (run 51608158194) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Gitleaks 8.30.1 found no secret in the tree or in the complete reachable history of the candidate, and synthetic secrets showed that the narrow exceptions still catch real ones. These are the checks that GOAL section 18 asks for. No open defect affects the row; evidence/2026-12-24/github-9db54a1-exact-accepted.json.",
+      "next_action": "Repeat with new versions of Gitleaks.",
       "scoped_ci_checkpoint": {
         "candidate": "7389def5abdcb9ada3c539820dda0e65b609d13f",
         "evidence": "evidence/2026-11-02/github-ci-third-run.json",

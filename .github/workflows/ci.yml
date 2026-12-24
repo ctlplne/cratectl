@@ -89,7 +89,7 @@ jobs:
         run: |
           make build BINDIR=.cache/ci-build
           make test test-provider
-          make race test-mcp
+          make race race-provider test-mcp
           make lint
           make console-check
       - name: Fetch pinned scanner sandbox analyzers

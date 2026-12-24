@@ -5,7 +5,7 @@ export CRATECTL_QUALIFICATION_BIN_DIR := $(abspath $(BINDIR))
 export GOCACHE := $(CURDIR)/.cache/go-build
 export GOMODCACHE := $(CURDIR)/.cache/go-mod
 export GOTOOLCHAIN := local
-.PHONY: build build-provider test-provider build-mcp test-mcp test race lint integration integration-race conformance security packaging package-linux package-linux-sbom console console-check
+.PHONY: build build-provider test-provider race-provider build-mcp test-mcp test race lint integration integration-race conformance security packaging package-linux package-linux-sbom console console-check
 build:
 	python3 scripts/check_console_assets.py
 	mkdir -p "$(BINDIR)"
@@ -19,6 +19,8 @@ test-provider:
 build-mcp:
 	mkdir -p "$(BINDIR)"
 	$(GO) -C integrations/mcp build -mod=readonly -trimpath -o "$(abspath $(BINDIR))/cratectl-mcp" .
+race-provider:
+	$(GO) -C integrations/terraform test -mod=readonly -race ./...
 test-mcp:
 	$(GO) -C integrations/mcp test -mod=readonly -race ./...
 .PHONY: build-mcp-qualification build-mcp-qualification-race

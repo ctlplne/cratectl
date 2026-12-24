@@ -9,7 +9,7 @@
   },
   "change": "A Go repository can be a proxy (ADR 0249, 0250). The code that fetched and checked modules had been closed to customers since 2026-11-06, waiting for journeys with stock clients.",
   "journeys": {
-    "TestGoModulesThroughProxiesAndGroupsWithStockGo": [
+    "TestGoProxiesAndGroupsWithStockGo": [
       "The go command had cratectld as its only source and checked every module itself through the relayed checksum database.",
       "It built and ran a program from a private module, a public one and an indirect one.",
       "Content that the checksum database does not know was refused, also in a group.",

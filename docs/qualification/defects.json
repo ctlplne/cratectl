@@ -2628,82 +2628,100 @@
     {
       "id": "DEFECT.0259",
       "summary": "A server asked to stop ended its process while downloads were still running, so every orderly restart cut them off.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "d1025f4f58658fdd8fe6f5512ad8fc21cba9c8c3",
       "first_failure": "evidence/2026-12-23/download-records-local.json",
       "repair": "The process waits for its open transfers, at most ten seconds, before it ends.",
       "replay": "evidence/2026-12-23/download-records-local.json",
-      "limits": "Replayed on macOS and in a Linux arm64 container. Native Linux CI has not replayed it. All earlier candidates have this defect. A transfer longer than ten seconds is still cut off."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. All earlier candidates have this defect. A transfer longer than ten seconds is still cut off.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     },
     {
       "id": "DEFECT.0260",
       "summary": "While its registry was down, a proxy served each cached OCI image only once; later pulls got 503 although every copy was within its stale window.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "22552d75bf8a5e61242f2939a94499ff0998ca7f",
       "first_failure": "evidence/2026-12-24/foundation-restart-local.json",
       "repair": "A graph member that failed temporarily in the same outage counts by its own stale window. Any other failure still blocks the graph.",
       "replay": "evidence/2026-12-24/foundation-restart-local.json",
-      "limits": "Replayed on macOS and in a Linux arm64 container. Native Linux CI has not replayed it. All earlier candidates have this defect, f7d9d949 among them."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. All earlier candidates have this defect, f7d9d949 among them.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     },
     {
       "id": "DEFECT.0261",
       "summary": "After purged content was collected, an integrity sweep reported its bytes as missing, for every format.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
       "first_failure": "evidence/2026-12-24/image-purge-local.json",
       "repair": "Sweeps and scheduled samples check only content that must still have bytes.",
       "replay": "evidence/2026-12-24/image-purge-local.json",
-      "limits": "Replayed on macOS only. Linux has not run it. All earlier candidates with purges have this defect, f7d9d949 among them."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. All earlier candidates with purges have this defect, f7d9d949 among them.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     },
     {
       "id": "DEFECT.0262",
       "summary": "The chunks of finished, cancelled and expired OCI uploads were never collected.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
       "first_failure": "evidence/2026-12-24/image-purge-local.json",
       "repair": "An upload's chunks keep their bytes only while the upload can still go on.",
       "replay": "evidence/2026-12-24/image-purge-local.json",
-      "limits": "Replayed on macOS only. Linux has not run it. All earlier candidates have this defect, f7d9d949 among them."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. All earlier candidates have this defect, f7d9d949 among them.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     },
     {
       "id": "DEFECT.0263",
       "summary": "Purged content still counted against a repository's quota, against the documentation.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
       "first_failure": "evidence/2026-12-24/image-purge-local.json",
       "repair": "Usage and quota checks leave purged content out.",
       "replay": "evidence/2026-12-24/image-purge-local.json",
-      "limits": "Replayed on macOS only. Linux has not run it. All earlier candidates with purges have this defect, f7d9d949 among them."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. All earlier candidates with purges have this defect, f7d9d949 among them.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     },
     {
       "id": "DEFECT.0264",
       "summary": "npm search through a group failed for a caller who may not read one of its members, instead of finding nothing.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "3d1f17ad5e674a30dfb90c73e5ae1ea79db708db",
       "first_failure": "evidence/2026-12-24/ci-7879373-npm-group-search.json",
       "repair": "The group's own state answers, as before, and no upstream is asked.",
       "replay": "evidence/2026-12-24/ci-7879373-npm-group-search.json",
-      "limits": "Replayed on macOS and in a Linux container. Native Linux CI has not run it. Only 7beae651 to 7879373b have this defect. No accepted candidate has it."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. Only 7beae651 to 7879373b have this defect. No accepted candidate has it.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     },
     {
       "id": "DEFECT.0265",
       "summary": "The Terraform provider called four known vulnerabilities of gRPC 1.79.2, and no scan covered its module.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "897ec811edaea4cd738056392f41116b6cfed975",
       "first_failure": "evidence/2026-12-24/unscanned-modules-local.json",
       "repair": "gRPC 1.83.2. CI scans every module, and the architecture check refuses one that is not scanned.",
       "replay": "evidence/2026-12-24/unscanned-modules-local.json",
-      "limits": "Replayed on macOS only. CI has not run the new scans. All earlier candidates have this defect, f7d9d949 among them."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. The security job scanned all modules, binaries and lock files. All earlier candidates have this defect, f7d9d949 among them.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     },
     {
       "id": "DEFECT.0266",
       "summary": "The list of release stages named private repositories to members of the tenant who may not read them.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "b98422c015fddb450d6b3a4db01b46aa949ffd7d",
       "first_failure": "evidence/2026-12-24/security-tests-by-area-local.json",
       "repair": "A caller sees only the targets whose two repositories it can read.",
       "replay": "evidence/2026-12-24/security-tests-by-area-local.json",
-      "limits": "Replayed on macOS and in a Linux container. Native Linux CI has not run it. All earlier candidates with release stages have this defect, f7d9d949 among them."
+      "limits": "Replayed on Linux amd64 and arm64 in the campaign accepted at 9db54a12. All earlier candidates with release stages have this defect, f7d9d949 among them.",
+      "native_replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "DEFECT.0267",
+      "summary": "The campaign verifier refused every candidate with schema 23, and every one with more than 100 fuzz targets.",
+      "state": "repaired and replayed in the hosted acceptance",
+      "candidate": "71452b49437deb39a6bb6405ad412fa2a18fdc0e",
+      "first_failure": "evidence/2026-12-24/github-9db54a1-exact-accepted.json",
+      "repair": "The commit that added schema 23 gave the verifier its baseline and jobs but missed the list that admits a candidate. That list and the one for baselines are now one, and a test compares it with the current schema. The bound on fuzz targets, which only catches a misread source tree, is 250. Each fuzz job must still report the exact number.",
+      "replay": "evidence/2026-12-24/github-9db54a1-exact-accepted.json",
+      "limits": "No candidate since e092eee had reached acceptance, so no verdict was wrong. The candidate itself did not contain the repair, and its contract files are unchanged."
     }
   ]
 }

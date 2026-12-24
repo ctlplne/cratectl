@@ -167,7 +167,7 @@ console.log(JSON.stringify(out));
 // across a kill, fetches once for many clients and starts over after a cut
 // transfer. A group puts the tenant's own modules first. Policy, grants,
 // review and tenants hold throughout, and no credential reaches the source.
-func TestGoModulesThroughProxiesAndGroupsWithStockGo(t *testing.T) {
+func TestGoProxiesAndGroupsWithStockGo(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)

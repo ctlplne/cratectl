@@ -5252,6 +5252,384 @@
       "reasons": [
         "reviewed again on 2026-12-24: DEFECT.0263 let purged content still count against the quota, so criterion 4 did not hold at this candidate"
       ]
+    },
+    {
+      "id": "FMT.NPM.HOSTED",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestNPMSurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.PROXY",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestNPMSurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.GROUP",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestNPMSurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.HOSTED",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestPyPISurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.PROXY",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestPyPISurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.GROUP",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestPyPISurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.HOSTED",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.PROXY",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.GROUP",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.MAVEN.HOSTED",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestMavenSurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.MAVEN.PROXY",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestMavenSurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.MAVEN.GROUP",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestMavenSurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.OCI.HOSTED",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestOCISurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.OCI.PROXY",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestOCISurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.OCI.GROUP",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestOCISurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "The repairs of DEFECT.0259 and DEFECT.0260 are part of the candidate and were replayed there (TestDownloadsAreRecordedAcrossShutdownAndKill, TestOCISurviveDaemonRestartAndInterruptedTransfers)."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "REPO.STALE-POLICY",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestSourceRulesHoldAcrossOutagesAndDaemonRestarts and TestOCISurviveDaemonRestartAndInterruptedTransfers ran on both architectures, plainly and under the race detector.",
+        "DEFECT.0256 and DEFECT.0260 are repaired in the candidate."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "STORE.QUOTAS",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "Both journeys ran on both architectures, plainly and under the race detector.",
+        "The repair of DEFECT.0263, for which this row was reopened, is part of the candidate."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.HUGGINGFACE.SEARCH",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "The gated filter and the download counts, the items that were missing, ran on both architectures, plainly and under the race detector."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GENERIC.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestGenericFilesRetireRestoreAndCollectWithStockCurl and TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts ran on both architectures, plainly and under the race detector.",
+        "Retention, holds and collection, which the limits name, are part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestNPMPackagesRetireRestoreAndCollectWithStockNPM and TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts ran on both architectures, plainly and under the race detector.",
+        "Retention, holds and collection, which the limits name, are part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.PYPI.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestPythonDistributionsRetireRestoreAndCollectWithStockPip and TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts ran on both architectures, plainly and under the race detector.",
+        "Retention, holds and collection, which the limits name, are part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.MAVEN.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestMavenArtifactsRetireRestoreAndCollectWithStockMaven and TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts ran on both architectures, plainly and under the race detector.",
+        "Retention, holds and collection, which the limits name, are part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.CARGO.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestCargoCratesRetireRestoreAndCollectWithStockCargo and TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts ran on both architectures, plainly and under the race detector.",
+        "Retention, holds and collection, which the limits name, are part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.COMPOSER.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestComposerPackagesRetireRestoreAndCollectWithStockComposer, TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts and TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess ran on both architectures, plainly and under the race detector.",
+        "Physical collection, which the next action named, is part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.CONDA.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestCondaRetirementRestoreAndCollectionWithStockMicromamba, TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts and TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess ran on both architectures, plainly and under the race detector.",
+        "Physical collection, which the next action named, is part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.CRAN.LIFECYCLE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestCRANRetirementRestoreAndCollectionWithStockR, TestDeleteAndRestoreCompeteAcrossDaemonsAndRestarts and TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess ran on both architectures, plainly and under the race detector.",
+        "Physical collection, which the next action named, is part of the journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "REPO.DEPENDENCY-CONFUSION",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestProtectedHostedNamesStopDependencyConfusionWithStockClients and TestGroupsProtectHostedNames ran on both architectures, plainly and under the race detector.",
+        "A caller without access to the private member was refused, and grants and tenants are shown by the same rules journey."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.MAVEN.AUTHORIZATION",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestMavenAccessRulesHoldAcrossKillsWithStockMaven and TestCompetingGrantChangesAcrossServers ran on both architectures, plainly and under the race detector.",
+        "Nothing of a refused publication was served."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.OCI.AUTHORIZATION",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestOCIAccessRulesHoldAcrossKillsWithStockORAS and TestCompetingGrantChangesAcrossServers ran on both architectures, plainly and under the race detector.",
+        "Nothing of a refused publication was served."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.CARGO.AUTHORIZATION",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestCargoAccessRulesHoldAcrossKillsWithStockCargo and TestCompetingGrantChangesAcrossServers ran on both architectures, plainly and under the race detector.",
+        "Nothing of a refused publication was served."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.NPM.SEARCH",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestNPMSearchThroughProxiesAndGroupsWithStockNPM ran on both architectures, plainly and under the race detector.",
+        "The source was a controlled server. registry.npmjs.org itself was searched once through a proxy, by a test and not by npm."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.CARGO.SEARCH",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "TestCargoSearchThroughProxiesAndGroupsWithStockCargo ran on both architectures, plainly and under the race detector.",
+        "The source was a controlled server. crates.io itself was searched once through a proxy, by a test and not by Cargo."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.SECRET-SCAN",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "The job Scoped source, binary and history scans passed in the accepted campaign.",
+        "It reads git content and runs no product code. One platform is enough, and the cases on permission, tenants and recovery do not apply."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "RELEASE.STAGES",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both architectures, plainly and under the race detector.",
+        "The repair of DEFECT.0266, for which this row was reopened, is part of the candidate."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.SECURITY",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "The Go tests ran on both Linux architectures, plainly and under the race detector. The scanner sandbox tests ran on both in the source job.",
+        "Every internal package that parses input has a fuzz target, and all targets ran on three platforms."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.UNIT",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "The source jobs ran them on each platform. Those of the main module also ran under the race detector, those of the MCP server only under it, and those of the Terraform provider only without it.",
+        "They need no permissions, tenants or recovery of their own."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.RACE",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "not verified",
+      "reasons": [
+        "The unit tests of the main and MCP modules and all integration tests ran under the race detector and reported no race. The unit tests of the Terraform provider ran without it only."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.DEPENDENCY-SCAN",
+      "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+      "decision": "verified",
+      "reasons": [
+        "The security, source and candidate assurance jobs passed. The log names the tool version and the age of the database.",
+        "DEFECT.0265, which the wider scan found, is repaired in the candidate."
+      ],
+      "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
     }
   ],
   "amendments": [

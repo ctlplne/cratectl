@@ -8,6 +8,22 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-25 progress
 
+302 capabilities are verified at their recorded candidates, 142 are
+implementing, 3 are planned and 3 are implemented pending verification.
+The planned ones wait on the owner: Windows hosts, licensed comparator
+systems and the Additional Use Grant wording.
+
+- **[Campaign accepted at `9db54a1`](evidence/2026-12-24/github-9db54a1-exact-accepted.json).** All 52 jobs of 19 workflows
+  passed at their first attempt, with 842 server tests on amd64 and 833 on
+  arm64, each plainly and under the race detector. 37 more capabilities are
+  verified: hosted, proxy and group use of npm, PyPI, generic, Maven and
+  OCI, eight lifecycles, access rules, searches and five quality gates.
+  QUAL.RACE is not: the Terraform provider's tests had run without the race
+  detector. CI now runs them with it.
+- **The campaign verifier had not learned schema 23 (DEFECT.0267).** The
+  first campaign to reach acceptance since then showed it. No check was
+  removed. The fix had to be pushed first, so CocoaPods and Swift on macOS
+  wait for the next candidate.
 - **[Go proxies are open](evidence/2026-12-25/go-proxy-local.json).** A Go repository can now fetch from
   `proxy.golang.org` or another module proxy, and checks every module
   against the checksum database that it names. The go command can work with
@@ -20,11 +36,6 @@ Broad readiness, security and packaging remain unqualified.
   Maven, ORAS and Cargo passed before. Local evidence only.
 
 ## 2026-12-24 progress
-
-265 capabilities are verified at their recorded candidates, 179 are
-implementing, 3 are planned and 3 are implemented pending verification.
-The planned ones wait on the owner: Windows hosts, licensed comparator
-systems and the Additional Use Grant wording.
 
 - **[Security tests listed by area](evidence/2026-12-24/security-tests-by-area-local.json).** `make security` now runs
   56 tests for the 12 areas the goal names. New ones try all 191 API

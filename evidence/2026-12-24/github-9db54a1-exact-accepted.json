@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "candidate": "9db54a126bdc1aa2a00b8adeeb5fc9e7ffd9699d",
+  "observed_at": "2026-12-24T19:29:55+00:00",
+  "state": "accepted",
+  "source_schema": 23,
+  "runs": {
+    "assurance": [
+      51624907672
+    ],
+    "cargo": [
+      51624914340
+    ],
+    "ci-identity": [
+      51624921243
+    ],
+    "composer-hosted": [
+      51624928348
+    ],
+    "conda-hosted": [
+      51624935222
+    ],
+    "conda-proxy": [
+      51624900550
+    ],
+    "cran-hosted": [
+      51624943888
+    ],
+    "editors": [
+      51624951028
+    ],
+    "go": [
+      51624867622
+    ],
+    "jvm": [
+      51624874163
+    ],
+    "library": [
+      51624970969
+    ],
+    "linux-install": [
+      51624957257
+    ],
+    "main": [
+      51608158194
+    ],
+    "npm-search": [
+      51624963243
+    ],
+    "nuget-proxy": [
+      51624977718
+    ],
+    "oci": [
+      51624880076
+    ],
+    "portable": [
+      51624893857
+    ],
+    "terraform-provider": [
+      51624984377
+    ],
+    "upgrades": [
+      51624886574
+    ]
+  },
+  "job_count": 52,
+  "source_inventory": {
+    "integration_functions": 905,
+    "named_go_functions": 121,
+    "fuzz_targets": 116,
+    "inventory_sha256": "bcd3ad92789caf3d3ed16e28054864f3cbc6ca0d9dc4d234a5892a00c40b1154"
+  },
+  "acceptance": {
+    "run_id": 51652839065,
+    "verifier": "71452b49437deb39a6bb6405ad412fa2a18fdc0e",
+    "url": "https://github.com/ctlplne/cratectl/actions/runs/51652839065",
+    "github_artifact_id": 17796130625,
+    "github_artifact_digest": "sha256:dd1e3a5c7231517dda90e97ef616aa3b95fd4e294dde96ec695c6582cf69aa54",
+    "original_verdict": {
+      "path": "evidence/2026-12-24/ci-campaign-verdict-9db54a1-9db54a1.json",
+      "sha256": "483b92bdc4f4b89fe59ad414c540043f1dff4f69ff753b43a937ca1ab5e89f8d"
+    }
+  },
+  "independent_check": "A local run of the same verifier gave the same verdict apart from the verifier run ID. Both native integration logs were downloaded again and match its SHA-256.",
+  "unselected_runtime": [],
+  "unselected_workflows": [
+    "browser",
+    "cargo-public",
+    "cocoapods-macos",
+    "compose",
+    "debian-apt",
+    "maven-index",
+    "nuget-public",
+    "oci-catalog",
+    "offline-media",
+    "python-search",
+    "strict",
+    "windows"
+  ],
+  "whole_accepted": true,
+  "limits": [
+    "Workflows listed as unselected did not run at this commit, macOS CocoaPods and Swift among them.",
+    "Work committed after this candidate is not part of it."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}
