@@ -69,3 +69,7 @@ The local MCP adapter under `integrations/mcp` uses MPL-2.0. Its separate Go
 module pins the upstream MCP Go SDK v1.8.0. The SDK license records an
 Apache-2.0 transition with earlier MIT contributions. The tagged license text
 is retained at `third_party/licenses/modelcontextprotocol-go-sdk-LICENSE.txt`.
+
+The conformance suite under `integrations/conformance` uses MPL-2.0 as well, so that
+authors of adapters and gateways can copy and extend it. It is plain Python without
+dependencies.

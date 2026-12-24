@@ -33167,7 +33167,7 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": ".github/workflows/ci.yml; scoped native qualification only",
+      "implementation": "integrations/conformance for running installations; scripts/conformance*.py and the integration tests in each campaign",
       "surfaces": {
         "api": null,
         "cli": null,
@@ -33192,9 +33192,11 @@
       ],
       "state": "implementing",
       "candidate": null,
-      "evidence": [],
-      "limits": "Each campaign runs the stock-client suite on both Linux architectures. It starts its own installation from a source checkout.",
-      "next_action": "GOAL section 18 asks for a versioned suite that independent users and plugin authors can run. Let it run against an existing installation, give it a version and document it.",
+      "evidence": [
+        "evidence/2026-12-25/conformance-suite-local.json"
+      ],
+      "limits": "Each campaign runs the stock-client suite on both Linux architectures. It starts its own installation from a source checkout. On 2026-12-25 a separate suite, version 1.0.0 under MPL-2.0, checked a running installation from its address and an administrator token, with stock clients of eight formats, and found planted faults; local only.",
+      "next_action": "Review at the next accepted campaign that includes TestConformanceSuiteAgainstARunningInstallation and TestConformanceSuiteFindsWhatAFaultyInstallationDoes. Then add formats to it.",
       "fixture_cleanup_validation": {
         "source": "e111dbbaee435e08d238c5449213d03defeb67ee",
         "evidence": "evidence/2026-10-31/timing-helper-cleanup-checkpoint.json",

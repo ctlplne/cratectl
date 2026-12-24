@@ -25,6 +25,11 @@ systems and the Additional Use Grant wording.
   incident. The Java builds that the accepted campaign and this project used
   are unchanged since October and November. CI now takes the JDK by a pinned
   SHA-256 and no longer asks that API (DEFECT.0268).
+- **[A conformance suite that anyone can run](evidence/2026-12-25/conformance-suite-local.json).** `integrations/conformance`
+  checks a running installation with stock clients of eight formats, from
+  its address and an administrator's token alone. It has its own version,
+  report and guide, and a plugin author can add a format in one file. It
+  finds planted faults. Local evidence only.
 - **[Selectors for Go, Cargo and NuGet](evidence/2026-12-25/package-selectors-local.json).** An actor can now be given
   one package of a restricted repository of these formats (ADR 0251).
   Local evidence only.
