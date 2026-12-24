@@ -108,6 +108,22 @@ func CollectGoSumDB(ctx context.Context, mod, version, zipHash, modHash string, 
 	return verified, proof, nil
 }
 
+// CheckGoModSum reports whether the checksum database lists this hash for a
+// version's go.mod, in a tree that extends the retained one. It says nothing
+// about the version's archive, and unlike CollectGoSumDB it advances no trust.
+func CheckGoModSum(ctx context.Context, mod, version, modHash string, trust GoSumDBSnapshot, read GoSumDBReader) error {
+	if len(trust.Responses) != 0 || read == nil {
+		return ErrGoChecksumAuthority
+	}
+	ops, err := prepareGoSumDB(ctx, mod, version, modHash, modHash, trust)
+	if err != nil {
+		return err
+	}
+	ops.remote, ops.slots = read, make(chan struct{}, 2)
+	_, err = verifyGoSumDB(ops, mod, version, "", modHash)
+	return err
+}
+
 // VerifyGoSumDB verifies BOTH standard h1 entries, the signed tree, record
 // inclusion and consistency with the supplied checkpoint, using Go's standard
 // sumdb client. It performs no network or filesystem operations. Its returned
@@ -162,7 +178,11 @@ func verifyGoSumDB(ops *goSumDBOps, mod, version, zipHash, modHash string) (GoSu
 		return GoSumDBVerification{}, ops.verificationError(err)
 	}
 	client := sumdb.NewClient(ops)
-	for _, entry := range []struct{ version, hash string }{{version, zipHash}, {version + "/go.mod", modHash}} {
+	entries := []struct{ version, hash string }{{version + "/go.mod", modHash}}
+	if zipHash != "" {
+		entries = append(entries, struct{ version, hash string }{version, zipHash})
+	}
+	for _, entry := range entries {
 		lines, err := client.Lookup(mod, entry.version)
 		if err != nil || len(lines) != 1 || lines[0] != mod+" "+entry.version+" "+entry.hash {
 			return GoSumDBVerification{}, ops.verificationError(err)

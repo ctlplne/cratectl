@@ -49,16 +49,10 @@ func (s *Server) fetchGoModuleCatalog(parent context.Context, i store.Identity, 
 	}
 	ctx, cancel := context.WithTimeout(parent, 120*time.Second)
 	defer cancel()
-	config := *repo.Settings.Upstream
-	credential, e := s.credential(i.Tenant, config)
+	endpoint, e := s.goSource(i, *repo.Settings.Upstream)
 	if e != nil {
 		return store.RetrievalResult{}, e
 	}
-	endpoint, e := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
-	if e != nil {
-		return store.RetrievalResult{}, e
-	}
-	defer endpoint.Close()
 	limit := min(s.NativeMetadataBytes, store.MaxGoModuleCatalog)
 	object, data, fresh, stale, e := s.fetchGoRepresentation(ctx, i, repo, endpoint, escaped+"/@v/list", limit, true)
 	if e != nil {
@@ -114,16 +108,10 @@ func (s *Server) fetchGoModuleBundle(parent context.Context, i store.Identity, r
 			return store.RetrievalResult{}, e
 		}
 	}
-	config := *repo.Settings.Upstream
-	credential, e := s.credential(i.Tenant, config)
+	endpoint, e := s.goSource(i, *repo.Settings.Upstream)
 	if e != nil {
 		return store.RetrievalResult{}, e
 	}
-	endpoint, e := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
-	if e != nil {
-		return store.RetrievalResult{}, e
-	}
-	defer endpoint.Close()
 
 	fresh, stale := repo.Settings.Cache.FreshSeconds, repo.Settings.Cache.StaleSeconds
 	var mod, info []byte

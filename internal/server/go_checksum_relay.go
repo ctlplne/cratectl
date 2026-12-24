@@ -118,6 +118,21 @@ func (s *Server) goChecksumDatabase(w http.ResponseWriter, r *http.Request, i st
 		w.WriteHeader(http.StatusOK)
 		return
 	}
+	media := "text/plain; charset=utf-8"
+	if strings.HasPrefix(request, "tile/") {
+		media = "application/octet-stream"
+	}
+	answer := func(data []byte) {
+		w.Header().Set("Content-Type", media)
+		w.Header().Set("Cache-Control", "no-store")
+		if r.Method == "GET" {
+			_, _ = w.Write(data)
+		}
+	}
+	if data := s.goTiles.get(goTileScope(i, authority) + request); data != nil {
+		answer(data)
+		return
+	}
 	// The go command reads many tiles at once, more than a tenant may fetch at
 	// a time. They wait for each other: a refusal would fail the whole command.
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
@@ -131,17 +146,11 @@ func (s *Server) goChecksumDatabase(w http.ResponseWriter, r *http.Request, i st
 		}
 	}
 	defer s.fillSlots.release(i.Tenant)
-	credential, err := s.credential(i.Tenant, authority.Endpoint)
+	endpoint, err := s.goSource(i, authority.Endpoint)
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	endpoint, err := upstream.New(authority.Endpoint, credential, s.PrivateUpstreamNetworks...)
-	if err != nil {
-		respondErr(w, err)
-		return
-	}
-	defer endpoint.Close()
 	response, err := goChecksumGet(ctx, endpoint, request)
 	if err != nil {
 		respondErr(w, errors.Join(errUpstream, err))
@@ -158,13 +167,5 @@ func (s *Server) goChecksumDatabase(w http.ResponseWriter, r *http.Request, i st
 		respondErr(w, errUpstream)
 		return
 	}
-	media := "text/plain; charset=utf-8"
-	if strings.HasPrefix(request, "tile/") {
-		media = "application/octet-stream"
-	}
-	w.Header().Set("Content-Type", media)
-	w.Header().Set("Cache-Control", "no-store")
-	if r.Method == "GET" {
-		_, _ = w.Write(data)
-	}
+	answer(data)
 }

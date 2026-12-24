@@ -16,7 +16,6 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
-	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 type goChecksumFetch struct {
@@ -108,11 +107,10 @@ func (s *Server) fetchGoModuleChecksumProof(parent context.Context, i store.Iden
 	if err != nil {
 		return goChecksumFetch{}, err
 	}
-	endpoint, err := upstream.New(authority.Endpoint, credential, s.PrivateUpstreamNetworks...)
+	endpoint, err := s.goSource(i, authority.Endpoint)
 	if err != nil {
 		return goChecksumFetch{}, err
 	}
-	defer endpoint.Close()
 	// Reserve each maximum body before contacting the authority. Failed reads
 	// retain that reservation; successful shorter bodies refund unused bytes.
 	// Detection consumes at most the reserved limit+1 bytes. Paths/attempts and

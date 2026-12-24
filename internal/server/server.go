@@ -102,6 +102,8 @@ type Server struct {
 	UploadLease, UploadTTL       time.Duration
 	fillSlots, transfers         *tenantPool
 	queued                       atomic.Int64 // requests that wait for a slot
+	goTiles                      goTileCache
+	goSources                    goSources
 	downloads                    downloadLog
 	entry                        chan struct{}
 	transferSaturated            atomic.Uint64
@@ -115,7 +117,7 @@ func New(db *store.Store, b *blob.Local, public string) *Server {
 	s.ExportSessionLimit = 1024
 	s.NPMPublishBytes, s.NPMExpandedBytes, s.NPMFileLimit, s.NPMPackageJSONBytes = 24<<20, 64<<20, 10000, 1<<20
 	s.PythonUploadBytes, s.PythonExpandedBytes, s.PythonFileLimit, s.PythonMetadataBytes = 64<<20, 256<<20, 10000, 1<<20
-	s.GoModuleUploadBytes, s.GoModuleExpandedBytes, s.GoModuleDirectoryBytes, s.GoModuleFileLimit = 64<<20, 512<<20, 4<<20, 10000
+	s.GoModuleUploadBytes, s.GoModuleExpandedBytes, s.GoModuleDirectoryBytes, s.GoModuleFileLimit = 64<<20, 512<<20, 4<<20, 16384
 	s.NuGetUploadBytes, s.NuGetExpandedBytes, s.NuGetFileLimit = 64<<20, 256<<20, 10000
 	s.OCIGraphBytes = 4 << 30
 	s.downloads.limit, s.downloads.days = 10000, 90

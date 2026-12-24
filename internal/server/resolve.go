@@ -403,7 +403,7 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 		case "fetching":
 			// A sibling may have started another editor refresh between
 			// completing this lease and observing its result.
-			if !store.EditorProxyFormat(repo.Format) {
+			if !store.EditorProxyFormat(repo.Format) && repo.Format != "go" {
 				return result, asked, store.ErrBusy
 			}
 			if e = waitLease(); e != nil {
@@ -457,6 +457,9 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 				}
 				return result, asked, e
 			}
+			if refreshed.LastError == goModuleBudgetFailure {
+				return result, asked, errGoModuleBudget
+			}
 			if refreshed.LastError == "upstream_integrity_failure" {
 				return result, asked, errUpstreamIntegrity
 			}
@@ -504,6 +507,9 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 				return store.Artifact{}, store.ErrGoModuleUnvalidated
 			}
 			return s.DB.GoModuleCatalogArtifact(ctx, i, repo.Name, request.Module, repo.SourceRevision, s.NativeMetadataBytes, admissions...)
+		}
+		if strings.HasPrefix(p, "go-mod/") {
+			return s.DB.GoModFileArtifact(ctx, i, repo.Name, p, repo.SourceRevision, admissions...)
 		}
 		return s.DB.GoModuleProxyArtifact(ctx, i, repo.Name, p, repo.SourceRevision, admissions...)
 	}

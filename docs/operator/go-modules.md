@@ -145,6 +145,11 @@ To use a source without a checksum database, leave out `go_checksum_authority`
 and set `require_checksum` to `false`. cratectl then keeps the first content the
 source sends for a version and checks it against nothing.
 
+The go command reads the `go.mod` of many versions that it never downloads. With
+an authority and without required review, cratectl serves those alone
+([ADR 0250](../adr/0250-go-mod-files.md)). If large builds are slow at first,
+raise `--proxy-concurrency` together with `--transfer-concurrency`.
+
 A failed fetch is remembered for two seconds. A stored version is served without
 asking the source for `fresh_seconds`, at most a day, or for less if the source
 says so in `Cache-Control`. Afterwards the next request fetches the whole version
@@ -152,7 +157,7 @@ again. Set `cache.stale_seconds`, at most a week, to keep serving stored version
 that long while the source is down.
 
 Defaults admit 64MiB compressed ZIP, 512MiB expanded bytes, 4MiB central directory,
-10,000 entries and 1MiB root go.mod. Operators can configure ZIP/expanded/directory/
+16,384 entries and 1MiB root go.mod. Operators can configure ZIP/expanded/directory/
 entry budgets through `--go-module-upload-bytes`, `--go-module-expanded-bytes`,
 `--go-module-directory-bytes` and `--go-module-file-budget`. These are resource
 budgets. ZIP64, split archives, links and alternate path records are rejected.

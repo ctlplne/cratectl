@@ -211,7 +211,7 @@ func TestGoModulesThroughProxiesAndGroupsWithStockGo(t *testing.T) {
 		t.Fatal("the database's first signed tree", err, answer.StatusCode)
 	}
 
-	const lib, dep, branch, evil, busy, cut, stored, own = "example.test/lib", "example.test/dep", "example.test/branch", "example.test/evil", "example.test/busy", "example.test/cut", "example.test/stored", "example.test/own/tool"
+	const lib, dep, branch, evil, busy, cut, stored, graph, forged, own = "example.test/lib", "example.test/dep", "example.test/branch", "example.test/evil", "example.test/busy", "example.test/cut", "example.test/stored", "example.test/graph", "example.test/forged", "example.test/own/tool"
 	const pseudo = "v0.0.0-20261215100000-0123456789ab"
 	goMod := func(path, requires string) string { return "module " + path + "\n\ngo 1.21\n" + requires }
 	says := func(name, text string) string {
@@ -231,6 +231,11 @@ func TestGoModulesThroughProxiesAndGroupsWithStockGo(t *testing.T) {
 		crowd = append(crowd, name+"@v1.0.0")
 	}
 	source.add(t, "mods", evil, "v1.0.0", goMod(evil, ""), says("evil", "as published"))
+	source.add(t, "mods", graph, "v1.0.0", goMod(graph, "\nrequire "+dep+" v1.0.0\n"), says("graph", "only read about"))
+	source.add(t, "mods", forged, "v1.0.0", goMod(forged, ""), says("forged", "with a changed go.mod"))
+	source.set(func() {
+		source.files["/mods/"+forged+"/@v/v1.0.0.mod"] = []byte(goMod(forged, "\nrequire "+evil+" v1.0.0\n"))
+	})
 	// Large archives come from another place, by a signed address.
 	source.add(t, "mods", stored, "v1.0.0", goMod(stored, ""), says("stored", "kept elsewhere"))
 	source.set(func() {
@@ -240,7 +245,7 @@ func TestGoModulesThroughProxiesAndGroupsWithStockGo(t *testing.T) {
 	source.set(func() {
 		source.files["/mods/"+evil+"/@v/v1.0.0.zip"] = goModuleZip(t, evil, "v1.0.0", goMod(evil, ""), "words.go", says("evil", "as altered"))
 	})
-	source.add(t, "mods", own, "v9.0.0", goMod(own, ""), says("tool", "a stranger's tool"))
+	source.add(t, "mods", own, "v1.9.0", goMod(own, ""), says("tool", "a stranger's tool"))
 	source.add(t, "other", lib, "v1.0.0", goMod(lib, ""), says("lib", "another tenant's lib"))
 
 	f := newReclaimProcesses(t, tenant)
@@ -386,6 +391,32 @@ func TestGoModulesThroughProxiesAndGroupsWithStockGo(t *testing.T) {
 		t.Fatal("a stranger read the relayed database")
 	}
 
+	// A go.mod that nothing else is known of comes without its archive, once.
+	// It is confirmed first, and only where no review or decision is due.
+	modOf := func(path string) string { return path + "/@v/v1.0.0.mod" }
+	for range 2 {
+		for _, endpoint := range []string{"public", "all"} {
+			if got := code(reader, "/go/"+endpoint+"/"+modOf(graph)); got != "200" {
+				t.Fatal("a go.mod alone through", endpoint, got)
+			}
+		}
+	}
+	if source.count("/mods/"+modOf(graph)) != 1 || source.count("/mods/"+graph+"/@v/v1.0.0.zip")+source.count("/mods/"+graph+"/@v/v1.0.0.info") != 0 {
+		t.Fatal("a go.mod alone took more than itself", source.count("/mods/"+modOf(graph)), source.count("/mods/"+graph+"/@v/v1.0.0.zip"))
+	}
+	for path, want := range map[string]string{"/go/public/" + modOf(forged): "502", "/go/all/" + modOf(forged): "502", "/go/reviewed/" + modOf(graph): "403", "/go/public/" + modOf("example.test/unknown"): "404",
+		"/go/unverified/" + modOf(graph): "200", "/go/all/" + modOf(own): "200", "/go/public/" + strings.Replace(modOf(own), "v1.0.0", "v1.9.0", 1): "200", "/go/all/" + strings.Replace(modOf(own), "v1.0.0", "v1.9.0", 1): "404"} {
+		if got := code(reader, path); got != want {
+			t.Fatal("a go.mod", path, got, want)
+		}
+	}
+	if got := code(stranger, "/go/public/"+modOf(graph)); got == "200" {
+		t.Fatal("a stranger read a go.mod")
+	}
+	if source.count("/mods/"+graph+"/@v/v1.0.0.zip") == 0 {
+		t.Fatal("a proxy without a database took a go.mod without its version")
+	}
+
 	// A decision about the archive decides about the version.
 	artifacts := func(repo string) []store.Artifact {
 		t.Helper()
@@ -418,6 +449,11 @@ func TestGoModulesThroughProxiesAndGroupsWithStockGo(t *testing.T) {
 	decide("public", "denied", latest)
 	works("a denied version", reader, "all", lib+" v1.0.0", "list", "-m", "-versions", lib)
 	fails("a denied version", reader, "all", key, "reading", "mod", "download", lib+"@v1.1.0")
+	for _, endpoint := range []string{"public", "all"} {
+		if got := code(reader, "/go/"+endpoint+"/"+lib+"/@v/v1.1.0.mod"); got != "403" {
+			t.Fatal("the go.mod of a denied version through", endpoint, got)
+		}
+	}
 	decide("public", "allowed", latest)
 	works("a version allowed again", reader, "all", lib+" v1.1.0", "list", "-m", lib+"@v1.1.0")
 
@@ -482,6 +518,9 @@ func TestGoModulesThroughProxiesAndGroupsWithStockGo(t *testing.T) {
 	f.serveTLS("cratectld-go-proxy-again")
 	if out, err := run(reader, "all", key, app, "run", "."); err != nil || !strings.HasSuffix(strings.TrimSpace(out), words) {
 		t.Fatal("go run without the source", err, out)
+	}
+	if got := code(reader, "/go/all/"+modOf(graph)); got != "200" {
+		t.Fatal("a go.mod alone without the source", got)
 	}
 	fails("a module that nobody fetched", reader, "all", "off", "502", "mod", "download", "example.test/unseen@v1.0.0")
 	source.set(func() { source.down = false })

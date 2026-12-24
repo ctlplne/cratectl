@@ -225,6 +225,12 @@ func New(c Config, credential string, privateNetworks ...string) (*Endpoint, err
 	}}
 	return e, nil
 }
+
+// KeepConnections lets an endpoint that outlives one request hold up to n
+// connections. Call it before the first request.
+func (e *Endpoint) KeepConnections(n int) {
+	e.transport.MaxConnsPerHost, e.transport.MaxIdleConns, e.transport.MaxIdleConnsPerHost = n, n, n
+}
 func (e *Endpoint) Close() { e.transport.CloseIdleConnections() }
 func SafePath(p string) bool {
 	return p != "" && len(p) <= 2048 && utf8.ValidString(p) && path.Clean(p) == p && !strings.HasPrefix(p, "/") && p != "." && p != ".." && !strings.HasPrefix(p, "../") && !strings.ContainsAny(p, "%\\?\x00\r\n#") && strings.IndexFunc(p, unicode.IsControl) < 0

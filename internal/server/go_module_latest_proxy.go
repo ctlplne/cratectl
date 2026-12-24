@@ -9,7 +9,6 @@ import (
 
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
-	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // Fetch only the configured proxy's latest advertisement. It does not fetch a
@@ -23,16 +22,10 @@ func (s *Server) fetchGoModuleLatest(parent context.Context, i store.Identity, r
 	}
 	ctx, cancel := context.WithTimeout(parent, 120*time.Second)
 	defer cancel()
-	config := *repo.Settings.Upstream
-	credential, e := s.credential(i.Tenant, config)
+	endpoint, e := s.goSource(i, *repo.Settings.Upstream)
 	if e != nil {
 		return store.RetrievalResult{}, e
 	}
-	endpoint, e := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
-	if e != nil {
-		return store.RetrievalResult{}, e
-	}
-	defer endpoint.Close()
 	limit := min(s.NativeMetadataBytes, gomodule.MaxVersionInfo)
 	object, data, fresh, stale, e := s.fetchGoRepresentation(ctx, i, repo, endpoint, escaped+"/@latest", limit, true)
 	if e != nil {

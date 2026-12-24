@@ -43,10 +43,8 @@ fetch anybody else's, although the code that fetches and checks them existed.
 - A go command that reaches nothing but cratectl can build, and still checks
   every public module itself.
 - Reading only a module's `go.mod`, as the command does for large graphs, makes
-  the proxy fetch its archive as well. The first resolution of a large graph is
-  much slower and stores far more than it would directly. Hugo 0.140 took 25
-  seconds directly and more than four minutes through the proxy, which had then
-  stored 1.3 GB. Serving a verified `go.mod` by itself is the next step.
+  the proxy fetch its archive as well. ADR 0250 changes that for proxies with an
+  authority.
 - A version that is no longer fresh is fetched whole, archive included, although
   its content cannot have changed. A cheaper check is left for later.
 - Without an authority, the first content that the source sends is kept. The go
@@ -54,7 +52,8 @@ fetch anybody else's, although the code that fetches and checks them existed.
 - During an outage of the database, a module that is already stored is served.
   A build without a `go.sum` entry for it fails, because the relay has no answer.
 - Modules above a `--go-module` budget are refused as `go_module_budget`. The
-  default for expanded bytes is now 512 MiB, just above the 500 MiB that the go
-  command itself allows, instead of 256 MiB.
+  defaults for expanded bytes and files are now 512 MiB and 16,384, up from
+  256 MiB and 10,000. The go command itself allows 500 MiB and any number of
+  files.
 - Private names must stay in `GONOSUMDB`. Otherwise the command sends them to
   the relay, which passes them to the database.

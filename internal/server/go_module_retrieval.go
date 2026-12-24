@@ -46,7 +46,7 @@ func (s *Server) proxyAbsence(ctx context.Context, i store.Identity, repo store.
 }
 
 func goModuleAdvertisementPath(p string) bool {
-	return strings.HasPrefix(p, "go-catalog/") || strings.HasPrefix(p, "go-latest/")
+	return strings.HasPrefix(p, "go-catalog/") || strings.HasPrefix(p, "go-latest/") || strings.HasPrefix(p, "go-mod/")
 }
 
 // Historical labels alone cannot establish an authenticated fork. Current key
@@ -87,6 +87,9 @@ func goModuleFillFailure(e error) string {
 	}
 	if errors.Is(e, upstream.ErrDestination) || errors.Is(e, upstream.ErrRedirect) || errors.Is(e, upstream.ErrPath) {
 		return "upstream_authority_failure"
+	}
+	if errors.Is(e, errGoModUnverified) {
+		return "upstream_go_mod_unverified"
 	}
 	if errors.Is(e, errGoModuleChecksumRequired) || errors.Is(e, errGoModuleChecksumPublicationRequired) {
 		return "upstream_checksum_required"
@@ -130,6 +133,8 @@ func (s *Server) fillGoModuleProxy(parent context.Context, i store.Identity, rep
 		switch {
 		case strings.HasPrefix(lease.Path, "go-latest/"):
 			result, e = s.fetchGoModuleLatest(parent, i, repo, lease)
+		case strings.HasPrefix(lease.Path, "go-mod/"):
+			result, e = s.fetchGoModFile(parent, i, repo, lease)
 		case strings.HasPrefix(lease.Path, "go-catalog/"):
 			result, e = s.fetchGoModuleCatalog(parent, i, repo, lease)
 		default:

@@ -226,6 +226,7 @@ type RetrievalResult struct {
 	GoModule          *GoModulePublication
 	GoCatalog         *GoModuleCatalog
 	GoLatest          *GoModuleLatest
+	GoMod             *GoModFile
 	GoChecksumFailure *GoChecksumFailure
 	VCS               *VCSMirror
 }
@@ -415,7 +416,12 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				return e
 			}
 		}
-		if result.GoModule != nil || repo.Format == "go" && result.GoCatalog == nil && result.GoLatest == nil && (result.Status == 200 || result.Status == 304) && result.Failure == "" {
+		if result.GoMod != nil {
+			if e = validateGoModFileRetrieval(ctx, tx, repo, lease, result); e != nil {
+				return e
+			}
+		}
+		if result.GoModule != nil || repo.Format == "go" && result.GoCatalog == nil && result.GoLatest == nil && result.GoMod == nil && (result.Status == 200 || result.Status == 304) && result.Failure == "" {
 			if e = validateGoModuleRetrieval(repo, lease, result); e != nil {
 				return e
 			}
@@ -450,7 +456,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 		}
 		if repo.Format == "cargo" && (result.Status == 200 || result.Status == 304) && result.Failure == "" {
 			if result.NPMCatalog != nil || len(result.NPMSources) != 0 || result.OCI != nil || result.GoModule != nil ||
-				result.GoCatalog != nil || result.GoLatest != nil || result.GoChecksumFailure != nil {
+				result.GoCatalog != nil || result.GoLatest != nil || result.GoMod != nil || result.GoChecksumFailure != nil {
 				return ErrCargoUnvalidated
 			}
 			if strings.HasPrefix(lease.Path, "cargo-catalog/") {
@@ -484,7 +490,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			}
 		}
 		if result.GoChecksumFailure != nil {
-			if result.GoModule != nil || result.Object != nil || result.GoCatalog != nil || result.GoLatest != nil || result.Failure == "" {
+			if result.GoModule != nil || result.Object != nil || result.GoCatalog != nil || result.GoLatest != nil || result.GoMod != nil || result.Failure == "" {
 				return ErrGoModuleUnvalidated
 			}
 			classification, digest, err := completeGoChecksumFailure(ctx, tx, i, repo, lease, *result.GoChecksumFailure, sequence)

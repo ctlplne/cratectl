@@ -112,6 +112,9 @@ func (s *Server) goModule(w http.ResponseWriter, r *http.Request, i store.Identi
 		}
 		return
 	}
+	if request.Operation == "mod" && repo.Mode != "hosted" && s.serveGoMod(w, r, i, repo, request.Coordinate) {
+		return
+	}
 	s.serveArtifact(w, r, i, repo, p)
 }
 
