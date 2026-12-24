@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-24",
+  "candidate": "7f5f99187bf146de680ff8cb1daa96f23bdfc0a2",
+  "run_id": 51464722260,
+  "workflow": "Linux candidate vulnerability scan and provenance",
+  "step": "Build, scan and attest both Linux candidates",
+  "error": "curl: (22) The requested URL returned error: 403",
+  "cause": "A download of one of the four pinned tools or of the vulnerability database was refused before anything was built. The log does not say which. All four addresses answered with 200 from another network a few minutes later.",
+  "effect": "The candidate cannot be accepted, because every run must succeed on its first attempt. No product check ran in this job, so it shows no product defect.",
+  "repair": "curl does not count 403 as temporary, so the retries added in 3e37b195 did not apply. 27 CI downloads now retry five times, 15 seconds apart, after any error. Digests are still checked after each download that has one.",
+  "limits": [
+    "The repair has not run on GitHub."
+  ]
+}

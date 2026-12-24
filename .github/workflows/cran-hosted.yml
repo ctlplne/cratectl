@@ -64,7 +64,7 @@ jobs:
           stage="$PWD/.cache/cratectl-cran-tools"
           mkdir -p "$stage"
           archive="$stage/r-base-core.deb"
-          curl --disable --retry 4 --fail --silent --show-error --location --max-time 105 --max-filesize 30000000 \
+          curl --disable --retry 5 --retry-all-errors --retry-delay 15 --fail --silent --show-error --location --max-time 105 --max-filesize 30000000 \
             --proto '=https' --proto-redir '=https' --output "$archive" \
             '${{ matrix.mirror }}/pool/universe/r/r-base/r-base-core_4.3.3-2build2_${{ matrix.arch }}.deb'
           printf '%s  %s\n' '${{ matrix.sha256 }}' "$archive" | sha256sum --check -
