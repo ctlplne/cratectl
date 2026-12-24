@@ -123,10 +123,11 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 	}
 	// The target's version is re-ranked among its package's versions with
 	// a current file, ordered by first publication as in the preview, and
-	// is young while any of its files is.
+	// is young while any of its files is, or held while any of them is.
 	var rank int64
 	var last time.Time
-	e = tx.QueryRow(ctx, `WITH versions AS(SELECT `+units.versionOf()+` AS unit_version,min(a.created_at) AS version_first,max(a.created_at) AS version_last,bool_or(NOT `+retentionRetired+`) AS visible FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` AND `+units.key+`=$2 GROUP BY 1) SELECT 1+(SELECT count(*) FROM versions w WHERE w.visible AND (w.version_first,w.unit_version)>(v.version_first,v.unit_version)),v.version_last FROM versions v WHERE v.unit_version=$3`, p.Policy.Repository, key, version).Scan(&rank, &last)
+	var held bool
+	e = tx.QueryRow(ctx, `WITH versions AS(SELECT `+units.versionOf()+` AS unit_version,min(a.created_at) AS version_first,max(a.created_at) AS version_last,bool_or(NOT `+retentionRetired+`) AS visible,bool_or(`+retentionHeld+`) AS held FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` AND `+units.key+`=$2 GROUP BY 1) SELECT 1+(SELECT count(*) FROM versions w WHERE w.visible AND (w.version_first,w.unit_version)>(v.version_first,v.unit_version)),v.version_last,v.held FROM versions v WHERE v.unit_version=$3`, p.Policy.Repository, key, version).Scan(&rank, &last, &held)
 	if e != nil {
 		return "", 0, e
 	}
@@ -137,6 +138,9 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 		}
 	}
 	status := retentionStatus(p.Policy, preview, last, rank, validated, used, p.EvaluatedAt)
+	if status == "eligible" && held {
+		status = "held"
+	}
 	if status == "eligible" && format == NixFormat {
 		referenced, e := nixReferencedInTx(ctx, tx, p.Policy.Repository, item.Path)
 		if e != nil {

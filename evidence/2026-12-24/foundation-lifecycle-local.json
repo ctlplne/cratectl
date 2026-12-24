@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-24",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16.15",
+  "clients": {
+    "curl": "8.7.1",
+    "npm": "11.16.0",
+    "pip": "26.1.2",
+    "Twine": "7.0.0",
+    "Maven": "3.10.0",
+    "JDK": "21.0.13",
+    "Cargo": "1.100.0"
+  },
+  "journeys": [
+    "TestGenericFilesRetireRestoreAndCollectWithStockCurl",
+    "TestNPMPackagesRetireRestoreAndCollectWithStockNPM",
+    "TestPythonDistributionsRetireRestoreAndCollectWithStockPip",
+    "TestMavenArtifactsRetireRestoreAndCollectWithStockMaven",
+    "TestCargoCratesRetireRestoreAndCollectWithStockCargo"
+  ],
+  "journey": "Real daemon and worker processes. Two versions were published with the stock client. A keep-one policy retired the older one, a restore returned its exact bytes, and a hold on one of its files outlasted a killed daemon, refused a deletion and kept every file of the version. After the release a schedule retired it again, a purge marked it and a collection removed only its bytes from disk. At every stage the client got the current version from a fresh cache, and the older one only while it was there.",
+  "store": "TestRetentionGroupsMavenFilesAndHonorsALateHold: releases, late signatures, timestamped and plain snapshot builds, an artifact whose name begins like another, and files that belong to no version. A hold placed after the approval kept all files of its version.",
+  "negative_control": "With the new rule for holds disabled in the plan and the worker, the store test failed.",
+  "regression": "75 server tests of retention, lifecycle, holds and purges and 71 store tests, with race, and make lint",
+  "limits": [
+    "Linux has not run this, native or in a container.",
+    "The ages of versions, retired files and stored objects were set in the test database and file system, not waited for.",
+    "Retention does not read dependencies between packages.",
+    "Object storage and several hosts were not used."
+  ]
+}

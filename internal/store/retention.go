@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"ctlplne.dev/cratectl/internal/cargo"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"github.com/jackc/pgx/v5"
@@ -79,9 +80,9 @@ func retentionRepositoryRecord(ctx context.Context, tx pgx.Tx, i Identity, repo 
 // retires older ones through the lifecycle, which every native view already
 // honors. A version that spans several files (a wheel and its sdist, a Go
 // module's zip, go.mod and info) is ranked by its first publication, is
-// young while any of its files is, and retires as a whole. The expressions
-// are constants over the artifacts alias a; an empty version makes every
-// artifact a version of its own.
+// young or held while any of its files is, and retires as a whole. The
+// expressions are constants over the artifacts alias a; an empty version
+// makes every artifact a version of its own.
 type retentionUnits struct {
 	where, key, version, validated string
 }
@@ -97,7 +98,37 @@ func (u retentionUnits) versionOf() string {
 // retentionRetired is true for an artifact the lifecycle has retired.
 const retentionRetired = `EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted)`
 
+// retentionHeld is true for an artifact that a hold protects.
+const retentionHeld = `EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND((` + legacyHoldActive + `) OR ` + caseHoldActive + ` OR ` + matterHoldActive + `))`
+
+// Maven paths end in ARTIFACT/VERSION/FILE.
+const (
+	mavenFile     = `split_part(a.path,'/',-1)`
+	mavenVersion  = `split_part(a.path,'/',-2)`
+	mavenArtifact = `split_part(a.path,'/',-3)`
+	mavenIsBuild  = `right(` + mavenVersion + `,9)='-SNAPSHOT'`
+	// mavenBuild is a snapshot file's name after ARTIFACT-VERSION-, where
+	// VERSION leaves SNAPSHOT out.
+	mavenBuild = `substr(` + mavenFile + `,length(` + mavenArtifact + `)+length(` + mavenVersion + `)-6)`
+)
+
 var retentionUnitsByFormat = map[string]retentionUnits{
+	// A Maven version is every file of its directory named after it: the POM,
+	// the main file, those with a classifier and their signatures. Each
+	// snapshot version ranks its own builds (ADR 0245).
+	"maven": {
+		where: `split_part(a.path,'/',-4)<>'' AND a.path !~* '\.(md5|sha1|sha-?256|sha-?384|sha-?512)$' AND CASE WHEN ` + mavenIsBuild + `
+ THEN starts_with(` + mavenFile + `,` + mavenArtifact + `||'-'||left(` + mavenVersion + `,-8)) AND ` + mavenBuild + ` ~ '^([0-9]{8}\.[0-9]{6}-[0-9]+|SNAPSHOT)[-.]'
+ ELSE starts_with(` + mavenFile + `,` + mavenArtifact + `||'-'||` + mavenVersion + `||'.') OR starts_with(` + mavenFile + `,` + mavenArtifact + `||'-'||` + mavenVersion + `||'-') END`,
+		key:       `left(a.path,length(a.path)-length(` + mavenFile + `)-1-CASE WHEN ` + mavenIsBuild + ` THEN 0 ELSE length(` + mavenVersion + `)+1 END)`,
+		version:   `CASE WHEN ` + mavenIsBuild + ` THEN substring(` + mavenBuild + ` from '^(?:[0-9]{8}\.[0-9]{6}-[0-9]+|SNAPSHOT)') ELSE ` + mavenVersion + ` END`,
+		validated: `true`,
+	},
+	"cargo": {
+		where:     `a.media_type='` + cargo.MediaType + `' AND a.metadata->>'name' IS NOT NULL AND a.metadata->>'vers' IS NOT NULL`,
+		key:       `a.metadata->>'name'`,
+		validated: `true`,
+	},
 	"oci": {
 		where:     `right(a.path,length('/manifests/sha256:')+64)='/manifests/sha256:'||a.digest AND length(a.path)>length('/manifests/sha256:')+64`,
 		key:       `left(a.path,length(a.path)-length('/manifests/sha256:')-64)`,
@@ -517,7 +548,7 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 	// A version's first publication orders it among its package's versions,
 	// counting retired files so that retiring part of a version never makes
 	// it newer; only versions with a current file count.
-	rows, e := tx.Query(ctx, `SELECT path,digest,size,created_at,validated,version_last,version_used,dense_rank() OVER(PARTITION BY unit_key ORDER BY version_first DESC,unit_version DESC) FROM (SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+` AS validated,`+units.key+` AS unit_key,`+units.versionOf()+` AS unit_version,min(a.created_at) OVER versions AS version_first,max(a.created_at) OVER versions AS version_last,max(d.last_at) OVER versions AS version_used,`+retentionRetired+` AS retired FROM cratectl.artifacts a LEFT JOIN cratectl.artifact_downloads d ON (d.tenant,d.repository,d.path)=(a.tenant,a.repository,a.path) WHERE a.repository=$1 AND `+units.where+` WINDOW versions AS(PARTITION BY `+units.key+`,`+units.versionOf()+`)) v WHERE NOT retired ORDER BY path LIMIT $2`, repo, budget+1)
+	rows, e := tx.Query(ctx, `SELECT path,digest,size,created_at,validated,version_last,version_used,version_held,dense_rank() OVER(PARTITION BY unit_key ORDER BY version_first DESC,unit_version DESC) FROM (SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+` AS validated,`+units.key+` AS unit_key,`+units.versionOf()+` AS unit_version,min(a.created_at) OVER versions AS version_first,max(a.created_at) OVER versions AS version_last,max(d.last_at) OVER versions AS version_used,bool_or(`+retentionHeld+`) OVER versions AS version_held,`+retentionRetired+` AS retired FROM cratectl.artifacts a LEFT JOIN cratectl.artifact_downloads d ON (d.tenant,d.repository,d.path)=(a.tenant,a.repository,a.path) WHERE a.repository=$1 AND `+units.where+` WINDOW versions AS(PARTITION BY `+units.key+`,`+units.versionOf()+`)) v WHERE NOT retired ORDER BY path LIMIT $2`, repo, budget+1)
 	if e != nil {
 		return out, e
 	}
@@ -528,11 +559,13 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		rank      int64
 		// used is the last download of any file of the version.
 		used *time.Time
+		// held is true if a hold protects any file of the version.
+		held bool
 	}
 	candidates := []candidate{}
 	for rows.Next() {
 		var c candidate
-		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.last, &c.used, &c.rank); e != nil {
+		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.last, &c.used, &c.held, &c.rank); e != nil {
 			rows.Close()
 			return out, e
 		}
@@ -577,6 +610,9 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 			}
 		}
 		item.Status = retentionStatus(out.Policy, preview, c.last, c.rank, c.validated, used, out.EvaluatedAt)
+		if item.Status == "eligible" && c.held {
+			item.Status = "held"
+		}
 		if item.Status == "eligible" && record.Format == NixFormat {
 			referenced, e := nixReferencedInTx(ctx, tx, repo, item.Path)
 			if e != nil {

@@ -86,8 +86,8 @@ already hides retired artifacts.
   commits, so they are not retention units. Retiring a commit removes that
   revision, while the branch keeps serving its newest commit.
 - **Bytes are kept.** Retirement is logical, as before.
-- **Not covered yet.** Maven, Cargo and the OS package formats need their
-  own units.
+- **Added later.** ADR 0204 covers the OS package formats and ADR 0245 Maven
+  and Cargo.
 - **Git LFS has no safe units.** LFS objects have no versions. The Git
   repository that knows which objects its current commits still reference
   is not hosted by cratectl. Retiring objects by age or count would break

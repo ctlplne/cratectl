@@ -20,13 +20,31 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// hostedLifecycle takes a hosted repository through retirement, restore and
+// collection. Use distinct objects for every file.
+type hostedLifecycle struct {
+	tenant, format, repo string
+	// loopback serves plain HTTP, for clients that accept it.
+	loopback bool
+	// publish stores every version, the previous ones first, because the
+	// first upload of a version determines its retention rank. It returns the
+	// files by path and the paths of the previous versions.
+	publish func() (files map[string][]byte, old []string)
+	// route is what a file's address has before its path, if it is that simple.
+	route string
+	// held names the files of one previous version. A hold on the first must
+	// keep them all.
+	held []string
+	// check verifies the current versions with a client at every stage and
+	// asks for the previous ones from a fresh cache.
+	check func(stage string, visible bool, reader string)
+}
+
 // Exercise the same authenticated HTTP, CLI and worker paths across hosted
-// formats. Each client must verify the current graph at every transition
-// and check the previous version from a fresh cache. Use distinct objects.
+// formats, publishing with stock curl.
 func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, files map[string][]byte, old []string, check func(stage string, visible bool, reader string)) {
 	t := f.t
 	t.Helper()
-	base := "/api/v1/repositories/" + repo
 	prefix := "/" + format + "/" + repo + "/"
 	if format == store.AgentPluginsFormat {
 		prefix = "/artifactory/" + repo + "/"
@@ -34,27 +52,23 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 	if format == store.VSIXFormat {
 		prefix = "/vscode/" + repo + "/"
 	}
+	hostedLifecycle{tenant: tenant, format: format, repo: repo, route: prefix, check: check, publish: func() (map[string][]byte, []string) {
+		publishWithCurl(f, prefix, files, old)
+		return files, old
+	}}.run(f)
+}
+
+func publishWithCurl(f *reclaimProcesses, prefix string, files map[string][]byte, old []string) {
+	t := f.t
+	t.Helper()
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl required", err)
-	}
-	ctx := t.Context()
-	first := f.serveTLS(format + "-first")
-	if code, raw := f.request("POST", "/api/v1/repositories", "create-"+format+"-lifecycle", store.Repository{Name: repo, Format: format, Mode: "hosted", Access: "tenant"}); code != 0 {
-		t.Fatal("create", string(raw))
-	}
-	reader, err := crypt.Token()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err = store.Provision(ctx, f.database.OwnerDSN, tenant, format+"-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
-		t.Fatal(err)
 	}
 	header := filepath.Join(f.private, "publish.header")
 	if err := os.WriteFile(header, []byte("Authorization: Bearer "+f.admin+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	// The first upload of a version determines its retention rank.
 	// Publish previous versions first, regardless of Go map iteration.
 	ordered := slices.Clone(old)
 	for _, path := range slices.Sorted(maps.Keys(files)) {
@@ -63,29 +77,55 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 		}
 	}
 	for _, target := range ordered {
-		data := files[target]
 		src := filepath.Join(f.private, "archive")
-		if err := os.WriteFile(src, data, 0600); err != nil {
+		if err := os.WriteFile(src, files[target], 0600); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.CommandContext(ctx, curl, "--silent", "--noproxy", "*", "--max-time", "15", "--cacert", f.ca, "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "@"+header, "--upload-file", src, f.url()+prefix+target)
+		args := []string{"--silent", "--noproxy", "*", "--max-time", "15", "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "@" + header, "--upload-file", src, f.url() + prefix + target}
+		if f.ca != "" {
+			args = append(args, "--cacert", f.ca)
+		}
+		cmd := exec.CommandContext(t.Context(), curl, args...)
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private}
 		if code, err := cmd.Output(); err != nil || string(code) != "201" {
 			t.Fatal("curl publish", target, string(code), err)
 		}
 	}
+}
+
+func (l hostedLifecycle) run(f *reclaimProcesses) {
+	t := f.t
+	t.Helper()
+	serve := f.serveTLS
+	if l.loopback {
+		serve = f.serve
+	}
+	first := serve(l.format + "-first")
+	if code, raw := f.request("POST", "/api/v1/repositories", "create-"+l.format+"-lifecycle", store.Repository{Name: l.repo, Format: l.format, Mode: "hosted", Access: "tenant"}); code != 0 {
+		t.Fatal("create", string(raw))
+	}
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Provision(t.Context(), f.database.OwnerDSN, l.tenant, l.format+"-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	files, old := l.publish()
 	verify := func(stage string, visible bool) {
 		t.Helper()
-		for _, path := range old {
-			code, data := f.hosted("GET", prefix+path, nil)
-			if (visible && (code != 200 || !bytes.Equal(data, files[path]))) || (!visible && code != 404) {
-				t.Fatal(stage, path, code)
+		if l.route != "" {
+			for _, path := range old {
+				code, data := f.hosted("GET", l.route+path, nil)
+				if (visible && (code != 200 || !bytes.Equal(data, files[path]))) || (!visible && code != 404) {
+					t.Fatal(stage, path, code)
+				}
 			}
 		}
-		check(stage, visible, reader)
+		l.check(stage, visible, reader)
 	}
 	verify("published", true)
-	items, progress := retainNewestThroughProcesses(f, tenant, repo, 1)
+	items, progress := retainNewestThroughProcesses(f, l.tenant, l.repo, 1)
 	if progress["retired"] != float64(len(old)) {
 		t.Fatal("manual retention", progress)
 	}
@@ -100,15 +140,68 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 		}
 	}
 	for _, p := range old {
-		restoreThroughProcesses(f, repo, items[p])
+		restoreThroughProcesses(f, l.repo, items[p])
+	}
+	if len(l.held) > 0 {
+		if raw, held := lifecycleThroughProcesses(f, l.repo, l.held[0], "hold"); !held {
+			t.Fatal("hold", string(raw))
+		}
 	}
 	stopProcess(t, first)
-	f.serveTLS(format + "-restarted")
+	serve(l.format + "-restarted")
 	verify("restored after restart", true)
-	scheduleHostedRetention(t, f, base+"/retention-policies/newest/schedule", len(old))
+	if len(l.held) > 0 {
+		l.holdKeepsVersion(f, old)
+	}
+	scheduleHostedRetention(t, f, "/api/v1/repositories/"+l.repo+"/retention-policies/newest/schedule", len(old))
 	verify("scheduled retirement", false)
-	collectHostedVersion(t, f, tenant, repo, files, old)
+	collectHostedVersion(t, f, l.tenant, l.repo, files, old)
 	verify("collected", false)
+}
+
+// holdKeepsVersion checks after a restart that a held file cannot be deleted
+// and that retention keeps every file of its version, and releases the hold.
+func (l hostedLifecycle) holdKeepsVersion(f *reclaimProcesses, old []string) {
+	t := f.t
+	t.Helper()
+	if raw, deleted := lifecycleThroughProcesses(f, l.repo, l.held[0], "delete"); deleted || !bytes.Contains(raw, []byte(`"artifact_held"`)) {
+		t.Fatal("a held file was deleted", string(raw))
+	}
+	code, raw := f.request("POST", "/api/v1/repositories/"+l.repo+"/retention-policies/newest/runs", "", store.RetentionRequest{ExpectedRevision: 1, Reason: "Preview beside a hold", DryRun: true})
+	var plan store.RetentionPlan
+	if code != 0 || json.Unmarshal(raw, &plan) != nil {
+		t.Fatal("preview beside a hold", string(raw))
+	}
+	for _, item := range plan.Items {
+		want := "newest"
+		if slices.Contains(l.held, item.Path) {
+			want = "held"
+		} else if slices.Contains(old, item.Path) {
+			want = "eligible"
+		}
+		if item.Status != want {
+			t.Fatal("plan beside a hold", item.Path, item.Status, "want", want)
+		}
+	}
+	if raw, released := lifecycleThroughProcesses(f, l.repo, l.held[0], "release_hold"); !released {
+		t.Fatal("release the hold", string(raw))
+	}
+}
+
+// lifecycleThroughProcesses changes one path at its current revision through
+// the CLI and reports whether the change was accepted.
+func lifecycleThroughProcesses(f *reclaimProcesses, repo, path, action string) ([]byte, bool) {
+	t := f.t
+	t.Helper()
+	endpoint := "/api/v1/repositories/" + repo + "/artifacts/lifecycle"
+	code, raw := f.request("GET", endpoint+"?path="+url.QueryEscape(path), "", nil)
+	var state store.ArtifactState
+	if code != 0 || json.Unmarshal(raw, &state) != nil {
+		t.Fatal("lifecycle state", path, string(raw))
+	}
+	input := store.ArtifactStateRequest{Path: path, Digest: state.Digest, Action: action, ExpectedRevision: state.Revision, Reason: "Check " + action}
+	code, raw = f.request("PUT", endpoint, "lifecycle-"+action+"-"+state.Digest[:12], input)
+	return raw, code == 0
 }
 
 func scheduleHostedRetention(t *testing.T, f *reclaimProcesses, endpoint string, count int) {

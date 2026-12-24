@@ -4,6 +4,7 @@ A hold protects one exact canonical OCI manifest/blob or materialized generic,
 Maven, npm or PyPI reference from deletion, restore and changed-byte replacement.
 Downloads keep their existing repository, cache freshness and content-policy checks.
 Release preserves the reference, bytes and earlier journal receipts.
+[Retention](retention.md#other-formats) also keeps the other files of a held file's version.
 
 In **Storage → Reference holds**, choose active, expired, released or all records.
 Filter by an exact repository name or search repository/path/digest and reasons.

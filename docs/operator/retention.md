@@ -1,9 +1,10 @@
-# Retire old OCI manifests with a reviewed policy
+# Retire old versions with a reviewed policy
 
 A retention policy controls which live canonical manifests in one OCI repository
 may be retired. Retirement creates the same retained tombstone as native OCI
 deletion. It keeps the bytes and history, preserves security decisions and can be
 reversed through the existing verified [restore workflow](oci-lifecycle.md).
+Other formats [retire their own versions](#other-formats) the same way.
 It reports zero reclaimed bytes. Physical garbage collection remains separate.
 
 In the console, open **Storage → Retention**, enter the OCI repository and load
@@ -37,6 +38,24 @@ repositories. Group endpoints do not own these references. Selection uses:
 An active hold or strong incoming manifest reference always prevents retirement.
 Unvalidated legacy manifest metadata requires supported intake repair first.
 Referenced layers are retained; policies currently select manifests only.
+
+## Other formats
+
+Hosted repositories of the other formats retire package versions instead of
+manifests. The [table of versions](../adr/0155-retention-units.md) says what a
+version is in each format; [later](../adr/0204-retention-for-system-packages-boxes-and-modules.md)
+[records](../adr/0245-retention-for-maven-and-cargo.md) add more. Git LFS has no
+versions and accepts no policy.
+
+- A version of several files, such as a Maven POM with its jars, is kept or
+  retired as a whole. A hold on any of its files keeps them all.
+- The first publication orders the versions, not the version number. After you
+  import old versions late, preview before you approve.
+- In Maven, every `-SNAPSHOT` version keeps its own newest builds.
+- Retention does not know which packages depend on a version. Use the minimum
+  time without a download to keep the versions that somebody still uses.
+
+## Configure and run
 
 The management CLI uses the common API. Save a complete policy in a private file:
 
