@@ -11,5 +11,720 @@
       "judgement": "The parser was right to accept it. The test took any two dots for a parent directory (DEFECT.0269)."
     }
   ],
-  "state": "The run was still going when this was written. This file is completed when it ends."
+  "targets": 116,
+  "passed": 115,
+  "failed": 1,
+  "inputs": 77922852,
+  "repeated": {
+    "target": "internal/agentplugins FuzzPluginCatalog",
+    "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+    "why": "It stopped after four seconds in the long run. This is the corrected test, started from the input that had stopped it.",
+    "seconds": 90,
+    "inputs": 2390942,
+    "result": "pass"
+  },
+  "log_sha256": "413c27bcf929341f6bdbb135672355f3b5b7eb286008676031e7d889d4983685",
+  "limits": [
+    "Run on this Mac at low priority, not on the release platforms. The hosted campaign fuzzes every target for 5 seconds on Linux amd64 and arm64.",
+    "Ninety seconds for each parser is a short search. It is not a claim that no input can break one.",
+    "The script used for the long run printed a final PASS line whatever had failed. The counts here come from the result of each target."
+  ],
+  "results": [
+    {
+      "package": "internal/agentplugins",
+      "target": "FuzzPluginCatalog",
+      "inputs": 156779,
+      "result": "fail"
+    },
+    {
+      "package": "internal/agentplugins",
+      "target": "FuzzPluginCoordinates",
+      "inputs": 630461,
+      "result": "pass"
+    },
+    {
+      "package": "internal/agentplugins",
+      "target": "FuzzPluginArchive",
+      "inputs": 1637201,
+      "result": "pass"
+    },
+    {
+      "package": "internal/apk",
+      "target": "FuzzUntrustedInput",
+      "inputs": 296449,
+      "result": "pass"
+    },
+    {
+      "package": "internal/bazelreg",
+      "target": "FuzzUntrustedInput",
+      "inputs": 479508,
+      "result": "pass"
+    },
+    {
+      "package": "internal/blob",
+      "target": "FuzzInventoryFilenameCursor",
+      "inputs": 1485661,
+      "result": "pass"
+    },
+    {
+      "package": "internal/bower",
+      "target": "FuzzUntrustedInput",
+      "inputs": 261226,
+      "result": "pass"
+    },
+    {
+      "package": "internal/cargo",
+      "target": "FuzzCargoSparseIndex",
+      "inputs": 441410,
+      "result": "pass"
+    },
+    {
+      "package": "internal/cargo",
+      "target": "FuzzCargoPublishFrame",
+      "inputs": 750108,
+      "result": "pass"
+    },
+    {
+      "package": "internal/cargo",
+      "target": "FuzzCargoNormalizedArchive",
+      "inputs": 516180,
+      "result": "pass"
+    },
+    {
+      "package": "internal/cargo",
+      "target": "FuzzCargoDownloadTemplate",
+      "inputs": 370558,
+      "result": "pass"
+    },
+    {
+      "package": "internal/chefcb",
+      "target": "FuzzUntrustedInput",
+      "inputs": 93153,
+      "result": "pass"
+    },
+    {
+      "package": "internal/composer",
+      "target": "FuzzUntrustedInput",
+      "inputs": 128978,
+      "result": "pass"
+    },
+    {
+      "package": "internal/conanpkg",
+      "target": "FuzzUntrustedInput",
+      "inputs": 122191,
+      "result": "pass"
+    },
+    {
+      "package": "internal/conda",
+      "target": "FuzzUntrustedInput",
+      "inputs": 36974,
+      "result": "pass"
+    },
+    {
+      "package": "internal/cran",
+      "target": "FuzzUntrustedInput",
+      "inputs": 106486,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzVerifyNotationCOSE",
+      "inputs": 56647,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzCursorRejectsMalformedInput",
+      "inputs": 216648,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzSignatureFormats",
+      "inputs": 48676,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzGoChecksumCollectedProof",
+      "inputs": 43295,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzGoChecksumOfflineLookup",
+      "inputs": 99321,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzSourceIntegrity",
+      "inputs": 259782,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzJournalCheckpointSignatureBindings",
+      "inputs": 622306,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzJournalMultipleSelectionsDiscardIncompleteInput",
+      "inputs": 382292,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzJournalSelectionDiscardsIncompleteInput",
+      "inputs": 307658,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzJournalPageBindings",
+      "inputs": 534063,
+      "result": "pass"
+    },
+    {
+      "package": "internal/crypto",
+      "target": "FuzzVerifyTimestamp",
+      "inputs": 59241,
+      "result": "pass"
+    },
+    {
+      "package": "internal/csel",
+      "target": "FuzzUntrustedInput",
+      "inputs": 3735014,
+      "result": "pass"
+    },
+    {
+      "package": "internal/debian",
+      "target": "FuzzUntrustedInput",
+      "inputs": 220363,
+      "result": "pass"
+    },
+    {
+      "package": "internal/galaxy",
+      "target": "FuzzUntrustedInput",
+      "inputs": 318047,
+      "result": "pass"
+    },
+    {
+      "package": "internal/gomodule",
+      "target": "FuzzRequirementGraph",
+      "inputs": 1486303,
+      "result": "pass"
+    },
+    {
+      "package": "internal/gomodule",
+      "target": "FuzzNativeRequest",
+      "inputs": 1336731,
+      "result": "pass"
+    },
+    {
+      "package": "internal/gomodule",
+      "target": "FuzzModuleArchive",
+      "inputs": 271822,
+      "result": "pass"
+    },
+    {
+      "package": "internal/gomodule",
+      "target": "FuzzLatestVersionInfo",
+      "inputs": 583255,
+      "result": "pass"
+    },
+    {
+      "package": "internal/gomodule",
+      "target": "FuzzUpstreamVersionInfo",
+      "inputs": 754522,
+      "result": "pass"
+    },
+    {
+      "package": "internal/gomodule",
+      "target": "FuzzRequirementProof",
+      "inputs": 824585,
+      "result": "pass"
+    },
+    {
+      "package": "internal/gomodule",
+      "target": "FuzzUpstreamVersionList",
+      "inputs": 662826,
+      "result": "pass"
+    },
+    {
+      "package": "internal/helmchart",
+      "target": "FuzzUntrustedInput",
+      "inputs": 145339,
+      "result": "pass"
+    },
+    {
+      "package": "internal/hex",
+      "target": "FuzzUntrustedInput",
+      "inputs": 293797,
+      "result": "pass"
+    },
+    {
+      "package": "internal/hfhub",
+      "target": "FuzzUntrustedInput",
+      "inputs": 2030281,
+      "result": "pass"
+    },
+    {
+      "package": "internal/jetbrains",
+      "target": "FuzzUntrustedInput",
+      "inputs": 694088,
+      "result": "pass"
+    },
+    {
+      "package": "internal/luarock",
+      "target": "FuzzUntrustedInput",
+      "inputs": 1153464,
+      "result": "pass"
+    },
+    {
+      "package": "internal/mlrepo",
+      "target": "FuzzManifest",
+      "inputs": 3356625,
+      "result": "pass"
+    },
+    {
+      "package": "internal/ngc",
+      "target": "FuzzListing",
+      "inputs": 3754794,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nix",
+      "target": "FuzzUntrustedInput",
+      "inputs": 4635609,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzArchiveIdentity",
+      "inputs": 193182,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzNuspecDependencies",
+      "inputs": 1303048,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzIDKey",
+      "inputs": 1974553,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzNuspecIdentity",
+      "inputs": 1058969,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzVersionOrdering",
+      "inputs": 1762107,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzNuspecProperties",
+      "inputs": 1263177,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzNuGetVersionRange",
+      "inputs": 1822158,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzVersionIdentity",
+      "inputs": 2274427,
+      "result": "pass"
+    },
+    {
+      "package": "internal/nuget",
+      "target": "FuzzNuspecXMLAttributeNormalization",
+      "inputs": 2053057,
+      "result": "pass"
+    },
+    {
+      "package": "internal/opkg",
+      "target": "FuzzUntrustedInput",
+      "inputs": 33394,
+      "result": "pass"
+    },
+    {
+      "package": "internal/p2",
+      "target": "FuzzUntrustedInput",
+      "inputs": 266661,
+      "result": "pass"
+    },
+    {
+      "package": "internal/podspec",
+      "target": "FuzzUntrustedInput",
+      "inputs": 268350,
+      "result": "pass"
+    },
+    {
+      "package": "internal/pubpkg",
+      "target": "FuzzUntrustedInput",
+      "inputs": 448742,
+      "result": "pass"
+    },
+    {
+      "package": "internal/puppetmod",
+      "target": "FuzzUntrustedInput",
+      "inputs": 350454,
+      "result": "pass"
+    },
+    {
+      "package": "internal/rpm",
+      "target": "FuzzUntrustedInput",
+      "inputs": 518835,
+      "result": "pass"
+    },
+    {
+      "package": "internal/rubygem",
+      "target": "FuzzUntrustedInput",
+      "inputs": 82507,
+      "result": "pass"
+    },
+    {
+      "package": "internal/scim",
+      "target": "FuzzUntrustedInput",
+      "inputs": 2720200,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzPluginLookup",
+      "inputs": 432454,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzProtocolInput",
+      "inputs": 339481,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzGoExportSetRequest",
+      "inputs": 208386,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzGoExportRequest",
+      "inputs": 127990,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzIntegritySchedulePlan",
+      "inputs": 141546,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzMavenChecksumParentBinding",
+      "inputs": 381052,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzMavenMetadata",
+      "inputs": 339973,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzNPMArchive",
+      "inputs": 362165,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzNPMCatalog",
+      "inputs": 128485,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzNPMCoordinate",
+      "inputs": 132716,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzOCIAcceptFieldLines",
+      "inputs": 126481,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzOCIManifest",
+      "inputs": 101086,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzOCINextLink",
+      "inputs": 118202,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzOCIChallenge",
+      "inputs": 210226,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzPath",
+      "inputs": 296994,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzPythonNormalize",
+      "inputs": 385140,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzPythonArchive",
+      "inputs": 75067,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzPythonIndex",
+      "inputs": 331695,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzRepairPlan",
+      "inputs": 342311,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzRetentionJSONBounded",
+      "inputs": 233411,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzRetentionScheduleJSONBounded",
+      "inputs": 298299,
+      "result": "pass"
+    },
+    {
+      "package": "internal/server",
+      "target": "FuzzUploadContentRange",
+      "inputs": 488033,
+      "result": "pass"
+    },
+    {
+      "package": "internal/skills",
+      "target": "FuzzUntrustedInput",
+      "inputs": 294618,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzProxyPaths",
+      "inputs": 774129,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzSupplyChainDocuments",
+      "inputs": 468867,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoChecksumProofArtifactMetadata",
+      "inputs": 1258956,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoChecksumFailureEvidence",
+      "inputs": 641988,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoChecksumJournalBindings",
+      "inputs": 692399,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoChecksumLegacyEvidenceBindings",
+      "inputs": 1007600,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoChecksumProofPolicy",
+      "inputs": 1194320,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoChecksumReadbackCanonicalProof",
+      "inputs": 334890,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoExportSetManifestBinding",
+      "inputs": 341685,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoExportSetCanonicalManifest",
+      "inputs": 360210,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoExportManifest",
+      "inputs": 300473,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoModuleCatalogMetadata",
+      "inputs": 484681,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoHostedPublicationBindings",
+      "inputs": 174594,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzGoRequirementExportManifest",
+      "inputs": 156535,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzJobID",
+      "inputs": 613957,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzLiteralSearchDoesNotTurnInputIntoOperators",
+      "inputs": 495617,
+      "result": "pass"
+    },
+    {
+      "package": "internal/store",
+      "target": "FuzzMavenNonuniqueSnapshotPath",
+      "inputs": 565990,
+      "result": "pass"
+    },
+    {
+      "package": "internal/swiftpkg",
+      "target": "FuzzUntrustedInput",
+      "inputs": 550316,
+      "result": "pass"
+    },
+    {
+      "package": "internal/tfmodule",
+      "target": "FuzzUntrustedInput",
+      "inputs": 196125,
+      "result": "pass"
+    },
+    {
+      "package": "internal/tfprovider",
+      "target": "FuzzUntrustedInput",
+      "inputs": 494506,
+      "result": "pass"
+    },
+    {
+      "package": "internal/upstream",
+      "target": "FuzzRegistryDeliveryURL",
+      "inputs": 617987,
+      "result": "pass"
+    },
+    {
+      "package": "internal/upstream",
+      "target": "FuzzUpstreamPath",
+      "inputs": 599185,
+      "result": "pass"
+    },
+    {
+      "package": "internal/vagrant",
+      "target": "FuzzUntrustedInput",
+      "inputs": 192050,
+      "result": "pass"
+    },
+    {
+      "package": "internal/vcs",
+      "target": "FuzzUntrustedInput",
+      "inputs": 629874,
+      "result": "pass"
+    },
+    {
+      "package": "internal/vsix",
+      "target": "FuzzUntrustedInput",
+      "inputs": 357666,
+      "result": "pass"
+    },
+    {
+      "package": "internal/webauthn",
+      "target": "FuzzUntrustedInput",
+      "inputs": 1596569,
+      "result": "pass"
+    },
+    {
+      "package": "internal/ziparchive",
+      "target": "FuzzUntrustedInput",
+      "inputs": 552483,
+      "result": "pass"
+    },
+    {
+      "package": "cmd/cratectl",
+      "target": "FuzzCollectionIdentityHeaders",
+      "inputs": 306677,
+      "result": "pass"
+    },
+    {
+      "package": "cmd/cratectl",
+      "target": "FuzzGoExportIndexCanonical",
+      "inputs": 438745,
+      "result": "pass"
+    },
+    {
+      "package": "cmd/cratectl",
+      "target": "FuzzOfflineSetMetadata",
+      "inputs": 346089,
+      "result": "pass"
+    },
+    {
+      "package": "cmd/cratectl",
+      "target": "FuzzRequirementCollectionMetadata",
+      "inputs": 487340,
+      "result": "pass"
+    }
+  ]
 }
