@@ -18,6 +18,7 @@ Start `cratectld serve` with `--object-store-config /private/path/object-store.j
 - A publication succeeds only after the bucket confirms the object. If the store is down, publication fails and no reference appears.
 - Requests are signed with SigV4 over the payload's SHA-256. Large objects upload in 64 MiB parts.
 - Missing local objects are restored from the bucket and verified before they are served. A bucket copy with other bytes is refused.
+- A server that was killed can leave an unfinished upload in the bucket. Every server looks for them when it starts and every six hours, and gives up those of cratectl that are older than 48 hours (ADR 0268). The credential needs `s3:ListBucketMultipartUploads` and `s3:AbortMultipartUpload` for that.
 
 ## Encryption with your keys
 
@@ -27,7 +28,7 @@ Add an `encryption` section to seal every bucket copy (ADR 0133):
 "encryption": {"current_key_id": "2026-12", "key_files": {"2026-12": "/private/keys/2026-12.key", "2026-06": "/private/keys/2026-06.key"}}
 ```
 
-Each key file is private and holds 64 hexadecimal characters (a 256-bit key that you generate and keep). New objects are sealed under the current key, and every listed key opens older objects. To rotate, add a new key and make it current; keep older keys listed while any object still uses them. The local cache is plaintext, so use disk encryption on the host; [data at rest](data-at-rest.md) lists every plaintext location and the requirement for each.
+Each key file is private and holds 64 hexadecimal characters (a 256-bit key that you generate and keep). New objects are sealed under the current key, and every listed key opens older objects. To rotate, add a new key and make it current; keep older keys listed while any object still uses them. If one is missing, the objects under it answer `503 encryption_key_missing`, and the server's log names the key. They are not damaged: add the key and restart. The local cache is plaintext, so use disk encryption on the host; [data at rest](data-at-rest.md) lists every plaintext location and the requirement for each.
 
 ### Keys held by a key management service
 
@@ -72,7 +73,7 @@ curl --fail --header @/private/path/admin.header -H 'Content-Type: application/j
   -d '{"older_than_days": 30, "limit": 1000, "dry_run": false}' https://REGISTRY/api/v1/maintenance/tiering
 ```
 
-A later read restores the local copy and verifies it.
+A later read restores the local copy and verifies it. A server whose disk runs short removes the oldest copies by itself; see [disk space](disk-space.md).
 
 To tier on a schedule, set the tenant's tier schedule; workers with `--object-store-config` run it as the administrator who set it, and disable it if that administrator's credential no longer works (ADR 0191):
 

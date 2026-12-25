@@ -1,0 +1,25 @@
+{
+ "date": "2026-12-26",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64",
+ "clients": {
+  "npm": "11.16.0",
+  "ORAS": "1.3.6",
+  "Helm": "4.2.2",
+  ".NET SDK": "10.0.403",
+  "RubyGems": "4.1.0",
+  "Conan": "2.35.0",
+  "Git": "2.54.0",
+  "Maven": "3.10.0",
+  "Composer": "2.11.4 and 2.7.1"
+ },
+ "before": "cratectl gave a reason and an advice with every refusal, in a form of its own. npm printed [object Object], and ORAS, Helm, Maven and dotnet a status alone (DEFECT.0302). The OCI specification requires another form for a registry's JSON errors. A storage failure during a Bower publication was reported as a faulty package (DEFECT.0303).",
+ "tests": {
+  "TestStockClientsShowWhyTheyAreRefused": "Passed. npm publish, oras push, helm push, dotnet nuget push, gem push, conan upload and git push printed that the repository was at its quota. git ls-remote, mvn and composer printed that the reader had no grant.",
+  "TestRefusalsTakeTheFormOfTheirProtocol, TestOCIErrorCodes, TestConanLearnsThatARepositoryIsFull": "Passed for 14 addresses."
+ },
+ "limits": [
+  "pip, twine, Gradle, apt, dnf and R print a status alone, whatever a server sends.",
+  "knife and the module tool of Puppet were checked for the form that their servers use, not with the clients."
+ ]
+}

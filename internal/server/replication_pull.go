@@ -465,6 +465,8 @@ func (s *Server) replicationFetch(ctx context.Context, i store.Identity, endpoin
 		return blob.Object{}, "upstream_integrity_failure"
 	case errors.Is(err, blob.ErrLimit):
 		return blob.Object{}, "upstream_object_budget"
+	case blob.IsFull(err):
+		return blob.Object{}, store.StorageFullFailure
 	case err != nil:
 		return blob.Object{}, "upstream_transfer_failure"
 	}

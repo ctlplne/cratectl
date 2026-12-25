@@ -12,7 +12,8 @@ curl --header @/private/admin.header --request PUT \
 ```
 
 Writes to the repository that would exceed either limit answer
-`507 repository_quota_exceeded` and store nothing; concurrent writes are
+`507 repository_quota_exceeded` and store nothing (`403` for Conan, which would
+repeat a 507 and hide the reason); concurrent writes are
 serialized on the repository, so they cannot overshoot together. Retained
 lifecycle-deleted references still occupy storage and count until they are
 purged. Lowering a quota below current usage refuses further growth and

@@ -8,14 +8,19 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -285,11 +290,31 @@ func TestObjectStoreEncryptsBucketCopies(t *testing.T) {
 	if code, out := get("small.txt"); code != 200 || !bytes.Equal(out, small) {
 		t.Fatal("a rotated keyring did not open an older object", code)
 	}
-	// Without the right key, nothing is served.
+	// Without the right key, nothing is served. The answer says that the key is
+	// missing, and an integrity check does not take the object for damaged.
+	checked := func() string {
+		t.Helper()
+		status, err := p.s.Blobs.CheckStored(t.Context(), p.source.Tenant, crypt.Digest(small), int64(len(small)), 64<<20, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status
+	}
 	useKeys("k3", map[string][]byte{"k3": bytes.Repeat([]byte{0x33}, 32)})
 	lose(small)
-	if code, out := get("small.txt"); code == 200 || bytes.Contains(out, small[:16]) {
-		t.Fatal("served an object without its key", code)
+	if code, out := get("small.txt"); code != 503 || !bytes.Contains(out, []byte(`"encryption_key_missing"`)) || checked() != "io_error" {
+		t.Fatal("an object without its key", code, string(out), checked())
+	}
+	useKeys("k1", map[string][]byte{"k1": bytes.Repeat([]byte{0x33}, 32)})
+	if code, out := get("small.txt"); code != 503 || !bytes.Contains(out, []byte(`"integrity_failure"`)) || checked() != "corrupt" {
+		t.Fatal("an object with another key under the same name", code, string(out), checked())
+	}
+	useKeys("k3", map[string][]byte{"k3": bytes.Repeat([]byte{0x33}, 32), "k1": k1})
+	if status := checked(); status != "verified" {
+		t.Fatal("once the key is back", status)
+	}
+	if code, out := get("small.txt"); code != 200 || !bytes.Equal(out, small) {
+		t.Fatal("once the key is back", code)
 	}
 	// Tampered ciphertext is refused.
 	useKeys("k1", map[string][]byte{"k1": k1})
@@ -1171,5 +1196,117 @@ func TestTierScheduleMovesLocalCopiesThroughTheWorker(t *testing.T) {
 	}
 	if revision != 2 || evicted != 1 || actor != "repair-worker" {
 		t.Fatal("journaled run", revision, evicted, actor)
+	}
+}
+
+// A server that is killed in the middle of a large publication leaves an unfinished
+// upload in the bucket, which no listing of objects shows. The installation gives it
+// up once it is too old to go on, and neither a younger one nor another program's. A
+// server looks for such uploads when it starts, and the publication works then.
+func TestAKilledServersUploadsLeaveTheBucket(t *testing.T) {
+	const access, bucket = "cratectl-test-access", "/cratectl-unfinished"
+	secret, err := crypt.RandomHex(20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", gateway+bucket); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	// The proxy keeps the second part of an upload waiting.
+	target, err := url.Parse(gateway)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stall atomic.Bool
+	var looked atomic.Int64
+	reached, end := make(chan struct{}, 8), make(chan struct{})
+	forward := &httputil.ReverseProxy{ErrorLog: log.New(io.Discard, "", 0), Rewrite: func(r *httputil.ProxyRequest) { r.SetURL(target); r.Out.Host = r.In.Host }}
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && r.URL.Query().Has("uploads") {
+			looked.Add(1)
+		}
+		if stall.Load() && r.URL.Query().Get("partNumber") == "2" {
+			reached <- struct{}{}
+			select {
+			case <-r.Context().Done():
+			case <-end:
+			}
+			return
+		}
+		forward.ServeHTTP(w, r)
+	}))
+	defer proxy.Close()
+	defer close(end)
+	f := newReclaimProcesses(t, "unfinished")
+	config, _ := json.Marshal(map[string]any{"endpoint": proxy.URL, "bucket": bucket[1:], "region": "us-east-1", "access_key_id": access, "secret_access_key": secret, "part_bytes": 5 << 20})
+	f.serveArgs = []string{"--object-store-config", lifecycleFile(t, f.private, "object-store.json", config)}
+	daemon := f.serve("cratectld-killed")
+	if code, raw := f.request("POST", "/api/v1/repositories", "create-files", store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"}); code != 0 {
+		t.Fatal("create", string(raw))
+	}
+	unfinished := func() int {
+		t.Helper()
+		code, body := s3curl(t, access, secret, gateway+bucket+"?uploads")
+		if code != "200" {
+			t.Fatal("list uploads", code, body)
+		}
+		return strings.Count(body, "<UploadId>")
+	}
+	if code, body := s3curl(t, access, secret, "--request", "POST", gateway+bucket+"/backup.tar?uploads"); code != "200" || unfinished() != 1 {
+		t.Fatal("another program's upload", code, body, unfinished())
+	}
+	large := bytes.Repeat([]byte("0123456789abcdef"), (12<<20)/16)
+	stall.Store(true)
+	sent := make(chan struct{})
+	go func() {
+		defer close(sent)
+		request, err := http.NewRequest(http.MethodPut, f.url()+"/r/files/large.bin", bytes.NewReader(large))
+		if err != nil {
+			return
+		}
+		request.Header.Set("Authorization", "Bearer "+f.admin)
+		if response, err := f.client(time.Minute).Do(request); err == nil {
+			response.Body.Close()
+			t.Error("a publication got an answer from a killed server", response.StatusCode)
+		}
+	}()
+	select {
+	case <-reached:
+	case <-time.After(time.Minute):
+		t.Fatal("the second part was never sent")
+	}
+	if err := daemon.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = daemon.Process.Wait()
+	<-sent
+	stall.Store(false)
+	if n := unfinished(); n != 2 {
+		t.Fatal("unfinished uploads after the kill", n)
+	}
+	before := looked.Load()
+	f.serve("cratectld-again")
+	for deadline := time.Now().Add(30 * time.Second); looked.Load() == before; time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the server did not look for unfinished uploads")
+		}
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: gateway, Bucket: bucket[1:], Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := remote.AbandonUploads(t.Context(), time.Now().Add(-blob.AbandonAfter)); err != nil || n != 0 || unfinished() != 2 {
+		t.Fatal("a young upload was given up", n, err, unfinished())
+	}
+	if n, err := remote.AbandonUploads(t.Context(), time.Now().Add(time.Hour)); err != nil || n != 1 || unfinished() != 1 {
+		t.Fatal("an old upload stayed", n, err, unfinished())
+	}
+	if code, raw := f.hosted(http.MethodPut, "/r/files/large.bin", large); code != 201 {
+		t.Fatal("publish again", code, string(raw))
+	}
+	if code, body := s3curl(t, access, secret, gateway+bucket+"/"+remote.Key("unfinished", crypt.Digest(large))); code != "200" || body != string(large) {
+		t.Fatal("the bucket's copy", code, len(body))
 	}
 }

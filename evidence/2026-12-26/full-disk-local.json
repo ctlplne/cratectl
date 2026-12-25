@@ -1,0 +1,16 @@
+{
+ "date": "2026-12-26",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16, curl, npm, ORAS and a real APFS volume of 80 MiB",
+ "before": "On a full disk every publication answered 503 with the advice to repeat it, and a proxy blamed its source (DEFECT.0299). Nothing warned an operator, and nothing was left for a database on the same disk. A server with a bucket kept every copy that it had served until somebody set a tier schedule.",
+ "tests": {
+  "TestAFullDiskRefusesPublicationsAndLosesNothing": "Passed. The volume was filled up to its last megabyte. curl with and without a declared size, npm, ORAS and a proxy's reader were refused with 507 and the reason, and nothing was left of what they had sent: no file, no record. What was stored was read with its exact bytes, also after a restart on the full disk. Retiring, purging and collecting a file of 24 MiB worked and gave its space back, and then everything that had been refused was accepted. With a reserve the server refused a file that would have used it and took one that did not, and the metrics showed the free bytes, the size and the reserve.",
+  "TestStorageKeepsItsReserve, TestAFullDiskIsRecognized": "Passed. An object that states its size is refused before a byte is read, one that does not while it grows, and the operating system's own errors for a full disk or a used-up quota count the same.",
+  "TestASmallDiskServesMoreThanItHolds": "Passed, also with the race detector. Beside a bucket a disk served twice what it holds to several readers at once. Copies that the bucket does not confirm stayed."
+ },
+ "limits": [
+  "GitHub has not run it yet.",
+  "The size of the volumes and of the files is small."
+ ],
+ "linux": "The same test passed on Ubuntu 24.04 arm64 in a container, with PostgreSQL 16.16, npm 11.13.0 and ORAS 1.3.6, on a real ext4 volume of 80 MiB and a real XFS volume of 320 MiB."
+}

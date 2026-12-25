@@ -36,6 +36,13 @@ class ArchitectureBoundary(unittest.TestCase):
    with self.subTest(tag=tag):
     self.write('web/src/words.tsx','export const Words=()=>'+tag+'<table/></div>;')
     self.assertEqual(architecture_errors(self.root),[] if allowed else ['web/src/words.tsx: a table that can scroll needs role="region", a label and tabIndex={0}'])
+ def test_a_state_updater_does_not_read_the_event(self):
+  for handler,allowed in (('e=>setWords(current=>({...current,word:e.target.value}))',False),('e=>updateDraft(current=>{const next=f(current);return {...next,word:e.currentTarget.value}})',False),
+                          ('e=>setWords((current)=>e.target.checked?[...current,id]:current.filter(item=>item!==id))',False),('e=>updateDraft(first(e),(current,value)=>({...current,word:e.target.value}))',False),
+                          ('e=>updateDraft(e.target.value,(current,value)=>({...current,word:value}))',True),('e=>{const word=e.target.value;setWords(current=>({...current,word}))}',True),('e=>setWord(e.target.value)',True),('e=>setWords({...words,word:e.target.value})',True)):
+   with self.subTest(handler=handler):
+    self.write('web/src/words.tsx','export const Words=()=>\n <input onChange={'+handler+'}/>;')
+    self.assertEqual(architecture_errors(self.root),[] if allowed else ['web/src/words.tsx:2: a state updater reads the event; read the value first, because React may have put the former one back'])
  def test_every_module_and_lock_file_is_scanned(self):
   self.write('go.mod','module words\n');self.write('integrations/words/LICENSE','MPL-2.0');self.write('integrations/words/go.mod','module more\n');self.write('web/package-lock.json','{}')
   self.write('web/node_modules/other/package-lock.json','{}')

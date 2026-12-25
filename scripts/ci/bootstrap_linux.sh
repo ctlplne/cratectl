@@ -332,8 +332,8 @@ if test "$client_set" = all; then
   # Stock Ruby, RubyGems, Bundler, Git LFS, LuaRocks with its Lua, PHP with
   # Composer, and R from Ubuntu's signed archive: the runner images do not all
   # ship them, and the stock-client journeys fail rather than skip without
-  # each of them.
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip php-xml php-mbstring composer r-base-core slapd ldap-utils
+  # each of them. The journey of a full disk makes an XFS filesystem.
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip php-xml php-mbstring composer r-base-core slapd ldap-utils xfsprogs
   # Stock OpenVox (the community continuation of Puppet) for the Puppet
   # journeys (ADR 0115), in the gem directory the tests look for. Gem homes
   # are absolute: RubyGems builds native extensions from each gem's own

@@ -5,7 +5,7 @@ import pathlib,re,sys
 # Product binaries exclude all of them. No production HTTP file is exempt.
 # A build line that only integration builds satisfy, with one more tag or a choice of them.
 INTEGRATION_ONLY = r'//go:build integration( && ([a-z_]+|\([a-z_]+( \|\| [a-z_]+)+\)))?\n'
-SERVER_EXEC_TESTS={pathlib.Path('internal/server/configuration_manifest_integration_test.go'),pathlib.Path('internal/server/tenant_export_integration_test.go'),pathlib.Path('internal/server/database_failover_integration_test.go'),pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/cargo_git_index_integration_test.go'),pathlib.Path('internal/server/puppet_restart_integration_test.go'),pathlib.Path('internal/server/gitlfs_public_host_integration_test.go'),pathlib.Path('internal/server/gitlfs_failover_integration_test.go'),pathlib.Path('internal/server/offline_upgrade_integration_test.go'),pathlib.Path('internal/server/scim_authentik_integration_test.go'),pathlib.Path('internal/server/gitlfs_locks_remote_integration_test.go'),pathlib.Path('internal/server/rubygems_signatures_integration_test.go'),pathlib.Path('internal/server/nuget_search_dotnet_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/p2_group_integration_test.go'),pathlib.Path('internal/server/cocoapods_trunk_integration_test.go'),pathlib.Path('internal/server/package_restart_integration_test.go'),pathlib.Path('internal/server/restart_formats_integration_test.go'),pathlib.Path('internal/server/nuget_mono_integration_test.go'),pathlib.Path('internal/server/chef_knife_integration_test.go'),pathlib.Path('internal/server/conda_client_integration_test.go'),pathlib.Path('internal/server/seaweedfs_integration_test.go'),pathlib.Path('internal/server/live_recovery_integration_test.go'),pathlib.Path('internal/server/artifactory_client_integration_test.go'),pathlib.Path('internal/server/p2_restart_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
+SERVER_EXEC_TESTS={pathlib.Path('internal/server/configuration_manifest_integration_test.go'),pathlib.Path('internal/server/full_disk_integration_test.go'),pathlib.Path('internal/server/reasons_integration_test.go'),pathlib.Path('internal/server/rolling_upgrade_integration_test.go'),pathlib.Path('internal/server/tenant_export_integration_test.go'),pathlib.Path('internal/server/database_failover_integration_test.go'),pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/cargo_git_index_integration_test.go'),pathlib.Path('internal/server/puppet_restart_integration_test.go'),pathlib.Path('internal/server/gitlfs_public_host_integration_test.go'),pathlib.Path('internal/server/gitlfs_failover_integration_test.go'),pathlib.Path('internal/server/offline_upgrade_integration_test.go'),pathlib.Path('internal/server/scim_authentik_integration_test.go'),pathlib.Path('internal/server/gitlfs_locks_remote_integration_test.go'),pathlib.Path('internal/server/rubygems_signatures_integration_test.go'),pathlib.Path('internal/server/nuget_search_dotnet_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/p2_group_integration_test.go'),pathlib.Path('internal/server/cocoapods_trunk_integration_test.go'),pathlib.Path('internal/server/package_restart_integration_test.go'),pathlib.Path('internal/server/restart_formats_integration_test.go'),pathlib.Path('internal/server/nuget_mono_integration_test.go'),pathlib.Path('internal/server/chef_knife_integration_test.go'),pathlib.Path('internal/server/conda_client_integration_test.go'),pathlib.Path('internal/server/seaweedfs_integration_test.go'),pathlib.Path('internal/server/live_recovery_integration_test.go'),pathlib.Path('internal/server/artifactory_client_integration_test.go'),pathlib.Path('internal/server/p2_restart_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
                    pathlib.Path('internal/server/cli_pages_integration_test.go'),
                    pathlib.Path('internal/server/go_proxy_process_integration_test.go'),
                    pathlib.Path('internal/server/conformance_suite_integration_test.go'),
@@ -235,6 +235,20 @@ def unordered_json(text):
  return False
 
 
+# React runs a state updater when it draws, which can be after it has put the former
+# value back into a field. An updater that reads the event then loses the change
+# (DEFECT.0304), and only on a slow machine.
+def late_event_reads(text):
+ found=[]
+ for call in re.finditer(r'\b(?:set[A-Z]|update)\w*\((?:[\w.]+(?:\([^()]*\))?,)*\(?([\w, ]+)\)?=>',text):
+  start=text.index('(',call.start());depth=0
+  for end in range(start,len(text)):
+   depth+={'(':1,')':-1}.get(text[end],0)
+   if depth==0:break
+  body=text[call.end():end]
+  if re.search(r'\be(?:vent)?\.(?:target|currentTarget)\b',body) and not re.search(r'\be(?:vent)?\b',call.group(1)): found.append(text.count('\n',0,call.start())+1)
+ return found
+
 def architecture_errors(workspace=pathlib.Path('.')):
  errors=[]
  # Client SDKs and protocol integrations use the MPL-2.0 client model and ship
@@ -270,6 +284,7 @@ def architecture_errors(workspace=pathlib.Path('.')):
  for p in sorted((workspace / 'web/src').rglob('*.tsx')) if (workspace / 'web/src').exists() else []:
   for tag in re.findall(r'<div className="table-wrap"[^>]*>',p.read_text()):
    if not all(part in tag for part in ['role="region"','aria-label=','tabIndex={0}']): errors.append(f'{p.relative_to(workspace)}: a table that can scroll needs role="region", a label and tabIndex={{0}}')
+  for line in late_event_reads(p.read_text()): errors.append(f'{p.relative_to(workspace)}:{line}: a state updater reads the event; read the value first, because React may have put the former one back')
  errors+=unscanned_dependencies(workspace)
  for table in TENANT_TABLES:
   if f'"{table}"' not in (workspace / 'internal/store/store.go').read_text():errors.append(f'{table}: missing forced RLS migration')

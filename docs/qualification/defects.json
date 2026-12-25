@@ -3036,6 +3036,76 @@
       "repair": "React reads the address again once it listens for changes.",
       "replay": "evidence/2026-12-26/console-amd64-trial.json",
       "limits": "Seen once in WebKit."
+    },
+    {
+      "id": "DEFECT.0299",
+      "summary": "On a full disk every publication answered that a dependency had failed and should be asked again. A proxy blamed its source.",
+      "state": "repaired and replayed locally",
+      "candidate": "18dc2b3e6ab6bb3f6951135cb56078f15e276d03",
+      "first_failure": "evidence/2026-12-26/full-disk-local.json",
+      "repair": "A full disk answers 507 storage_full with the reason, also through a proxy, and leaves nothing behind. A part of the disk stays free, and beside a bucket old copies make room (ADR 0266).",
+      "replay": "evidence/2026-12-26/full-disk-local.json",
+      "limits": "A file larger than the disk of a server cannot be read through it."
+    },
+    {
+      "id": "DEFECT.0300",
+      "summary": "An encrypted object whose key was not configured, and one whose connection to the bucket broke, were reported as damaged, with the advice to restore them from elsewhere.",
+      "state": "repaired and replayed locally",
+      "candidate": "18dc2b3e6ab6bb3f6951135cb56078f15e276d03",
+      "first_failure": "evidence/2026-12-26/bucket-care-local.json",
+      "repair": "The envelope names its key, so the answer and the log name what is missing. An error of the connection stays one (ADR 0268).",
+      "replay": "evidence/2026-12-26/bucket-care-local.json",
+      "limits": "Another key under the same name cannot be told from damage."
+    },
+    {
+      "id": "DEFECT.0301",
+      "summary": "A server that was killed during a large upload left the parts in the bucket, where no listing of objects shows them.",
+      "state": "repaired and replayed locally",
+      "candidate": "18dc2b3e6ab6bb3f6951135cb56078f15e276d03",
+      "first_failure": "evidence/2026-12-26/bucket-care-local.json",
+      "repair": "Every server gives up unfinished uploads of cratectl that are older than 48 hours, when it starts and every six hours.",
+      "replay": "evidence/2026-12-26/bucket-care-local.json",
+      "limits": "The credential for the bucket needs two more rights for it."
+    },
+    {
+      "id": "DEFECT.0302",
+      "summary": "Most package clients did not show the reason of a refusal. npm printed [object Object], others a status alone.",
+      "state": "repaired and replayed locally",
+      "candidate": "18dc2b3e6ab6bb3f6951135cb56078f15e276d03",
+      "first_failure": "evidence/2026-12-26/refusals-local.json",
+      "repair": "Each protocol gets its errors in the form that its clients print (ADR 0267).",
+      "replay": "evidence/2026-12-26/refusals-local.json",
+      "limits": "Some clients print a status alone, whatever a server sends."
+    },
+    {
+      "id": "DEFECT.0303",
+      "summary": "A storage failure during a Bower publication was reported as a faulty package.",
+      "state": "repaired and replayed locally",
+      "candidate": "18dc2b3e6ab6bb3f6951135cb56078f15e276d03",
+      "first_failure": "evidence/2026-12-26/refusals-local.json",
+      "repair": "Only a fault of the package is one.",
+      "replay": "evidence/2026-12-26/refusals-local.json",
+      "limits": "Found by reading."
+    },
+    {
+      "id": "DEFECT.0304",
+      "summary": "A source setting that was changed in the first moment after its form had appeared was lost. The old value was shown, previewed and applied again.",
+      "state": "repaired and replayed locally",
+      "candidate": "18dc2b3e6ab6bb3f6951135cb56078f15e276d03",
+      "first_failure": "evidence/2026-12-26/console-amd64-trial.json",
+      "repair": "The form reads the value at once. A static check refuses state updaters that read the event, and the console journey changes two fields in that moment.",
+      "replay": "evidence/2026-12-26/console-amd64-trial.json",
+      "limits": "Seen on GitHub once, in WebKit on amd64. It happened in every engine when the page was slowed down."
+    },
+    {
+      "id": "DEFECT.0305",
+      "summary": "In the Packages view a long repository name covered the button of the search beside it.",
+      "state": "repaired and replayed locally",
+      "candidate": "18dc2b3e6ab6bb3f6951135cb56078f15e276d03",
+      "first_failure": "evidence/2026-12-26/console-amd64-trial.json",
+      "repair": "The search keeps its room, and the list goes to the next line. The pagination journey checks the button at five widths with the longest name.",
+      "replay": "evidence/2026-12-26/console-amd64-trial.json",
+      "limits": "Found with other fonts than the ones on GitHub."
     }
   ]
 }

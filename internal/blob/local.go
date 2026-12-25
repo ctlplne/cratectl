@@ -36,6 +36,8 @@ type Local struct {
 	sealing *crypt.Keyring
 	// verified remembers files whose full hash matched (ADR 0154).
 	verified *verifiedReads
+	// keep, when set, keeps a part of the disk free (ADR 0266).
+	keep *keeper
 }
 
 // SetRemote makes an S3-compatible bucket the durable store; with a
@@ -86,6 +88,10 @@ func (s *Local) pushRemote(ctx context.Context, tenant, digest string, size int6
 // versioning, a current copy that fails verification is recovered from the
 // newest earlier version that verifies (ADR 0134).
 func (s *Local) restore(ctx context.Context, tenant, digest string, size int64) error {
+	// Room comes first, so that the bucket's answer does not wait for it.
+	if err := s.room(ctx, size); err != nil {
+		return full(ctx, err)
+	}
 	err := s.restoreVersion(ctx, tenant, digest, size, "")
 	if !errors.Is(err, ErrIntegrity) || !s.remote.Versioned() {
 		return err
@@ -185,7 +191,9 @@ func (s *Local) openVerified(ctx context.Context, tenant, digest string, size in
 		return nil, true, ErrIntegrity
 	}
 	f, err := s.Open(tenant, digest)
-	if errors.Is(err, fs.ErrNotExist) && s.remote != nil {
+	// On a small disk another request may need the room of a copy that was just
+	// restored, so try that again.
+	for n := 0; n < 3 && errors.Is(err, fs.ErrNotExist) && s.remote != nil; n++ {
 		if err = s.restore(ctx, tenant, digest, size); err != nil {
 			return nil, true, err
 		}
@@ -244,6 +252,7 @@ func syncDir(p string) error {
 func (s *Local) Put(ctx context.Context, tenant string, r io.Reader, expected string, length int64) (Object, error) {
 	end := spans.Start(ctx, "blob.write", spans.Internal)
 	o, err := s.put(ctx, tenant, r, expected, length)
+	err = full(ctx, err)
 	end(err)
 	return o, err
 }
@@ -251,6 +260,9 @@ func (s *Local) Put(ctx context.Context, tenant string, r io.Reader, expected st
 func (s *Local) put(ctx context.Context, tenant string, r io.Reader, expected string, length int64) (Object, error) {
 	if !namespace.MatchString(tenant) {
 		return Object{}, errors.New("invalid tenant")
+	}
+	if e := s.room(ctx, max(length, 0)); e != nil {
+		return Object{}, e
 	}
 	base, e := os.OpenRoot(s.root)
 	if e != nil {
@@ -283,7 +295,7 @@ func (s *Local) put(ctx context.Context, tenant string, r io.Reader, expected st
 	defer stage.Remove(name)
 	defer f.Close()
 	h := crypt.SHA256()
-	n, e := io.CopyBuffer(io.MultiWriter(f, h), io.LimitReader(contextReader{ctx, r}, s.max+1), make([]byte, 64<<10))
+	n, e := io.CopyBuffer(io.MultiWriter(&roomyWriter{Writer: f, ctx: ctx, store: s}, h), io.LimitReader(contextReader{ctx, r}, s.max+1), make([]byte, 64<<10))
 	if e != nil {
 		return Object{}, e
 	}

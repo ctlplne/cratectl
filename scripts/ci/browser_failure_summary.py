@@ -48,6 +48,12 @@ def safe_search_box(page):
     return '' if box is None else 'search box holds text' if box.group(1) else 'search box is empty'
 
 
+def safe_numbers(message):
+    # A status or a count says which answer was wrong. Anything longer stays private.
+    said = dict(re.findall(r'^(Expected|Received): +(\d{1,4})$', re.sub(r'\x1b\[[0-9;]*m', '', message), re.M))
+    return f'expected {said["Expected"]}, received {said["Received"]}' if len(said) == 2 else ''
+
+
 def page_at_the_end(result):
     for attachment in result.get('attachments', [])[:20]:
         path = Path(str(attachment.get('path') or ''))
@@ -154,6 +160,8 @@ def summarize(folder, report):
                 message = str(error.get('message', ''))
             kind = safe_error_kind(message)
             print('  error kind: ' + kind)
+            if safe_numbers(message):
+                print('  numbers: ' + safe_numbers(message))
             if kind == 'assert_focus':
                 print('  focus target: ' + safe_focus_target(message))
             for title, text, phrases in (('call log', message[message.find('Call log:'):] if 'Call log:' in message else '', CALL_LOG), ('page', page_at_the_end(result), PAGE)):

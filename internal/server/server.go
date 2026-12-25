@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"slices"
 	"strconv"
@@ -154,6 +156,10 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 func fail(w http.ResponseWriter, status int, code, action string) {
+	if protocol, ok := w.(reasonResponse); ok {
+		protocol.tell(w, status, code, action)
+		return
+	}
 	if _, ok := w.(cargoProtocolResponse); ok {
 		writeJSON(w, status, map[string]any{"errors": []map[string]string{{"detail": action}}})
 		return
@@ -200,6 +206,26 @@ func fail(w http.ResponseWriter, status int, code, action string) {
 	}
 	writeJSON(w, status, map[string]any{"error": map[string]string{"code": code, "action": action}})
 }
+
+// namedKeys are the absent encryption keys that the log of this process has named.
+var namedKeys sync.Map
+
+// lacksKey reports whether an encryption key was not there. The log names each key
+// once; the answer to a client does not.
+func lacksKey(e error) bool {
+	var missing *crypt.MissingKeyError
+	if !errors.As(e, &missing) {
+		return false
+	}
+	if _, named := namedKeys.LoadOrStore(missing.KeyID, true); !named {
+		fmt.Fprintln(os.Stderr, "object store:", missing)
+	}
+	return true
+}
+
+// diskFullReason tells the clients that show a reason in words of their protocol.
+const diskFullReason = "the registry's disk is full; nothing was stored"
+
 func respondErr(w http.ResponseWriter, e error) {
 	recordWithheld(w, e)
 	switch {
@@ -368,6 +394,10 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 409, "credential_account_role", "The actor is a SCIM-provisioned account: activate it and map one of its groups to at least this role, or request a lower role.")
 	case errors.Is(e, store.ErrCredentialProtected):
 		fail(w, 409, "credential_protected", "Keep another active admin credential before revoking this one, and revoke your own credential from another admin credential or rotate it with a grace period.")
+	case lacksKey(e):
+		fail(w, 503, "encryption_key_missing", "The stored copy is sealed with an encryption key that this server does not have. It is not damaged. Ask the operator to add the key that the server's log names to the object store's configuration and to restart.")
+	case blob.IsFull(e):
+		fail(w, 507, "storage_full", "The disk of this registry has no room for it. Nothing was stored, and what is stored can still be read. Ask the operator to free space or to add some; repeat the request then.")
 	case errors.Is(e, store.ErrQuotaExceeded):
 		fail(w, 507, "repository_quota_exceeded", "The repository is at its operator-configured quota; ask an administrator to raise it or retire content. Nothing was stored.")
 	case errors.Is(e, errGoModuleBudget):
@@ -466,6 +496,9 @@ func protocolWriter(w http.ResponseWriter, p string) http.ResponseWriter {
 		return skillsProtocolResponse{ResponseWriter: w}
 	case strings.HasPrefix(p, "/huggingface/"):
 		return hfProtocolResponse{ResponseWriter: w}
+	}
+	if tell := reasonForm(p); tell != nil {
+		return reasonResponse{ResponseWriter: w, tell: tell}
 	}
 	return w
 }

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"regexp"
+	"strconv"
 )
 
 // Envelope encryption for objects at rest (ADR 0133). Each object gets a
@@ -25,6 +26,24 @@ const (
 
 // ErrEnvelope reports a malformed, tampered or undecryptable object.
 var ErrEnvelope = errors.New("encrypted object failed authentication")
+
+// MissingKeyError names the key that an object says it is sealed with and that the
+// keyring lacks. Nothing is known about the object's bytes then; they are not damaged
+// for that.
+type MissingKeyError struct{ KeyID string }
+
+func (e *MissingKeyError) Error() string {
+	return "the object is sealed with the encryption key " + strconv.Quote(e.KeyID) + ", which is not configured"
+}
+
+// unreadable tells an object that ends too early from a source that failed: a
+// connection that breaks says nothing about the object.
+func unreadable(err error) error {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return ErrEnvelope
+	}
+	return err
+}
 
 var keyIDRule = regexp.MustCompile(`^[A-Za-z0-9._-]{1,64}$`)
 
@@ -128,10 +147,15 @@ func (k Keyring) Seal(dst io.Writer, src io.Reader, n int64) error {
 }
 
 // Open decrypts an object written by Seal from src to dst, writing at most
-// limit plaintext bytes, with any key in the keyring.
+// limit plaintext bytes, with any key in the keyring. ErrEnvelope means that the
+// object is not what Seal wrote. A failing source returns its own error, and a key
+// that is not there a MissingKeyError.
 func (k Keyring) Open(dst io.Writer, src io.Reader, limit int64) (int64, error) {
 	var magic [len(envelopeMagic) + 1]byte
-	if _, err := io.ReadFull(src, magic[:]); err != nil || string(magic[:len(envelopeMagic)]) != envelopeMagic {
+	if _, err := io.ReadFull(src, magic[:]); err != nil {
+		return 0, unreadable(err)
+	}
+	if string(magic[:len(envelopeMagic)]) != envelopeMagic {
 		return 0, ErrEnvelope
 	}
 	id := make([]byte, magic[len(envelopeMagic)])
@@ -140,12 +164,15 @@ func (k Keyring) Open(dst io.Writer, src io.Reader, limit int64) (int64, error) 
 	prefix := make([]byte, envelopePrefix)
 	for _, b := range [][]byte{id, wrapNonce, wrapped, prefix} {
 		if _, err := io.ReadFull(src, b); err != nil {
-			return 0, ErrEnvelope
+			return 0, unreadable(err)
 		}
+	}
+	if !keyIDRule.Match(id) {
+		return 0, ErrEnvelope
 	}
 	key, ok := k.Keys[string(id)]
 	if !ok {
-		return 0, ErrEnvelope
+		return 0, &MissingKeyError{KeyID: string(id)}
 	}
 	kek, err := gcm(key)
 	if err != nil {
@@ -167,7 +194,7 @@ func (k Keyring) Open(dst io.Writer, src io.Reader, limit int64) (int64, error) 
 	var written int64
 	for counter := uint32(0); ; counter++ {
 		if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) && !errors.Is(err, io.EOF) {
-			return written, ErrEnvelope
+			return written, err
 		}
 		last := have <= envelopeChunk+envelopeTag
 		size := min(have, envelopeChunk+envelopeTag)

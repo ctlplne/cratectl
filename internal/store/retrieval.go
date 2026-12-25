@@ -252,7 +252,15 @@ func keepAbsence(ctx context.Context, tx pgx.Tx, repo Repository, lease Retrieva
 	return e == nil && tag.RowsAffected() == 1, e
 }
 
+// StorageFullFailure ends a fill that the disk had no room for. The steps of a
+// fill report what they could not store as a failed transfer, which would blame
+// the source.
+const StorageFullFailure = "storage_full"
+
 func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retrieval, result RetrievalResult) error {
+	if result.Failure != "" && result.GoChecksumFailure == nil && blob.RanOut(ctx) {
+		result = RetrievalResult{Status: result.Status, Failure: StorageFullFailure}
+	}
 	var rejectedPublication error
 	e := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
 		repo, e := repositoryInTx(ctx, tx, i, lease.Repository, "read")

@@ -294,7 +294,9 @@ func (s *Server) vcsReceivePack(w http.ResponseWriter, r *http.Request, i store.
 	})
 	if err != nil {
 		reason := "the pack could not be read"
-		if errors.Is(err, vcs.ErrInvalid) {
+		if blob.IsFull(err) {
+			reason = diskFullReason
+		} else if errors.Is(err, vcs.ErrInvalid) {
 			reason = strings.ReplaceAll(strings.ReplaceAll(err.Error(), "\n", ": "), vcs.ErrInvalid.Error()+": ", "")
 		}
 		for _, n := range candidates {
@@ -326,6 +328,9 @@ func (s *Server) vcsReceivePack(w http.ResponseWriter, r *http.Request, i store.
 		object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(content), "", int64(len(content)))
 		if err != nil {
 			statuses[n].Error = "the tag could not be stored"
+			if blob.IsFull(err) {
+				statuses[n].Error = diskFullReason
+			}
 			continue
 		}
 		metadata, _ := json.Marshal(store.VCSResource{Kind: "tag", Repository: name, ObjectID: c.New, ObjectType: kind, Tag: tag, Commit: commit, Validated: true})
@@ -348,6 +353,10 @@ func (s *Server) vcsReceivePack(w http.ResponseWriter, r *http.Request, i store.
 		if err := s.DB.PublishVCS(ctx, i, repo.Name, name, objects, tagArtifacts); err != nil {
 			reason := "the push could not be recorded"
 			switch {
+			case errors.Is(err, store.ErrQuotaExceeded):
+				reason = "the repository is at its quota; nothing was stored"
+			case errors.Is(err, store.ErrQueueFull):
+				reason = "the queue of checks is full; push again later"
 			case errors.Is(err, store.ErrConflict):
 				reason = "a tag already exists with other content"
 			case errors.Is(err, store.ErrDenied), errors.Is(err, store.ErrNotFound):

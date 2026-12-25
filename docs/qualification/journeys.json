@@ -10426,7 +10426,8 @@
         "evidence/2026-10-28/inventory-clean-postgres-race.txt",
         "evidence/2026-12-21/reclaim-cancellation-first-failure.json",
         "evidence/2026-12-21/reclaim-cancellation-2ecb1329-local.json",
-        "evidence/2026-12-23/journal-queues-local.json"
+        "evidence/2026-12-23/journal-queues-local.json",
+        "evidence/2026-12-26/rolling-upgrade-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10434,8 +10435,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified subset: bounded live supported-layout CAS/staged/legacy inventory, unreferenced CAS hashes and immutable reference snapshots; metadata/CAS/reference receipts, current fences, actual worker kill/reclaim, cancellation/resume/redrive, budgets, root replacement and worker callback expiry rollback. No security or deletion approval. Live walk and unsupported nested layouts do not establish atomic/full volume accounting. Scheduling/sampling, repair, holds/retention/GC, S3, backup/restore, full platform/scale/mixed-host and product qualification remain required. At 2ecb1329 cancellation preserved a committed cleanup across worker loss, graceful release, bucket outage, backoff and a fresh attempt budget. Later files remained. Local 21 server and seven job checks passed in both modes. Journal and queues across killed processes: two servers and two workers were killed under load. Acknowledged publications stayed stored and journaled once with their jobs, publications refused by a full queue left nothing, a killed worker's jobs were finished by the other, and the journal's digests held without a gap. Linux arm64 container only.",
-      "next_action": "Replay cancellation and failed deletion under Linux on both architectures and during a rolling upgrade. Exercise long provider outages, multi-host repair and mixed workloads. Extend the lease, retry and cancellation checks to other bulk operations."
+      "limits": "Verified subset: bounded live supported-layout CAS/staged/legacy inventory, unreferenced CAS hashes and immutable reference snapshots; metadata/CAS/reference receipts, current fences, actual worker kill/reclaim, cancellation/resume/redrive, budgets, root replacement and worker callback expiry rollback. No security or deletion approval. Live walk and unsupported nested layouts do not establish atomic/full volume accounting. Scheduling/sampling, repair, holds/retention/GC, S3, backup/restore, full platform/scale/mixed-host and product qualification remain required. At 2ecb1329 cancellation preserved a committed cleanup across worker loss, graceful release, bucket outage, backoff and a fresh attempt budget. Later files remained. Local 21 server and seven job checks passed in both modes. Journal and queues across killed processes: two servers and two workers were killed under load. Acknowledged publications stayed stored and journaled once with their jobs, publications refused by a full queue left nothing, a killed worker's jobs were finished by the other, and the journal's digests held without a gap. Linux arm64 container only. Leases and jobs hold while servers and workers of two releases run side by side. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.STATE.BOUNDED-QUEUES",
@@ -10561,7 +10562,8 @@
       "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
-        "evidence/2026-12-21/mcp-integration-93c418a-local.json"
+        "evidence/2026-12-21/mcp-integration-93c418a-local.json",
+        "evidence/2026-12-26/full-disk-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10569,8 +10571,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The local filesystem fixture preserved a digest-bound reference across two daemon stops. Its deleted path returned 404 and its restored path returned the original bytes. Evidence before the history reset is historical only.",
-      "next_action": "Repeat storage faults and recovery under capacity pressure. Confirm repair and safe reclamation on each supported filesystem."
+      "limits": "At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The local filesystem fixture preserved a digest-bound reference across two daemon stops. Its deleted path returned 404 and its restored path returned the original bytes. Evidence before the history reset is historical only. A full disk refuses what has no room with the reason, loses nothing and recovers, on APFS, ext4 and XFS. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.STORE.S3",
@@ -10594,7 +10596,9 @@
         "evidence/2026-12-21/reclaim-bucket-outage-8699d479-local.json",
         "evidence/2026-12-21/reclaim-cancellation-first-failure.json",
         "evidence/2026-12-21/reclaim-cancellation-2ecb1329-local.json",
-        "evidence/2026-12-25/second-object-store-local.json"
+        "evidence/2026-12-25/second-object-store-local.json",
+        "evidence/2026-12-26/bucket-care-local.json",
+        "evidence/2026-12-26/rolling-upgrade-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10602,8 +10606,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock Versity Gateway 1.12.0 (S3-compatible) on loopback as the object store and stock curl as the client: a 41-byte and a 12 MiB artifact published through cratectl were held in the bucket with identical bytes (the 12 MiB object uploaded in 5 MiB SigV4-signed parts); after each local copy was deleted, downloads returned the original bytes and the local copy was restored; a bucket copy overwritten with other bytes was refused rather than served; with the gateway stopped, a publication failed and no reference was published (404). At f274a9a. Production stores, bucket inventory and repair, and Linux replay remain. Garbage collection of bucket copies at b1dd98d (TestGCSafetyHonoursReleasesAndReclaimsBucketCopies, stock Versity Gateway 1.12.0 and curl): applying a CAS reclamation removed an unreferenced object locally and from the bucket, while a released artifact's bytes stayed referenced; evidence/2026-12-16/store-gc-safety-b1dd98d-local.json. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestObjectStoreHoldsEveryPublication) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 63 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 63 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. bucket audit and repair at c57504e: With stock Versity Gateway 1.12.0 as the object store and stock curl damaging the bucket, the administrator's audit, two objects a page, reported every problem across the pages: an object stored before the object store was configured and two deleted copies as missing, a copy replaced with other bytes as mismatched, and an intact copy as present. Repair without an Idempotency-Key got 400. Applied, it restored the missing and mismatched copies from their hashed local copies (stock curl read back the original bytes) and kept the intact one. It refused to upload a corrupt local copy (local_copy_corrupt; the bucket still lacked it), reported an object whose local copy was gone (no_local_copy), and refused an unreferenced digest (not_referenced). A later audit found only those two. With encryption configured, a deleted sealed copy was repaired sealed under the current key. A reader's audit got 403, and without an object store the audit got 409. Negative control: without hashing the local copy first, the corrupt copy was sent and the repair failed (503), because the gateway checks the signed payload hash. worker bucket reclamation at f5a7390: Real cratectld serve and cratectld worker processes, both given the same --object-store-config naming stock Versity Gateway 1.12.0, ran over real PostgreSQL. After a Maven snapshot redeploy, an inventory and a CAS reclamation admitted through the candidate CLI ran in the separate worker. It removed the replaced build's local copy and its bucket copy (stock curl HEAD 404), and kept the current build's bucket copy (200), which still downloaded. Before DEFECT.0207's repair the worker could not take the object store and left the reclaimed bucket copy. Linux CI at 2acf086 (run 50498956479): the 5 journeys behind this row's local evidence (TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess, TestObjectStoreAuditsAndRepairsBucketCopies, TestObjectStoreEncryptsBucketCopies, TestObjectStoreHoldsEveryPublication, TestObjectStoreUnwrapsCustomerKeysThroughKMS) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 5 journeys behind this row's local evidence (TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess, TestObjectStoreAuditsAndRepairsBucketCopies, TestObjectStoreEncryptsBucketCopies, TestObjectStoreHoldsEveryPublication, TestObjectStoreUnwrapsCustomerKeysThroughKMS) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. At aa4cd674 stock Versity Gateway and curl covered historical Go package references, recovery of a shared file from the bucket and scheduled collection after expiry. Production object stores remain open. At 8aab783b the replacement worker resumed a committed inventory job through a fresh pool. Three Go release digests and the historical receipt survived in both storage locations after export expiry. At 1365eee0 the local ordinary and race checks killed the scheduled worker between physical removal and result commit. Its replacement reconciled one absent object and removed two more after lease expiry. Release pins and the export manifest survived locally and on Versity. At 8699d479 the worker persisted its first failed bucket deletion and retried the committed intent under the queue policy. The replacement finished only the three unused copies. Seventeen server and seven job checks passed in ordinary and race modes locally. At 2ecb1329 cancellation preserved a committed cleanup across worker loss, graceful release, bucket outage, backoff and a fresh attempt budget. Later files remained. Local 21 server and seven job checks passed in both modes. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class.",
-      "next_action": "Replay cancellation and failed deletion under Linux on both architectures and during a rolling upgrade. Exercise long provider outages, multi-host repair and mixed workloads."
+      "limits": "With stock Versity Gateway 1.12.0 (S3-compatible) on loopback as the object store and stock curl as the client: a 41-byte and a 12 MiB artifact published through cratectl were held in the bucket with identical bytes (the 12 MiB object uploaded in 5 MiB SigV4-signed parts); after each local copy was deleted, downloads returned the original bytes and the local copy was restored; a bucket copy overwritten with other bytes was refused rather than served; with the gateway stopped, a publication failed and no reference was published (404). At f274a9a. Production stores, bucket inventory and repair, and Linux replay remain. Garbage collection of bucket copies at b1dd98d (TestGCSafetyHonoursReleasesAndReclaimsBucketCopies, stock Versity Gateway 1.12.0 and curl): applying a CAS reclamation removed an unreferenced object locally and from the bucket, while a released artifact's bytes stayed referenced; evidence/2026-12-16/store-gc-safety-b1dd98d-local.json. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestObjectStoreHoldsEveryPublication) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 63 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 63 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. bucket audit and repair at c57504e: With stock Versity Gateway 1.12.0 as the object store and stock curl damaging the bucket, the administrator's audit, two objects a page, reported every problem across the pages: an object stored before the object store was configured and two deleted copies as missing, a copy replaced with other bytes as mismatched, and an intact copy as present. Repair without an Idempotency-Key got 400. Applied, it restored the missing and mismatched copies from their hashed local copies (stock curl read back the original bytes) and kept the intact one. It refused to upload a corrupt local copy (local_copy_corrupt; the bucket still lacked it), reported an object whose local copy was gone (no_local_copy), and refused an unreferenced digest (not_referenced). A later audit found only those two. With encryption configured, a deleted sealed copy was repaired sealed under the current key. A reader's audit got 403, and without an object store the audit got 409. Negative control: without hashing the local copy first, the corrupt copy was sent and the repair failed (503), because the gateway checks the signed payload hash. worker bucket reclamation at f5a7390: Real cratectld serve and cratectld worker processes, both given the same --object-store-config naming stock Versity Gateway 1.12.0, ran over real PostgreSQL. After a Maven snapshot redeploy, an inventory and a CAS reclamation admitted through the candidate CLI ran in the separate worker. It removed the replaced build's local copy and its bucket copy (stock curl HEAD 404), and kept the current build's bucket copy (200), which still downloaded. Before DEFECT.0207's repair the worker could not take the object store and left the reclaimed bucket copy. Linux CI at 2acf086 (run 50498956479): the 5 journeys behind this row's local evidence (TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess, TestObjectStoreAuditsAndRepairsBucketCopies, TestObjectStoreEncryptsBucketCopies, TestObjectStoreHoldsEveryPublication, TestObjectStoreUnwrapsCustomerKeysThroughKMS) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 5 journeys behind this row's local evidence (TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess, TestObjectStoreAuditsAndRepairsBucketCopies, TestObjectStoreEncryptsBucketCopies, TestObjectStoreHoldsEveryPublication, TestObjectStoreUnwrapsCustomerKeysThroughKMS) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. At aa4cd674 stock Versity Gateway and curl covered historical Go package references, recovery of a shared file from the bucket and scheduled collection after expiry. Production object stores remain open. At 8aab783b the replacement worker resumed a committed inventory job through a fresh pool. Three Go release digests and the historical receipt survived in both storage locations after export expiry. At 1365eee0 the local ordinary and race checks killed the scheduled worker between physical removal and result commit. Its replacement reconciled one absent object and removed two more after lease expiry. Release pins and the export manifest survived locally and on Versity. At 8699d479 the worker persisted its first failed bucket deletion and retried the committed intent under the queue policy. The replacement finished only the three unused copies. Seventeen server and seven job checks passed in ordinary and race modes locally. At 2ecb1329 cancellation preserved a committed cleanup across worker loss, graceful release, bucket outage, backoff and a fresh attempt budget. Later files remained. Local 21 server and seven job checks passed in both modes. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class. A missing key and a broken connection are no longer taken for damage, and unfinished uploads of a killed server are given up. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.STORE.MULTIPART",
@@ -10616,7 +10620,8 @@
         "evidence/2026-10-28/conformance-b21bf4dd2f.json",
         "evidence/2026-10-28/recovery-clean-postgres-race.txt",
         "evidence/2026-12-24/image-purge-local.json",
-        "evidence/2026-12-25/second-object-store-local.json"
+        "evidence/2026-12-25/second-object-store-local.json",
+        "evidence/2026-12-26/bucket-care-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10624,7 +10629,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified subset: bounded immutable OCI parts and legacy-prefix recovery; current credential/grant/lease fences; actual registry crashes; fixed-cutoff, page-resumable lease metadata recovery with cancellation and exact offsets. CAS inventory/orphan GC, full historical integrity sweep, holds/retention, S3, production upgrades/restore and broad client/fault/multi-host/scale qualification remain required. Full capability is not verified. On 2026-12-24 chunks of ended uploads became collectable (DEFECT.0262); local macOS only. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class."
+      "limits": "Verified subset: bounded immutable OCI parts and legacy-prefix recovery; current credential/grant/lease fences; actual registry crashes; fixed-cutoff, page-resumable lease metadata recovery with cancellation and exact offsets. CAS inventory/orphan GC, full historical integrity sweep, holds/retention, S3, production upgrades/restore and broad client/fault/multi-host/scale qualification remain required. Full capability is not verified. On 2026-12-24 chunks of ended uploads became collectable (DEFECT.0262); local macOS only. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class. A server that was killed in the middle of an upload in parts leaves nothing in the bucket for good. Local evidence only."
     },
     {
       "id": "J.STORE.QUOTAS",
@@ -10765,7 +10770,8 @@
         "evidence/2026-10-31/schedule-clean-postgres-race.txt",
         "evidence/2026-12-19/store-integrity-4361864-tiered-integrity-checks-local.json",
         "evidence/2026-12-24/image-purge-local.json",
-        "evidence/2026-12-25/second-object-store-local.json"
+        "evidence/2026-12-25/second-object-store-local.json",
+        "evidence/2026-12-26/bucket-care-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10773,8 +10779,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. tiered integrity checks at 4361864: With stock Versity Gateway 1.12.0 as the object store, three objects were tiered out of the local tier through the tiering API. Stock curl then replaced one bucket copy with other bytes and deleted another. An integrity sweep run by a worker with the object store reported the intact tiered object verified (its bucket copy was read and hashed), the replaced one corrupt and the deleted one missing, and restored no local copy. Negative control: with the bucket check disabled, the intact tiered object was reported missing and the journey failed. Unit tests also cover sealed copies (verified, and corrupt once tampered), longer copies and the store without an object store. On 2026-12-24 sweeps stopped reporting purged, collected bytes as missing (DEFECT.0261); local macOS only. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class.",
-      "next_action": "Complete remaining scheduling/observation/metadata/provider/platform/clock/fault/scale and production recovery outcomes; retain all later-stage requirements."
+      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. tiered integrity checks at 4361864: With stock Versity Gateway 1.12.0 as the object store, three objects were tiered out of the local tier through the tiering API. Stock curl then replaced one bucket copy with other bytes and deleted another. An integrity sweep run by a worker with the object store reported the intact tiered object verified (its bucket copy was read and hashed), the replaced one corrupt and the deleted one missing, and restored no local copy. Negative control: with the bucket check disabled, the intact tiered object was reported missing and the journey failed. Unit tests also cover sealed copies (verified, and corrupt once tampered), longer copies and the store without an object store. On 2026-12-24 sweeps stopped reporting purged, collected bytes as missing (DEFECT.0261); local macOS only. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class. A check tells a missing key and a broken connection from damage. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.STORE.RECONCILIATION",
@@ -10793,7 +10799,8 @@
         "evidence/2026-10-28/inventory-cff4c6e32f.json",
         "evidence/2026-10-28/inventory-clean-postgres-race.txt",
         "evidence/2026-10-30/repair-checkpoint.json",
-        "evidence/2026-10-30/repair-clean-postgres-race.txt"
+        "evidence/2026-10-30/repair-clean-postgres-race.txt",
+        "evidence/2026-12-26/bucket-care-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10802,7 +10809,7 @@
         "failure/recovery"
       ],
       "limits": "Named clean exact retained-byte recovery, immutable readback, original-requester/source/cancellation/lease fences, shared-reference denial preservation, lost-database-receipt retry, stock ORAS and streaming CLI plus Chromium workflows pass. This does not establish metadata repair, automatic upstream repair, native Windows/S3 recovery, scheduled sampling, retention/GC, full clients/providers/platforms, scale or production backup/restore.",
-      "next_action": "Complete remaining metadata/client/provider/platform repair and safe retention/GC, scheduled integrity, fault/scale and production recovery; retain every later-stage requirement."
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.STORE.BACKUP",
@@ -10812,7 +10819,8 @@
       "evidence": [
         "evidence/2026-11-19/cold-schema19-a2b2283-native.json",
         "evidence/2026-11-18/cold-recovery-e4adc19-arm64.json",
-        "evidence/2026-12-25/live-recovery-local.json"
+        "evidence/2026-12-25/live-recovery-local.json",
+        "evidence/2026-12-26/bucket-care-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10821,7 +10829,7 @@
         "failure/recovery"
       ],
       "limits": "Native schema 19 PostgreSQL 16.16 recovery preserved exact pinned bytes, Cargo owner identity, the tenant journal and 59 forced-RLS tables across a separate physical restore. Live capture, point-in-time recovery, external object storage, independent hosts and timing budgets remain open. A running installation was restored to a chosen moment, and one whose database was lost lost nothing acknowledged, locally on 2026-12-25.",
-      "next_action": "Qualify live and point-in-time recovery, storage faults, independent hosts and recovery budgets."
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.STORE.RESTORE",
@@ -10831,7 +10839,8 @@
       "evidence": [
         "evidence/2026-11-19/cold-schema19-a2b2283-native.json",
         "evidence/2026-11-18/cold-recovery-e4adc19-arm64.json",
-        "evidence/2026-12-25/live-recovery-local.json"
+        "evidence/2026-12-25/live-recovery-local.json",
+        "evidence/2026-12-26/bucket-care-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10839,8 +10848,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Native schema 19 PostgreSQL 16.16 recovery preserved exact pinned bytes, Cargo owner identity, the tenant journal and 59 forced-RLS tables across a separate physical restore. Live capture, point-in-time recovery, external object storage, independent hosts and timing budgets remain open. A running installation was restored to a chosen moment, and one whose database was lost lost nothing acknowledged, locally on 2026-12-25.",
-      "next_action": "Qualify live and point-in-time recovery, storage faults, independent hosts and recovery budgets."
+      "limits": "Native schema 19 PostgreSQL 16.16 recovery preserved exact pinned bytes, Cargo owner identity, the tenant journal and 59 forced-RLS tables across a separate physical restore. Live capture, point-in-time recovery, external object storage, independent hosts and timing budgets remain open. A running installation was restored to a chosen moment, and one whose database was lost lost nothing acknowledged, locally on 2026-12-25. A restore without the key of older objects names the key. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.STORE.GC-SAFETY",
@@ -11092,7 +11101,8 @@
         "evidence/2026-10-31/retention-schedule-clean-postgres-race.txt",
         "evidence/2026-10-31/hold-checkpoint.json",
         "evidence/2026-10-31/hold-clean-postgres-race.txt",
-        "evidence/2026-11-07/github-a17bf87-upgrades-checkpoint.json"
+        "evidence/2026-11-07/github-a17bf87-upgrades-checkpoint.json",
+        "evidence/2026-12-26/rolling-upgrade-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11100,8 +11110,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean OCI creation-age/newest/tag-aware retirement, immutable approval/outcomes, native ORAS/CLI process/restart/cancellation/current-authority restore and Chromium workflows pass. Logical tombstones retain all bytes and reclaim zero storage. Other formats/rules, calendar and remaining scheduled-retirement rules, legal-hold administration, release/replica/restore protections, physical GC, providers/platforms, clock/fault/scale and production recovery remain required. Scoped scheduled-retirement, native/browser/recovery/schema-2\u20137 regression and corrected-clock/browser-driver qualification now identifies clean 399f37a048d73fddd8f6b98b93669f5ba2c3fad5; the linked checkpoint preserves exact coverage and all remaining scope.",
-      "next_action": "Complete remaining retention/rule/format/GC and operator/identity/provider/platform/recovery outcomes; preserve every later-stage requirement.",
+      "limits": "Named clean OCI creation-age/newest/tag-aware retirement, immutable approval/outcomes, native ORAS/CLI process/restart/cancellation/current-authority restore and Chromium workflows pass. Logical tombstones retain all bytes and reclaim zero storage. Other formats/rules, calendar and remaining scheduled-retirement rules, legal-hold administration, release/replica/restore protections, physical GC, providers/platforms, clock/fault/scale and production recovery remain required. Scoped scheduled-retirement, native/browser/recovery/schema-2\u20137 regression and corrected-clock/browser-driver qualification now identifies clean 399f37a048d73fddd8f6b98b93669f5ba2c3fad5; the linked checkpoint preserves exact coverage and all remaining scope. A cluster is upgraded one server at a time without a failed request, and goes back in the same way, between releases with the same schema. Local evidence only.",
+      "next_action": "Review at the next accepted campaign.",
       "scoped_hold_regression": {
         "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",
         "evidence": "evidence/2026-10-31/hold-checkpoint.json",
@@ -11129,7 +11139,9 @@
         "evidence/2026-10-28/inventory-95f5ea6640.json",
         "evidence/2026-10-28/inventory-cff4c6e32f.json",
         "evidence/2026-10-28/inventory-clean-postgres-race.txt",
-        "evidence/2026-12-25/live-recovery-local.json"
+        "evidence/2026-12-25/live-recovery-local.json",
+        "evidence/2026-12-26/full-disk-local.json",
+        "evidence/2026-12-26/bucket-care-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11606,7 +11618,8 @@
         "evidence/2026-12-19/sec-vulnerabilities-0b8e9af-console-security-evidence-local.json",
         "evidence/2026-12-21/console-010e893a7d.json",
         "evidence/2026-12-21/console-4ea9314aac.json",
-        "evidence/2026-12-21/console-126721e30c.json"
+        "evidence/2026-12-21/console-126721e30c.json",
+        "evidence/2026-12-26/console-amd64-trial.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11614,8 +11627,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean OCI creation-age/newest/tag-aware retirement, immutable approval/outcomes, native ORAS/CLI process/restart/cancellation/current-authority restore and Chromium workflows pass. Logical tombstones retain all bytes and reclaim zero storage. Other formats/rules, calendar and remaining scheduled-retirement rules, legal-hold administration, release/replica/restore protections, physical GC, providers/platforms, clock/fault/scale and production recovery remain required. Clean403d72b passed19production and11race journeys, including both57assertion native schedule/clock runs, then failed browser response-body lifetime in the repair driver. Driver-only targeted and full10workflow/79assertion/71automated-state dirty-source race replays pass. The candidate remains rejected; latest qualified source remains6cac885. Scoped scheduled-retirement, native/browser/recovery/schema-2\u20137 regression and corrected-clock/browser-driver qualification now identifies clean 399f37a048d73fddd8f6b98b93669f5ba2c3fad5; the linked checkpoint preserves exact coverage and all remaining scope. Console views on 2026-12-19, at 7043fc9 through 81f1ffc: stock Chromium (Playwright 1.64.1's build) with axe-core 4.14.0 checking WCAG 2.2 AA verified, against real PostgreSQL and cratectld, the Impact page (reverse impact with exploitability), the Replication page (lag, errors, conflict decisions and runs), packages' security evidence (scan decisions, reasons and findings), the vulnerability policy editor in repository settings, the Notifications page (endpoints and deliveries), the Intelligence page (feed snapshots and staleness) and release distribution (acknowledgment from a receipt file, waves and withdrawal), with no violations after one label-in-name violation axe found was fixed; the copied npm, PyPI, OCI and Helm client templates ran with stock clients. Evidence: evidence/2026-12-19/dist-acknowledgments-81f1ffc-console-distribution-local.json, evidence/2026-12-19/dist-rollout-81f1ffc-console-distribution-local.json, evidence/2026-12-19/dist-withdrawal-81f1ffc-console-distribution-local.json, evidence/2026-12-19/ops-federation-conflicts-b0a5de2-console-conflict-decision-local.json, evidence/2026-12-19/ops-replication-pull-b0a5de2-replication-console-local.json, evidence/2026-12-19/sec-code-analysis-0b8e9af-console-security-evidence-local.json, evidence/2026-12-19/sec-offline-intelligence-eb6773a-console-intelligence-local.json, evidence/2026-12-19/sec-reverse-impact-7043fc9-console-impact-local.json, evidence/2026-12-19/sec-secrets-861bd85-console-notifications-local.json, evidence/2026-12-19/sec-vulnerabilities-02c5153-console-policy-local.json, evidence/2026-12-19/sec-vulnerabilities-0b8e9af-console-security-evidence-local.json. At b859804, the updated retention form passed the focused Chromium workflow on OCI with 13 axe states and no reported violations. The schedule workflow was outside this selection. At df92866, Chromium 156.0.8078.4 passed all 23 console tests on macOS arm64 with 196 checks and no skipped or flaky tests. No violations were reported in 206 accessibility observations. The separate scheduled retention run passed 13 checks across 15 accessibility states. The full suite includes the documented stand-ins for journal export and checksum inspection. Native browsers and assistive technologies remain open.",
-      "next_action": "Replay every console browser workflow in a whole qualification campaign at one candidate on Linux, then complete native-browser and assistive-technology checks; preserve all remaining scope and negative broad readiness.",
+      "limits": "Named clean OCI creation-age/newest/tag-aware retirement, immutable approval/outcomes, native ORAS/CLI process/restart/cancellation/current-authority restore and Chromium workflows pass. Logical tombstones retain all bytes and reclaim zero storage. Other formats/rules, calendar and remaining scheduled-retirement rules, legal-hold administration, release/replica/restore protections, physical GC, providers/platforms, clock/fault/scale and production recovery remain required. Clean403d72b passed19production and11race journeys, including both57assertion native schedule/clock runs, then failed browser response-body lifetime in the repair driver. Driver-only targeted and full10workflow/79assertion/71automated-state dirty-source race replays pass. The candidate remains rejected; latest qualified source remains6cac885. Scoped scheduled-retirement, native/browser/recovery/schema-2\u20137 regression and corrected-clock/browser-driver qualification now identifies clean 399f37a048d73fddd8f6b98b93669f5ba2c3fad5; the linked checkpoint preserves exact coverage and all remaining scope. Console views on 2026-12-19, at 7043fc9 through 81f1ffc: stock Chromium (Playwright 1.64.1's build) with axe-core 4.14.0 checking WCAG 2.2 AA verified, against real PostgreSQL and cratectld, the Impact page (reverse impact with exploitability), the Replication page (lag, errors, conflict decisions and runs), packages' security evidence (scan decisions, reasons and findings), the vulnerability policy editor in repository settings, the Notifications page (endpoints and deliveries), the Intelligence page (feed snapshots and staleness) and release distribution (acknowledgment from a receipt file, waves and withdrawal), with no violations after one label-in-name violation axe found was fixed; the copied npm, PyPI, OCI and Helm client templates ran with stock clients. Evidence: evidence/2026-12-19/dist-acknowledgments-81f1ffc-console-distribution-local.json, evidence/2026-12-19/dist-rollout-81f1ffc-console-distribution-local.json, evidence/2026-12-19/dist-withdrawal-81f1ffc-console-distribution-local.json, evidence/2026-12-19/ops-federation-conflicts-b0a5de2-console-conflict-decision-local.json, evidence/2026-12-19/ops-replication-pull-b0a5de2-replication-console-local.json, evidence/2026-12-19/sec-code-analysis-0b8e9af-console-security-evidence-local.json, evidence/2026-12-19/sec-offline-intelligence-eb6773a-console-intelligence-local.json, evidence/2026-12-19/sec-reverse-impact-7043fc9-console-impact-local.json, evidence/2026-12-19/sec-secrets-861bd85-console-notifications-local.json, evidence/2026-12-19/sec-vulnerabilities-02c5153-console-policy-local.json, evidence/2026-12-19/sec-vulnerabilities-0b8e9af-console-security-evidence-local.json. At b859804, the updated retention form passed the focused Chromium workflow on OCI with 13 axe states and no reported violations. The schedule workflow was outside this selection. At df92866, Chromium 156.0.8078.4 passed all 23 console tests on macOS arm64 with 196 checks and no skipped or flaky tests. No violations were reported in 206 accessibility observations. The separate scheduled retention run passed 13 checks across 15 accessibility states. The full suite includes the documented stand-ins for journal export and checksum inspection. Native browsers and assistive technologies remain open. Two faults of the focus and the address on slow machines are repaired; Firefox passes on both Linux architectures.",
+      "next_action": "Review at the next accepted campaign.",
       "scoped_hold_regression": {
         "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",
         "evidence": "evidence/2026-10-31/hold-checkpoint.json",
@@ -11765,7 +11778,8 @@
         "evidence/2026-10-29/pagination-checkpoint.json",
         "evidence/2026-10-29/console-2de667a672.json",
         "evidence/2026-10-29/console-df4664c05e.json",
-        "evidence/2026-12-25/trial-runs-4c0e2379.json"
+        "evidence/2026-12-25/trial-runs-4c0e2379.json",
+        "evidence/2026-12-26/console-amd64-trial.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11773,7 +11787,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified management traversal subset: SQL grants before bounds, live keyset next/previous/first pages, scoped encrypted hidden OCI scan positions, server literal Unicode simple-fold search, summary/current-reference split, configurable metadata budgets, durable private keys and actual registry restart. Real PostgreSQL covers more than 1000 records, UTF-8 ordering, empty hidden-graph pages, current grants/revocation, insertions and byte-shortened pages. Real browser covers complete repository traversal, late lookup/chooser, package search/navigation, creation outside the active filter and metadata escaping. Existing native-client/storage subsets repeat; full console/native indexes, workflows, HA/performance, key/PKI lifecycle, platforms and WCAG remain required. DEFECT.0294: a table of the console that could scroll was not reachable with the keyboard. A source check now covers every such table.",
+      "limits": "Verified management traversal subset: SQL grants before bounds, live keyset next/previous/first pages, scoped encrypted hidden OCI scan positions, server literal Unicode simple-fold search, summary/current-reference split, configurable metadata budgets, durable private keys and actual registry restart. Real PostgreSQL covers more than 1000 records, UTF-8 ordering, empty hidden-graph pages, current grants/revocation, insertions and byte-shortened pages. Real browser covers complete repository traversal, late lookup/chooser, package search/navigation, creation outside the active filter and metadata escaping. Existing native-client/storage subsets repeat; full console/native indexes, workflows, HA/performance, key/PKI lifecycle, platforms and WCAG remain required. DEFECT.0294: a table of the console that could scroll was not reachable with the keyboard. A source check now covers every such table. Whoever is already in a new view keeps the focus.",
       "next_action": "Complete all remaining operator/native-index/search/identity/lifecycle workflows, key/PKI/credential lifecycle, packaging, native platforms, accessibility, security and scale qualification."
     },
     {
@@ -11792,7 +11806,9 @@
         "evidence/2026-10-29/console-f5bd63f36c.json",
         "evidence/2026-10-29/pagination-checkpoint.json",
         "evidence/2026-10-29/console-2de667a672.json",
-        "evidence/2026-10-29/console-df4664c05e.json"
+        "evidence/2026-10-29/console-df4664c05e.json",
+        "evidence/2026-12-26/refusals-local.json",
+        "evidence/2026-12-26/full-disk-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11800,8 +11816,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified management traversal subset: SQL grants before bounds, live keyset next/previous/first pages, scoped encrypted hidden OCI scan positions, server literal Unicode simple-fold search, summary/current-reference split, configurable metadata budgets, durable private keys and actual registry restart. Real PostgreSQL covers more than 1000 records, UTF-8 ordering, empty hidden-graph pages, current grants/revocation, insertions and byte-shortened pages. Real browser covers complete repository traversal, late lookup/chooser, package search/navigation, creation outside the active filter and metadata escaping. Existing native-client/storage subsets repeat; full console/native indexes, workflows, HA/performance, key/PKI lifecycle, platforms and WCAG remain required.",
-      "next_action": "Complete all remaining operator/native-index/search/identity/lifecycle workflows, key/PKI/credential lifecycle, packaging, native platforms, accessibility, security and scale qualification."
+      "limits": "Verified management traversal subset: SQL grants before bounds, live keyset next/previous/first pages, scoped encrypted hidden OCI scan positions, server literal Unicode simple-fold search, summary/current-reference split, configurable metadata budgets, durable private keys and actual registry restart. Real PostgreSQL covers more than 1000 records, UTF-8 ordering, empty hidden-graph pages, current grants/revocation, insertions and byte-shortened pages. Real browser covers complete repository traversal, late lookup/chooser, package search/navigation, creation outside the active filter and metadata escaping. Existing native-client/storage subsets repeat; full console/native indexes, workflows, HA/performance, key/PKI lifecycle, platforms and WCAG remain required. Stock clients show the reason of a refusal. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.QUAL.UNIT",

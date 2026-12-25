@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"strings"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/configfile"
@@ -96,4 +98,25 @@ func loadObjectStore(ctx context.Context, path string) (*blob.S3, *crypt.Keyring
 		return nil, nil, err
 	}
 	return remote, sealing, nil
+}
+
+// tendBucket gives up the uploads that killed processes left in the bucket, at the
+// start and every six hours (ADR 0268).
+func tendBucket(ctx context.Context, remote *blob.S3) {
+	for {
+		sweep, stop := context.WithTimeout(ctx, 10*time.Minute)
+		n, err := remote.AbandonUploads(sweep, time.Now().Add(-blob.AbandonAfter))
+		stop()
+		if n > 0 {
+			fmt.Fprintln(os.Stderr, "object store: gave up", n, "unfinished uploads that stopped processes had left")
+		}
+		if err != nil && ctx.Err() == nil {
+			fmt.Fprintln(os.Stderr, "object store: unfinished uploads could not be looked for:", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(6 * time.Hour):
+		}
+	}
 }

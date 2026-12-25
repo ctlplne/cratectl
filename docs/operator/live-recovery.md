@@ -114,5 +114,6 @@ Revoke and withdraw them again before you let people in.
 - Without the pagination key, open pages of lists and links to downloads stop working.
   Create a new key. Nothing else depends on it.
 - Without the key files of an encrypted bucket, the bucket's copies cannot be read, and
-  servers that name those keys do not start. Local copies are not encrypted by them. Back the
+  servers that name those keys do not start. If the configuration names only newer keys,
+  the older objects answer `503 encryption_key_missing`, and the log names the key. Local copies are not encrypted by them. Back the
   key files up apart from the bucket.

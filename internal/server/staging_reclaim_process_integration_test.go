@@ -116,7 +116,7 @@ func (f *reclaimProcesses) serveTLSOn(label, listen, public string) *exec.Cmd {
 			}
 		}
 	}
-	t.Fatal("owned cratectld process did not become ready over TLS; inspect its private log", label)
+	t.Fatal("owned cratectld process did not become ready over TLS: ", label, f.said(label))
 	return nil
 }
 
@@ -251,6 +251,15 @@ func (f *reclaimProcesses) process(label string, args ...string) *exec.Cmd {
 	return cmd
 }
 
+// said returns the end of a process's private log, which goes with the test.
+func (f *reclaimProcesses) said(label string) string {
+	log, err := os.ReadFile(filepath.Join(f.private, label+".log"))
+	if err != nil {
+		return "; its log cannot be read: " + err.Error()
+	}
+	return "; the end of its log: " + strings.ReplaceAll(string(log[max(0, len(log)-1000):]), f.admin, "[redacted]")
+}
+
 func (f *reclaimProcesses) serve(label string) *exec.Cmd {
 	t := f.t
 	t.Helper()
@@ -270,7 +279,7 @@ func (f *reclaimProcesses) serve(label string) *exec.Cmd {
 			}
 		}
 	}
-	t.Fatal("owned cratectld process did not become ready; inspect its private log", label)
+	t.Fatal("owned cratectld process did not become ready: ", label, f.said(label))
 	return nil
 }
 
@@ -296,7 +305,7 @@ func (f *reclaimProcesses) serveBeside(label string) (*exec.Cmd, string) {
 			}
 		}
 	}
-	t.Fatal("the second cratectld process did not become ready; inspect its private log", label)
+	t.Fatal("the second cratectld process did not become ready: ", label, f.said(label))
 	return nil, ""
 }
 

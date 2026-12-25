@@ -29,6 +29,10 @@ type RegistryActivity struct {
 	ShareLimited uint64
 	// FillsInUse of FillCapacity upstream fetch slots are taken.
 	FillsInUse, FillCapacity int
+	// StorageFree of the StorageTotal bytes on the disk of the objects are free,
+	// and publications leave StorageReserve of them. The total is 0 where the
+	// disk could not be asked.
+	StorageFree, StorageTotal, StorageReserve int64
 }
 
 // SetRegistryActivity adds the process's cache and share series.
@@ -101,6 +105,12 @@ func (m *Metrics) activitySeries() []series {
 	answers := make([]point, len(cacheAnswers))
 	for n, answer := range cacheAnswers {
 		answers[n] = point{answer, a.Cache[answer]}
+	}
+	if a.StorageTotal > 0 {
+		out = append(out,
+			series{"storage_free_bytes", "Free space on the disk of the stored objects.", "By", "", false, one(a.StorageFree)},
+			series{"storage_total_bytes", "Size of the disk of the stored objects.", "By", "", false, one(a.StorageTotal)},
+			series{"storage_reserve_bytes", "Free space below which publications are refused.", "By", "", false, one(a.StorageReserve)})
 	}
 	return append(out,
 		series{"cache_answers_total", "Proxied paths by how they were answered.", "{path}", "answer", true, answers},

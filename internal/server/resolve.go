@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
@@ -313,6 +314,9 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 				if lease.LastError == "repository_quota_exceeded" && !allowStale(lease) {
 					return result, asked, store.ErrQuotaExceeded
 				}
+				if lease.LastError == store.StorageFullFailure && !allowStale(lease) {
+					return result, asked, blob.ErrStorageFull
+				}
 				if allowStale(lease) {
 					if admitGeneration {
 						result.admissions = []store.OCIAdmission{{Repository: repo.Name, Path: p, Generation: lease.Generation, Stale: true}}
@@ -469,6 +473,9 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 			}
 			if refreshed.LastError == goModuleBudgetFailure {
 				return result, asked, errGoModuleBudget
+			}
+			if refreshed.LastError == store.StorageFullFailure {
+				return result, asked, blob.ErrStorageFull
 			}
 			if refreshed.LastError == "upstream_integrity_failure" {
 				return result, asked, errUpstreamIntegrity
@@ -742,7 +749,7 @@ const proxyFillLimit = 30 * time.Minute
 func (s *Server) fillOutlivingReader(ctx context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
 	ended := make(chan error, 1)
 	go func() {
-		fill, cancel := context.WithTimeout(context.WithoutCancel(ctx), proxyFillLimit)
+		fill, cancel := context.WithTimeout(blob.WatchRoom(context.WithoutCancel(ctx)), proxyFillLimit)
 		defer cancel()
 		e := s.fillProxy(fill, i, repo, lease)
 		s.fillSlots.release(i.Tenant)

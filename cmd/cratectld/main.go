@@ -166,6 +166,7 @@ func run() error {
 		objectStore := f.String("object-store-config", "", "private JSON file naming an S3-compatible bucket (endpoint, bucket, region, prefix, access_key_id, secret_access_key) that holds every object durably")
 		dev := f.Bool("dev-loopback-http", false, "explicit development HTTP exception")
 		max := f.Int64("max-object-bytes", 1<<30, "per-object byte limit")
+		reserve := f.Int64("storage-reserve-bytes", 1<<30, "bytes that publications leave free on the disk of the objects; 0 uses all of it")
 		privateNetworks := f.String("allow-private-upstreams", "", "operator-authorized private upstream CIDRs, comma separated")
 		transfers := f.Int("transfer-concurrency", 16, "maximum admitted requests")
 		transferTimeout := f.Duration("transfer-timeout", 5*time.Minute, "request read/write deadline, 1 second–24 hours")
@@ -315,7 +316,12 @@ func run() error {
 				return err
 			}
 			b.SetRemote(remote, sealing)
+			go tendBucket(ctx, remote)
 		}
+		if *reserve < 0 {
+			return errors.New("storage-reserve-bytes must not be negative")
+		}
+		b.SetReserve(*reserve)
 		h := server.New(db, b, *public)
 		if (*samlKey == "") != (*samlCertificate == "") {
 			return errors.New("saml-encryption-key and saml-encryption-certificate must be given together")
@@ -477,6 +483,10 @@ func run() error {
 				a := observability.RegistryActivity{Cache: h.CacheActivity()}
 				a.Tenants, a.LargestShare, a.ShareLimited = h.TenantShares()
 				a.FillsInUse, a.FillCapacity = h.FillAdmission()
+				a.StorageReserve = *reserve
+				if free, total, err := b.Space(); err == nil {
+					a.StorageFree, a.StorageTotal = free, total
+				}
 				return a
 			})
 			metrics.SetRecoveryHealth(func(ctx context.Context) (observability.RecoveryHealth, error) {

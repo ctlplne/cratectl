@@ -121,6 +121,9 @@ These count the work of one process since it started (ADR 0241):
   full; when both grow, one tenant asks for more than its share.
 - `cratectl_fills_in_flight` and `cratectl_fill_capacity`: upstream fetches in
   progress and their limit.
+- `cratectl_storage_free_bytes`, `cratectl_storage_total_bytes` and
+  `cratectl_storage_reserve_bytes`: the disk of this server's objects, and the free
+  space below which [publications are refused](disk-space.md).
 
 ## Storage integrity and recovery
 

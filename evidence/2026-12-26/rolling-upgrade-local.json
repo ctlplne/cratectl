@@ -1,0 +1,14 @@
+{
+ "date": "2026-12-26",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16 and Versity Gateway 1.12.0",
+ "topology": "Two servers with a disk each and a worker, one database and one bucket, on one machine. The prior release is 2b52270.",
+ "tests": {
+  "TestClusterNodesAreUpgradedOneAtATime": "Passed. While six clients published and read without a pause, both servers and the worker were replaced one after the other, one server went back to the prior release and was replaced again. 48 requests found a server stopped and were answered by the other one, and none failed. All 427 files were on both servers and in the journal, which had no gap, and no job failed. A change that was sent to one release and repeated at the other happened once."
+ },
+ "limits": [
+  "Releases with another database schema need a maintenance.",
+  "One machine. Independent hosts belong to OPS.CLUSTER.",
+  "Native Linux CI has not run this."
+ ]
+}

@@ -44,7 +44,7 @@ func TestProtocolWritersKeepTheFileCopyPath(t *testing.T) {
 	if _, err = file.Write(content); err != nil {
 		t.Fatal(err)
 	}
-	for _, prefix := range []string{"/go/", "/cargo/", "/pub/", "/lfs/", "/luarocks/", "/ansible/", "/skills/", "/huggingface/", "/files/"} {
+	for _, prefix := range []string{"/go/", "/cargo/", "/pub/", "/lfs/", "/luarocks/", "/ansible/", "/skills/", "/huggingface/", "/v2/", "/npm/", "/maven/", "/vcs/", "/files/"} {
 		recorder := &fileCopyRecorder{ResponseRecorder: httptest.NewRecorder()}
 		w := protocolWriter(recorder, prefix+"fixtures/body.bin")
 		if wrapped := w != http.ResponseWriter(recorder); wrapped == (prefix == "/files/") {

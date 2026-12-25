@@ -98,6 +98,12 @@ class SafeFocusTarget(unittest.TestCase):
             self.assertEqual(diagnostics.safe_search_box('- searchbox "Search repositories" [ref=e1]\n- button "Search"'), 'search box is empty')
             self.assertEqual(diagnostics.safe_search_box('- heading "Packages"'), '')
 
+    def test_a_wrong_status_is_named_and_a_longer_value_is_not(self):
+        header = 'Error: \x1b[2mexpect(\x1b[22mreceived\x1b[2m).\x1b[22mtoBe\x1b[2m(\x1b[22mexpected\x1b[2m)\x1b[22m\n\n'
+        self.assertEqual(diagnostics.safe_numbers(header + 'Expected: \x1b[32m409\x1b[39m\nReceived: \x1b[31m201\x1b[39m\n'), 'expected 409, received 201')
+        for private in ('Expected: 409\nReceived: "private-synthetic-value"\n', 'Expected: 409\nReceived: 1234567890\n', 'Expected: 409\n'):
+            self.assertEqual(diagnostics.safe_numbers(header + private), '')
+
 
 if __name__ == '__main__':
     unittest.main()

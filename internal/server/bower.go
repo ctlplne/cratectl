@@ -134,9 +134,14 @@ func (s *Server) publishBower(w http.ResponseWriter, r *http.Request, i store.Id
 		fail(w, 413, "bower_package_budget", "Reduce the package within the upload limit.")
 		return
 	}
-	pkg, objects, problem := s.bowerArtifacts(r.Context(), i, p, name, version, raw)
-	if problem != "" {
-		fail(w, 400, "invalid_bower_package", problem)
+	pkg, objects, err := s.bowerArtifacts(r.Context(), i, p, name, version, raw)
+	var fault bowerFault
+	if errors.As(err, &fault) {
+		fail(w, 400, "invalid_bower_package", "Publish a gzip tarball whose bower.json names the package: "+fault.Error()+".")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
 		return
 	}
 	if err := s.DB.PublishBower(r.Context(), i, repo, pkg, objects); err != nil {
@@ -151,12 +156,15 @@ func (s *Server) publishBower(w http.ResponseWriter, r *http.Request, i store.Id
 	w.WriteHeader(http.StatusCreated)
 }
 
+// bowerFault is what is wrong with a tarball that a client sent.
+type bowerFault struct{ error }
+
 // bowerArtifacts stores a version's tarball and git objects and returns
 // their references.
-func (s *Server) bowerArtifacts(ctx context.Context, i store.Identity, p, name, version string, raw []byte) (store.Artifact, []store.Artifact, string) {
+func (s *Server) bowerArtifacts(ctx context.Context, i store.Identity, p, name, version string, raw []byte) (store.Artifact, []store.Artifact, error) {
 	built, commit, err := bower.Build(raw, name, version)
 	if err != nil {
-		return store.Artifact{}, nil, "Publish a gzip tarball whose bower.json names the package: " + err.Error() + "."
+		return store.Artifact{}, nil, bowerFault{err}
 	}
 	put := func(data []byte) (blob.Object, error) {
 		return s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(data), "", int64(len(data)))
@@ -165,17 +173,17 @@ func (s *Server) bowerArtifacts(ctx context.Context, i store.Identity, p, name, 
 	for _, o := range built {
 		stored, err := put(o.Bytes)
 		if err != nil {
-			return store.Artifact{}, nil, "The package's objects could not be stored."
+			return store.Artifact{}, nil, err
 		}
 		metadata, _ := json.Marshal(store.BowerResource{Kind: "object", Name: name, ObjectID: o.ID, Validated: true})
 		objects = append(objects, store.Artifact{Path: bower.ObjectPath(name, o.ID), Digest: stored.Digest, Size: stored.Size, MediaType: store.BowerObjectMedia, Metadata: metadata})
 	}
 	stored, err := put(raw)
 	if err != nil {
-		return store.Artifact{}, nil, "The package could not be stored."
+		return store.Artifact{}, nil, err
 	}
 	metadata, _ := json.Marshal(store.BowerResource{Kind: "package", Name: name, Version: version, Commit: commit, Validated: true})
-	return store.Artifact{Path: p, Digest: stored.Digest, Size: stored.Size, MediaType: store.BowerPackageMedia, Metadata: metadata}, objects, ""
+	return store.Artifact{Path: p, Digest: stored.Digest, Size: stored.Size, MediaType: store.BowerPackageMedia, Metadata: metadata}, objects, nil
 }
 
 // releaseBowerObjects adds the git objects of each Bower package a release

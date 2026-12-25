@@ -6,25 +6,31 @@
   "console-engines.yml 51824983876": "On Linux arm64 Firefox, WebKit and Chromium passed the complete suite of 27 specs with 214 checks each, also the journey that DEFECT.0295 had stopped. On amd64 one click did not happen in Firefox and another one in WebKit, until the limit of seven minutes for a journey had passed.",
   "console-engines.yml 51803997907": "At 686aa88e on amd64 the same click had not happened in Firefox, and a third one in WebKit, with a limit of three minutes. A slow machine was taken for the cause then, and the limit was raised. That was wrong.",
   "console-engines.yml 51831140292": "At df092c99 Firefox passed on amd64 and Chromium on arm64, with 214 checks each. The journey of native lifecycles failed in WebKit on both and in Firefox on arm64: a repository did not appear after a search.",
-  "console-engines.yml 51840487005": "At d1a4bcda Firefox passed on both architectures and Chromium on arm64. The same journey failed in WebKit on both. The search had never been applied."
+  "console-engines.yml 51840487005": "At d1a4bcda Firefox passed on both architectures and Chromium on arm64. The same journey failed in WebKit on both. The search had never been applied.",
+  "console-engines.yml 51847222065": "At 18dc2b3e Firefox passed on both architectures, and WebKit and Chromium on arm64, with 215 checks each. The search worked in WebKit on amd64 too, and one other thing failed there: a snapshot policy that was changed and applied had not changed."
  },
  "firefox": "A fault of the test. It replaced the answers to the page's requests right after the sign-in, sometimes before the view's own first request. The page then signed out by itself, as it should, and the button that the test wanted to click was gone. The test now waits for the first answer.",
  "webkit": "DEFECT.0297. When the view changes, the console moved the focus to the new title one animation frame later. On a slow machine somebody can be in the new view's search by then, and what they typed was lost. The browser's test types into whatever has the focus, so it typed into the title and searched for nothing. With few repositories the wanted one was in the list all the same, which is why the journey passed when it ran alone.",
  "repairs": {
   "web/src/api.ts": "Requests beyond the sixth wait their turn, and one that is cancelled meanwhile is never sent. A read whose connection breaks is asked once more; a change is not.",
   "web/playwright.config.mjs, scripts/ci/browser_failure_summary.py": "An action that cannot happen ends after a minute, and the summary names the fixed phrases of the browser's log and of the page.",
-  "web/src/App.tsx": "Whoever is already in the new view keeps the focus, and the address is followed without a gap."
+  "web/src/App.tsx": "Whoever is already in the new view keeps the focus, and the address is followed without a gap.",
+  "web/src/configuration.tsx": "The value is read at once. A static check finds state updaters that read the event.",
+  "web/src/styles.css": "A repository with a long name no longer covers the search beside it (DEFECT.0305)."
  },
  "tests": {
   "web/unit/client.test.mjs": "Passed: nine requests at once, one of which is cancelled while it waits, a connection that breaks once and twice, a change that is never repeated, and an ended credential.",
   "Console journeys": "The operator journey and the one of source configuration passed in Firefox 157, and the operator journey in WebKit 27.2, both for Linux arm64 on this Mac.",
-  "Focus in a new view": "The operator journey holds the page's animation frames back until somebody has begun to type. It failed with the console before the repair and passes in WebKit with the repaired one."
+  "Focus in a new view": "The operator journey holds the page's animation frames back until somebody has begun to type. It failed with the console before the repair and passes in WebKit with the repaired one.",
+  "Early change": "The page's scheduler pauses after every step, and the field is changed in the moment in which it can be used first. The former console lost the change in Chromium and WebKit, in both fields, every time. The repaired one keeps it. The journey of source configuration checks that in every engine from now on."
  },
  "limits": [
-  "The console that keeps the focus has not run on GitHub."
+  "The last two repairs have not run on GitHub."
  ],
  "found_on_the_way": {
   "DEFECT.0296": "The console's client refused its own seventh simultaneous request, and the view kept that error until somebody asked again.",
-  "DEFECT.0298": "The workspace read the address when it was first drawn and listened for changes only afterwards. A change in between left it on the wrong view for good. Seen once in WebKit, right after a sign-in."
- }
+  "DEFECT.0298": "The workspace read the address when it was first drawn and listened for changes only afterwards. A change in between left it on the wrong view for good. Seen once in WebKit, right after a sign-in.",
+  "DEFECT.0305": "The list of repositories in the Packages view is as wide as the longest name, and left the search beside it no room, so its button was covered. Found with the fonts of a Linux container."
+ },
+ "webkit_after_that": "DEFECT.0304. The form of source settings read the changed field a moment late. React first ran what the form still had to do, which moved the focus, and put the former value back into the field for that. Whoever changed a setting in the first moment after the form had appeared lost the change without a word. Three fields were like that: the snapshot policy, the credential reference and the members of a group."
 }

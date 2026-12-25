@@ -106,6 +106,37 @@ stop
 echo "OFFLINE-UPGRADE-COMPLETE"
 `
 
+// releaseSource unpacks the source of an earlier release. It comes from this
+// checkout, or from the public repository when a shallow checkout lacks it.
+func releaseSource(t *testing.T, git, root, private, commit string) string {
+	t.Helper()
+	source := filepath.Join(private, "source-"+commit[:8])
+	if err := os.MkdirAll(source, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	repo := root
+	if exec.Command(git, "-C", root, "cat-file", "-e", commit+"^{commit}").Run() != nil {
+		repo = filepath.Join(private, "repository-"+commit[:8])
+		for _, args := range [][]string{{"init", "--quiet", repo}, {"-C", repo, "fetch", "--quiet", "--depth=1", "https://github.com/ctlplne/cratectl", commit}} {
+			if out, err := exec.Command(git, args...).CombinedOutput(); err != nil {
+				t.Fatal("source of an earlier release", args, err, string(out))
+			}
+		}
+	}
+	var archived, archiveErrors bytes.Buffer
+	archive := exec.Command(git, "-C", repo, "archive", "--format=tar", commit)
+	archive.Stdout, archive.Stderr = &archived, &archiveErrors
+	if err := archive.Run(); err != nil {
+		t.Fatal("git archive", err, archiveErrors.String())
+	}
+	extract := exec.Command("tar", "-x", "-C", source)
+	extract.Stdin = &archived
+	if out, err := extract.CombinedOutput(); err != nil {
+		t.Fatal("unpack an earlier release", err, string(out))
+	}
+	return source
+}
+
 // An installation upgrades from a prior release and is restored from a cold
 // physical backup with the vendor and every other network unavailable: in a
 // container with no network beyond loopback and a blank PostgreSQL 16, the
@@ -143,32 +174,7 @@ func TestCoreUpgradesAndRestoresWithNoNetwork(t *testing.T) {
 	for _, name := range []string{"cratectld", "cratectl"} {
 		build(root, filepath.Join(private, "bin", name), "./cmd/"+name)
 	}
-	// The prior release's source comes from this checkout, or from the
-	// public repository when a shallow checkout lacks it.
-	prior := filepath.Join(private, "prior-source")
-	if err := os.MkdirAll(prior, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	repo := root
-	if exec.Command(git, "-C", root, "cat-file", "-e", offlinePriorRelease+"^{commit}").Run() != nil {
-		repo = filepath.Join(private, "prior-repository")
-		for _, args := range [][]string{{"init", "--quiet", repo}, {"-C", repo, "fetch", "--quiet", "--depth=1", "https://github.com/ctlplne/cratectl", offlinePriorRelease}} {
-			if out, err := exec.Command(git, args...).CombinedOutput(); err != nil {
-				t.Fatal("prior release source", args, err, string(out))
-			}
-		}
-	}
-	var archived, archiveErrors bytes.Buffer
-	archive := exec.Command(git, "-C", repo, "archive", "--format=tar", offlinePriorRelease)
-	archive.Stdout, archive.Stderr = &archived, &archiveErrors
-	if err := archive.Run(); err != nil {
-		t.Fatal("git archive", err, archiveErrors.String())
-	}
-	extract := exec.Command("tar", "-x", "-C", prior)
-	extract.Stdin = &archived
-	if out, err := extract.CombinedOutput(); err != nil {
-		t.Fatal("extract the prior release", err, string(out))
-	}
+	prior := releaseSource(t, git, root, private, offlinePriorRelease)
 	for _, name := range []string{"cratectld", "cratectl"} {
 		build(prior, filepath.Join(private, "prior", name), "./cmd/"+name)
 	}

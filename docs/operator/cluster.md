@@ -34,6 +34,23 @@ Behaviour to expect:
 High availability also depends on the database's and bucket's own HA. A
 cluster on one host does not protect against host failure.
 
+## Upgrade one server at a time
+
+Releases with the same database schema can run side by side, so a cluster is upgraded
+without an interruption:
+
+1. Compare the schema: `cratectld migrate --plan` of the new release lists no migration.
+2. Stop one server with `SIGTERM`. It finishes the requests that it has begun.
+3. Start the new release on it and wait until `/health/ready` answers `200`.
+4. Go on with the next server, and then with the workers.
+
+A server can go back to the former release in the same way. The load balancer has to send
+a request that a stopping server did not take to another one. Repeating a publication with
+the same bytes is safe, and so is repeating a change with its `Idempotency-Key`.
+
+A release with a new schema needs a short [maintenance](schema-upgrades.md): stop the
+servers and workers, migrate, and start the new release.
+
 ## Fail the database over
 
 Run a standby of PostgreSQL that confirms every commit, on another host:

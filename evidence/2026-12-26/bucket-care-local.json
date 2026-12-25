@@ -1,0 +1,16 @@
+{
+ "date": "2026-12-26",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16, Versity Gateway 1.12.0 and SeaweedFS 4.59",
+ "before": "Without the key of an older object, as after a restore with an incomplete configuration, each read called the object damaged, and so did an integrity check whose connection to the bucket broke (DEFECT.0300). A server that was killed during a large upload left its parts in the bucket for good (DEFECT.0301).",
+ "tests": {
+  "TestObjectStoreEncryptsBucketCopies": "Passed. Without its key an object answered 503 encryption_key_missing, and an integrity check reported a read error. With another key under the same name both said damaged. With the key back the object was verified and read.",
+  "TestABrokenBucketIsNotADamagedObject, TestEnvelopeNamesWhatIsMissing": "Passed. A connection that broke at any point of a plain or an encrypted object was no damage, for a read and for a check. Changed bytes and an object that ends too early were.",
+  "TestAKilledServersUploadsLeaveTheBucket": "Passed. A real server was killed while the second part of a file of 12 MiB was on its way, and left an unfinished upload. The next server looked for such uploads when it started. A young upload stayed, an old one was given up, and one of another program was not touched. The publication worked then.",
+  "TestOnlyOldUploadsOfTheStoreAreAbandoned": "Passed over three pages of a listing."
+ },
+ "limits": [
+  "Whether 48 hours have passed was tested with a moved limit, not by waiting.",
+  "AWS itself was not used."
+ ]
+}

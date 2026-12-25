@@ -54,6 +54,6 @@ needs owner inspection, rather than reconnecting with another credential.
 This gate protects database transactions, not an entire network upload or
 download. A real upgrade can interrupt a staged transfer at its next database
 check; retry from its last acknowledged state. Repeating a current migration
-does not close admission. Version compatibility ranges, expand/contract changes,
-whole-transfer draining, independent-node rolling upgrades, downgrade/recovery,
-HA and production-scale upgrade behavior remain unqualified.
+does not close admission. Servers of two releases can share a database only while
+both have the same schema; then a cluster is [upgraded one server at a
+time](cluster.md). A change of the schema needs this maintenance.

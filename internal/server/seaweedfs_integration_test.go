@@ -91,7 +91,8 @@ func TestObjectStoreJourneysOnSeaweedFS(t *testing.T) {
 		run  func(*testing.T)
 	}{{"publications", TestObjectStoreHoldsEveryPublication}, {"encryption", TestObjectStoreEncryptsBucketCopies}, {"versions-and-locks", TestObjectStoreVersionsAndLocksObjects},
 		{"tiers", TestObjectStoreTiersLocalCopies}, {"archived-repositories", TestObjectStoreTiersArchivedRepositories}, {"scheduled-tiers", TestTierScheduleMovesLocalCopiesThroughTheWorker},
-		{"audit-and-repair", TestObjectStoreAuditsAndRepairsBucketCopies}, {"integrity-sweep", TestObjectStoreIntegritySweepReadsTieredObjects}, {"collection", TestGCSafetyHonoursReleasesAndReclaimsBucketCopies}} {
+		{"audit-and-repair", TestObjectStoreAuditsAndRepairsBucketCopies}, {"integrity-sweep", TestObjectStoreIntegritySweepReadsTieredObjects}, {"collection", TestGCSafetyHonoursReleasesAndReclaimsBucketCopies},
+		{"unfinished-uploads", TestAKilledServersUploadsLeaveTheBucket}} {
 		t.Run(journey.name, journey.run)
 	}
 }

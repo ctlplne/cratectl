@@ -6,12 +6,41 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
-## 2026-12-25 progress
+## 2026-12-26 progress
 
 328 capabilities are verified at their recorded candidates, 116 are
 implementing, 2 are planned and 4 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts and licensed comparator
 systems.
+
+- **[A full disk](evidence/2026-12-26/full-disk-local.json).** What has no room is refused with the reason, and nothing is
+  lost. A part of the disk stays free for a database beside it, the metrics show how full
+  it is, and beside a bucket the server makes room by itself (ADR 0266).
+  [The guide](docs/operator/disk-space.md) says how to make room. Local evidence only.
+- **[Clients say why](evidence/2026-12-26/refusals-local.json).** npm had printed `[object Object]` for a refusal, and ORAS,
+  Helm, Maven and dotnet a status alone. Each protocol now gets the reason where its
+  clients print it (ADR 0267, DEFECT.0302). Local evidence only.
+- **[No false alarm about damage](evidence/2026-12-26/bucket-care-local.json).** After a restore with an incomplete
+  configuration every object under a missing key had been reported as damaged. The key is
+  named now, and a broken connection to the bucket is no damage either (DEFECT.0300).
+  Uploads that a killed server left in the bucket are given up (ADR 0268). Local evidence
+  only.
+- **[A cluster is upgraded one server at a time](evidence/2026-12-26/rolling-upgrade-local.json).** Servers and the worker of
+  `2b52270` were replaced under load, and one went back. No request failed.
+  [The guide](docs/operator/cluster.md) has the steps. Local evidence only.
+- **[The console on slow machines](evidence/2026-12-26/console-amd64-trial.json).** Journeys in Firefox and WebKit had failed on
+  GitHub's machines. A slow machine was taken for the cause at first, which was wrong:
+  the console moved the focus a moment after a view had changed, and whoever was typing
+  by then lost it (DEFECT.0297). After that repair one check was left, and it was right as
+  well: a source setting that was changed right after its form had appeared was lost
+  without a word (DEFECT.0304). Three more faults were found on the way (DEFECT.0296,
+  DEFECT.0298, DEFECT.0305).
+- The first campaign at `84c28a1` stopped at that console and at a test of live backups
+  that compared two moments. Everything else passed, with macOS, both halves of the
+  integration suite, the scan of the images and media with the newer PostgreSQL image
+  among it.
+
+## 2026-12-25 progress
 
 - **[Campaign accepted at `2b52270`](evidence/2026-12-25/github-2b52270-exact-accepted.json).** All 53 jobs of 20 workflows
   passed at their first attempt, macOS with Xcode among them, with 853 server tests on
