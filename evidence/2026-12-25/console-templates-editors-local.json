@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-25",
+  "candidate": "The commit that adds this file",
+  "platform": "Linux arm64 container with PostgreSQL 16, without the race detector",
+  "clients": {
+    "VSCodium": "1.143.17232",
+    "IntelliJ IDEA Community": "2025.2.6.6",
+    "JFrog CLI": "2.121.0",
+    "Chromium": "Playwright build 1248",
+    "curl": "8.5.0"
+  },
+  "journeys": [
+    "TestVSCodiumConsoleTemplate",
+    "TestJetBrainsIDEConsoleTemplate",
+    "TestJFPluginConsoleTemplate"
+  ],
+  "shown": [
+    "Stock Chromium copied each hosted repository's client configuration from the console. Neither the page nor the template held the administrator's credential.",
+    "The curl command of the editor and JetBrains templates published a release to a separate writer address once its placeholders were filled in. VSCodium and the IDE installed it, with its dependency, from the address that the template shows, behind a gateway that supplies a reader.",
+    "The JFrog CLI published and downloaded a plugin with the three commands of its template, through the two profiles that it names. The digest was the one in the marketplace."
+  ],
+  "also_run": "All 20 tests of the editor workflow passed in the same container.",
+  "effect": "The templates of all 41 formats have now run as copied, except the docker run of the NVIDIA NIM template, which needs an account and a licence.",
+  "limits": [
+    "Not yet run in GitHub CI, on amd64 or with the race detector. The editor workflow now installs Chromium for it.",
+    "Placeholders such as the plugin ID were replaced, as the template says."
+  ]
+}

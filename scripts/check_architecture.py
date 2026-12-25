@@ -3,6 +3,8 @@ import pathlib,re,sys
 
 # These exact integration tests invoke owned candidate CLIs or external tools.
 # Product binaries exclude all of them. No production HTTP file is exempt.
+# A build line that only integration builds satisfy, with one more tag or a choice of them.
+INTEGRATION_ONLY = r'//go:build integration( && ([a-z_]+|\([a-z_]+( \|\| [a-z_]+)+\)))?\n'
 SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/cargo_git_index_integration_test.go'),pathlib.Path('internal/server/puppet_restart_integration_test.go'),pathlib.Path('internal/server/gitlfs_public_host_integration_test.go'),pathlib.Path('internal/server/gitlfs_failover_integration_test.go'),pathlib.Path('internal/server/offline_upgrade_integration_test.go'),pathlib.Path('internal/server/scim_authentik_integration_test.go'),pathlib.Path('internal/server/gitlfs_locks_remote_integration_test.go'),pathlib.Path('internal/server/rubygems_signatures_integration_test.go'),pathlib.Path('internal/server/nuget_search_dotnet_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/p2_group_integration_test.go'),pathlib.Path('internal/server/cocoapods_trunk_integration_test.go'),pathlib.Path('internal/server/package_restart_integration_test.go'),pathlib.Path('internal/server/p2_restart_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
                    pathlib.Path('internal/server/cli_pages_integration_test.go'),
                    pathlib.Path('internal/server/go_proxy_process_integration_test.go'),
@@ -22,7 +24,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/client_configuration_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_integration_test.go'),
                    pathlib.Path('internal/server/conda_lifecycle_integration_test.go'),
-                   pathlib.Path('internal/server/hosted_lifecycle_integration_test.go'),pathlib.Path('internal/server/foundation_lifecycle_integration_test.go'),pathlib.Path('internal/server/access_process_integration_test.go'),pathlib.Path('internal/server/package_selector_clients_integration_test.go'),pathlib.Path('internal/server/npm_search_remote_integration_test.go'),pathlib.Path('internal/server/public_journey_integration_test.go'),pathlib.Path('internal/server/cargo_search_remote_integration_test.go'),pathlib.Path('internal/server/hosted_names_process_integration_test.go'),
+                   pathlib.Path('internal/server/hosted_lifecycle_integration_test.go'),pathlib.Path('internal/server/foundation_lifecycle_integration_test.go'),pathlib.Path('internal/server/access_process_integration_test.go'),pathlib.Path('internal/server/package_selector_clients_integration_test.go'),pathlib.Path('internal/server/console_template_integration_test.go'),pathlib.Path('internal/server/npm_search_remote_integration_test.go'),pathlib.Path('internal/server/public_journey_integration_test.go'),pathlib.Path('internal/server/cargo_search_remote_integration_test.go'),pathlib.Path('internal/server/hosted_names_process_integration_test.go'),
                    pathlib.Path('internal/server/jetbrains_integration_test.go'),
                    pathlib.Path('internal/server/jetbrains_ide_integration_test.go'),
                    pathlib.Path('internal/server/vsix_client_integration_test.go'),
@@ -242,7 +244,7 @@ def architecture_errors(workspace=pathlib.Path('.')):
    if root=='pkg' and re.search(r'"ctlplne\.dev/cratectl/(?:internal|cmd)(?:/|")',text): errors.append(f'{p}: client SDK code imports core')
    if p.parent!=pathlib.Path('internal/crypto') and re.search(r'"(?:crypto/[^\"]+|hash/[^\"]+)"',text): errors.append(f'{p}: crypto outside boundary')
    if re.search(r'"[^\"]*/ee(?:/|\")',text): errors.append(f'{p}: core imports ee')
-   if p.parent==pathlib.Path('internal/server') and re.search(r'"os/exec"',text) and not (p in SERVER_EXEC_TESTS and re.match(r'//go:build integration( && [a-z_]+)?\n',text)):errors.append(f'{p}: registry HTTP process may not invoke package/build execution')
+   if p.parent==pathlib.Path('internal/server') and re.search(r'"os/exec"',text) and not (p in SERVER_EXEC_TESTS and re.match(INTEGRATION_ONLY,text)):errors.append(f'{p}: registry HTTP process may not invoke package/build execution')
  # Fuzz every parser that untrusted input reaches (GOAL section 18).
  for directory in sorted((workspace / 'internal').iterdir()) if (workspace / 'internal').exists() else []:
   sources=[p for p in directory.glob('*.go') if not p.name.endswith('_test.go')]

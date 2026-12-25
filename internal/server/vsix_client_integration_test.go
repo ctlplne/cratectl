@@ -93,6 +93,10 @@ func TestVSCodiumPrivateProxy(t *testing.T)        { exerciseVSCodium(t, "proxy"
 func TestVSCodiumReplica(t *testing.T)             { exerciseVSCodium(t, "replica") }
 func TestVSCodiumInterruptedDownload(t *testing.T) { exerciseVSCodium(t, "interrupted") }
 
+// The newest release is published with the command that the console shows, and
+// the editor uses the gallery address that it shows.
+func TestVSCodiumConsoleTemplate(t *testing.T) { exerciseVSCodium(t, "template") }
+
 // The stock CLI can authenticate to a proxy even when the gallery API
 // omits registry credentials. Authorize only this disposable profile and
 // map it to a restricted registry reader. No registry token enters the CLI.
@@ -122,6 +126,12 @@ func exerciseVSCodium(t *testing.T, mode string) {
 		}
 	}
 	service := origin + prefix + "_apis/public/gallery"
+	template := ""
+	if mode == "template" {
+		s.PublicURL = origin
+		template = consoleTemplate(t, p.base, owner, "private")
+		service = templateLines(t, template, origin, 1)
+	}
 	packages := map[string][]byte{}
 	manifests := map[string][]byte{}
 	for _, version := range []string{"1.9.0", "1.10.0"} {
@@ -132,7 +142,9 @@ func exerciseVSCodium(t *testing.T, mode string) {
 			}
 			raw, manifest := packageSnippets(t, name, version, deps...)
 			c := vsix.Coordinate{ID: "cratectl." + name, Version: version}
-			if w := galleryRequest(s, owner, "PUT", "/vscode/"+target[name]+"/"+c.Path(), raw); w.Code != 201 {
+			if template != "" && name == "helpers" && version == "1.10.0" {
+				templateUpload(t, template, p.base, p.caFile, owner, raw, "helpers.vsix")
+			} else if w := galleryRequest(s, owner, "PUT", "/vscode/"+target[name]+"/"+c.Path(), raw); w.Code != 201 {
 				t.Fatal("publish stock VSIX", c.Path(), w.Code)
 			}
 			if mode != "group" || version == "1.9.0" {

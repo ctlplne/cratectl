@@ -151,6 +151,37 @@ func TestJFPluginAccessRulesHoldAcrossKills(t *testing.T) {
 		}}.run(f, "plugin-access")
 }
 
+// The JFrog CLI publishes and downloads a plugin with the commands that the
+// console shows, through the two profiles that it names.
+func TestJFPluginConsoleTemplate(t *testing.T) {
+	p, done := newReplicationPairWith(t, "plugin-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "plugins"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.AgentPluginsFormat, Mode: "hosted", Access: "tenant"})
+	template := consoleTemplate(t, p.base, p.sourceOwner, repo)
+	run := func(profile, token, script string) string {
+		t.Helper()
+		client := newJFPluginClient(t, p.base, p.caFile, token)
+		client.run(token, "config", "add", profile, "--url="+p.base, "--access-token-stdin", "--interactive=false", "--disable-token-refresh")
+		client.publication(repo, "notes", "1.10.0", "notes from the template\n")
+		if err := os.Rename(filepath.Join(client.home, "notes-1.10.0"), filepath.Join(client.home, "notes")); err != nil {
+			t.Fatal(err)
+		}
+		runTemplate(t, client.home, token, script, append(client.env, "PATH="+commandDir(t, "jf", client.cli)+":/usr/bin:/bin")...)
+		return client.home
+	}
+	run("plugins-write", p.sourceOwner, templateLines(t, template, "jf agent plugins publish", 1))
+	home := run("plugins-read", provisionReader(t, p, "plugin-template-reader"), templateLines(t, template, "jf rt dl", 2))
+	archive := mustRead(t, filepath.Join(home, "notes-1.10.0.zip"))
+	if text, err := zipMemberText(archive, "README.md"); err != nil || text != "notes from the template\n" {
+		t.Fatal("downloaded plugin", err, text)
+	}
+	if !bytes.Contains(mustRead(t, filepath.Join(home, "marketplace.json")), []byte(crypt.Digest(archive))) {
+		t.Fatal("the marketplace names another digest")
+	}
+}
+
 func TestJFPluginMarketplace(t *testing.T) {
 	p, done := newReplicationPairWithIdentity(t, "plugins-test")
 	defer done()

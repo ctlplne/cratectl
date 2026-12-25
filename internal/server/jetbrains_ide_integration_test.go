@@ -251,6 +251,10 @@ func TestJetBrainsIDEAccessRulesHoldAcrossKills(t *testing.T) {
 		}}.run(f, "jetbrains-access")
 }
 
+// The newest release is published with the command that the console shows, and
+// the IDE uses the feed that it shows.
+func TestJetBrainsIDEConsoleTemplate(t *testing.T) { installJetBrainsPlugins(t, "template") }
+
 func installJetBrainsPlugins(t *testing.T, mode string) {
 	const origin = "https://127.0.0.1:38443"
 	const source = "private"
@@ -274,13 +278,21 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	if mode == "group" {
 		mavenRepositories(t, s, admin, store.Repository{Name: feed, Format: "jetbrains", Access: "restricted", Mode: "group", RequireReview: true, Settings: store.RepositorySettings{Members: []string{source}}})
 	}
+	gallery, template := origin+prefix+"updatePlugins.xml", ""
+	if mode == "template" {
+		s.PublicURL = origin
+		template = consoleTemplate(t, p.base, adminToken, source)
+		gallery = templateLines(t, template, origin, 1)
+	}
 	files := map[string][]byte{}
 	for _, v := range []string{"1.9", "1.10"} {
 		files["plugins/"+baseID+"/"+v+".jar"] = jetBrainsFixture(t, baseID, v, "241", "", "", false)
 		files["plugins/"+appID+"/"+v+".zip"] = jetBrainsFixture(t, appID, v, "241", "", baseID, true)
 	}
 	for path, b := range files {
-		if w := galleryRequest(s, adminToken, "PUT", "/jetbrains/private/"+path, b); w.Code != 201 {
+		if template != "" && path == "plugins/"+appID+"/1.10.zip" {
+			templateUpload(t, template, p.base, p.caFile, adminToken, b, "editor.zip", "dev.example.editor", appID)
+		} else if w := galleryRequest(s, adminToken, "PUT", "/jetbrains/private/"+path, b); w.Code != 201 {
 			t.Fatal("publish", path, w.Code)
 		}
 		galleryDecide(t, s, admin, "private", path, b, "allowed")
@@ -349,7 +361,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	go func() { stopped <- gateway.ServeTLS(ln, "", "") }()
 	defer func() { gateway.Close(); <-stopped }()
 	install := func(ids ...string) ([]byte, error) {
-		return client.install(home, origin+prefix+"updatePlugins.xml", ids...)
+		return client.install(home, gallery, ids...)
 	}
 	if interrupt {
 		_, first := install(appID)

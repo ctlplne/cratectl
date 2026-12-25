@@ -42,6 +42,7 @@ jobs:
       cancel-in-progress: false
     env:
       CRATECTL_CI_CLIENT_SET: editors
+      PLAYWRIGHT_BROWSERS_PATH: .cache/playwright-browsers
       CRATECTL_CONFORMANCE_DATABASE_FILE: .private/ci-db.json
       CRATECTL_DEV_DATABASE: native
       CRATECTL_QUALIFICATION_BIN_DIR: .cache/ci-build
@@ -81,6 +82,12 @@ jobs:
         run: bash scripts/ci/bootstrap_linux.sh
       - name: Fetch pinned VSCodium, vsce, IntelliJ Community and JFrog CLI
         run: bash scripts/ci/editor_clients.sh
+      - name: Prepare stock Chromium for the console's templates
+        env:
+          NPM_CONFIG_USERCONFIG: /dev/null
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          web/node_modules/.bin/playwright install --with-deps chromium
       - name: Editor and plugin journeys
         run: make editor-clients BINDIR=.cache/ci-build
       - name: Editor and plugin journeys with the race detector

@@ -51,6 +51,14 @@ class ArchitectureBoundary(unittest.TestCase):
     for old in p.glob('*.go'):old.unlink()
     self.write('internal/server/'+name,tag+'\n\n// SPDX-License-Identifier: BUSL-1.1\npackage server\nimport "os/exec"\n')
     self.assertTrue(any('registry HTTP process may not invoke'in e for e in architecture_errors(self.root)))
+ def test_a_choice_of_tags_still_needs_integration(self):
+  body='\n\n// SPDX-License-Identifier: BUSL-1.1\npackage server\nimport "os/exec"\n'
+  name='internal/server/console_template_integration_test.go'
+  for tag,allowed in (('integration && (vsce || jf_agent)',True),('integration && vsce',True),('integration || (vsce || jf_agent)',False),
+                      ('(integration && vsce) || jf_agent',False),('integration && (vsce || !jf_agent)',False),('vsce && (integration || jf_agent)',False)):
+   with self.subTest(tag=tag):
+    self.write(name,'//go:build '+tag+body)
+    self.assertEqual(architecture_errors(self.root)==[],allowed)
  def test_core_ee_and_required_rls_checks_still_reject_real_source_fixtures(self):
   self.write('cmd/cratectl/main.go','package main\nimport "ctlplne.dev/cratectl/ee/authority"\n')
   self.write('internal/store/store.go','// SPDX-License-Identifier: BUSL-1.1\npackage store\n')
