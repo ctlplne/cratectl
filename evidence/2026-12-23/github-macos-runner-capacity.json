@@ -492,10 +492,30 @@
       "conclusion": "cancelled",
       "runner_assigned": false,
       "requested_at": "2026-12-25T00:51:03Z"
+    },
+    {
+      "run_id": 51702975570,
+      "candidate": "25fdfa321eef63a0f14125c09188ba83fc40f8f7",
+      "event": "workflow_dispatch",
+      "job_id": 159828724679,
+      "job": "Source and unit (darwin-arm64)",
+      "conclusion": "cancelled",
+      "runner_assigned": false,
+      "requested_at": "2026-12-25T01:37:21Z"
+    },
+    {
+      "run_id": 51702306027,
+      "candidate": "25fdfa321eef63a0f14125c09188ba83fc40f8f7",
+      "event": "workflow_dispatch",
+      "job_id": 159826393941,
+      "job": "Stock CocoaPods and real PostgreSQL (darwin-arm64)",
+      "conclusion": "success",
+      "runner_assigned": true,
+      "requested_at": "2026-12-25T01:31:42Z"
     }
   ],
-  "dropped": 30,
-  "assigned": 18,
+  "dropped": 31,
+  "assigned": 19,
   "effect": "A dropped job runs no step, and it still makes its commit unacceptable, because every run at a candidate must succeed on its first attempt.",
   "observations": [
     "A job was also dropped when it was the only one asked for, so asking for one at a time does not explain the drops.",
