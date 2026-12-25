@@ -57,6 +57,18 @@ commits = ["6ddea2d5b65df2a26346b3559915d5a8b15be77a"]
 paths = ['''(^|/)scripts/test_secret_rules\.py$''']
 regexes = ['''^acmeKey, "CRATECTL_SIGN_PUB="$''']
 
+# Commit 4c0e237 declared the made-up credential of the object store tests and a
+# bucket in one statement, which reads as a keyword and a value. The source no
+# longer does so, and history keeps that commit. Permit only that exact match, in
+# that file, in that one commit.
+[[rules.allowlists]]
+description = "Made-up credential of the object store tests in commit 4c0e237"
+condition = "AND"
+regexTarget = "match"
+commits = ["4c0e23794369a2c79f5b71b251561dc89e6bed0e"]
+paths = ['''(^|/)internal/server/seaweedfs_integration_test\.go$''']
+regexes = ['''^cratectl-test-(access)", "(cratectl-test-secret)(-key-0123456789)"$''']
+
 # Gitleaks 8.30.1 labels public 40-hex commit URLs in govulncheck's OSV
 # records as Sourcegraph tokens. Match only that rule, those two evidence
 # filenames, and a complete URL field without userinfo, query or fragment.

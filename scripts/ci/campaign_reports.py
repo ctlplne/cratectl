@@ -91,7 +91,7 @@ def browser_tests(source):
 
 # Results scripts/test_secret_rules.py reports: each synthetic case scanned
 # as a directory and as Git history.
-SECRET_RULE_CASES = 342
+SECRET_RULE_CASES = 344
 NATIVE_COUNTS = {'conformance': 683, 'hold-matters': 31, 'installation': 30,
                  'inventory': 67, 'jobs': 71, 'leases': 63, 'native-lifecycle': 335, 'sweeps': 80}
 # The stock-client conformance count when CI runs it for a candidate. A

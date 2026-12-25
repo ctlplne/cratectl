@@ -103,6 +103,11 @@ driver_path='scripts/test_secret_rules.py'
 historical_driver=subprocess.check_output(['git','show','6ddea2d5b65df2a26346b3559915d5a8b15be77a:'+driver_path],cwd=root,text=True)
 historical_case=next(line for line in historical_driver.splitlines() if line.startswith(" ('conan-sign-environment-token-value',"))
 generic_cases.append(('conan-driver-historical-case',driver_path,historical_case,True))
+# Commit 4c0e237 declared the object store tests' made-up credential beside a
+# bucket. Its exception names that one commit too.
+store_path='internal/server/seaweedfs_integration_test.go'
+historical_store=subprocess.check_output(['git','show','4c0e23794369a2c79f5b71b251561dc89e6bed0e:'+store_path],cwd=root,text=True)
+generic_cases.append(('object-store-historical-case',store_path,next(line for line in historical_store.splitlines() if 'access, secret, bucket = ' in line),True))
 cases.extend(generic_cases)
 generic_names={case[0]for case in generic_cases}
 for name,path,text,expected in cases:
