@@ -34265,7 +34265,7 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "LICENSE; docs/licensing.md; scripts/go_notices.py and its tests; internal/notices; the licenses command of cratectl and cratectld",
       "surfaces": {
         "api": null,
         "cli": null,
@@ -34288,11 +34288,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
+      "state": "implemented",
       "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "evidence": [
+        "evidence/2026-12-25/license-grant-local.json"
+      ],
+      "limits": "On 2026-12-25 the owner chose BUSL-1.1 with conversion to MPL-2.0 four years after each release, similar to trstctl. LICENSE holds the official words of both licenses and the grant for an artifact repository. Tests check the words, the parameters and the identifier of every Go file, and both programs print the text. Not a legal review.",
+      "next_action": "Review at the next accepted campaign that includes LICENSE."
     },
     {
       "id": "LEGAL.CORE-NO-ENTITLEMENTS",

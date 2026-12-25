@@ -9,10 +9,16 @@ Broad readiness, security and packaging remain unqualified.
 ## 2026-12-25 progress
 
 314 capabilities are verified at their recorded candidates, 130 are
-implementing, 3 are planned and 3 are implemented pending verification.
-The planned ones wait on the owner: Windows hosts, licensed comparator
-systems and the Additional Use Grant wording.
+implementing, 2 are planned and 4 are implemented pending verification.
+The planned ones wait on the owner: Windows hosts and licensed comparator
+systems.
 
+- **[The license](evidence/2026-12-25/license-grant-local.json).** The owner chose BUSL-1.1 with conversion to
+  MPL-2.0 four years after each release, similar to trstctl. [LICENSE](LICENSE) has
+  the grant. Production use is free at any size and without a license key;
+  hosting cratectl for others and competing products need a commercial license.
+  [The record](docs/licensing.md) says what differs from trstctl's text. Nothing is
+  published by this.
 - **[Campaign accepted at `0fd67eb`](evidence/2026-12-25/github-0fd67eb-exact-accepted.json).** All 52 jobs of 19 workflows
   passed at their first attempt, with 849 server tests on amd64 and 840 on
   arm64, each plainly and under the race detector. 12 more capabilities are
@@ -2058,7 +2064,6 @@ The 38 planned capabilities wait on owner inputs recorded in
   - FrogML targets the Artifactory API.
 - **Skills** proceeds on JFrog's documented ClawHub-compatible definition
   unless the owner says otherwise.
-- The Additional Use Grant wording.
 - Licensed comparator systems.
 - Windows hosts.
 

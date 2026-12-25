@@ -8,8 +8,9 @@ import (
 	"testing"
 )
 
-// Every module that is linked into this program is named in what it prints,
-// and so are the runtime and the libraries of the console.
+// The program prints its own license first. Every module that is linked into it
+// is named in the notices that follow, and so are the runtime and the libraries
+// of the console.
 func TestLicensesNameEveryLinkedModule(t *testing.T) {
 	var out bytes.Buffer
 	if err := writeLicenses(&out); err != nil {
@@ -20,6 +21,9 @@ func TestLicensesNameEveryLinkedModule(t *testing.T) {
 		t.Fatal("the test program does not list its modules")
 	}
 	text := out.String()
+	if !strings.HasPrefix(text, "SCOPE OF THIS LICENSE\n") || !strings.Contains(text, "\nBusiness Source License 1.1\n\nParameters\n\nLicensor:             certctl LLC\n") || !strings.Contains(text, "\nMozilla Public License Version 2.0\n") {
+		t.Error("the program does not print its own license")
+	}
 	for _, module := range info.Deps {
 		if !strings.Contains(text, "\n  "+module.Path+" "+module.Version+"\n") {
 			t.Error("no notice for", module.Path, module.Version)

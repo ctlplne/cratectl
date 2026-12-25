@@ -28,5 +28,7 @@ notices do not name.
 ## Consequences
 
 Every change of a dependency needs a run of the script, a Dependabot update
-included. The license of cratectl itself is a separate matter and waits for the
-owner. This collects texts. It gives no opinion on whether licenses agree.
+included. This collects texts. It gives no opinion on whether licenses agree.
+
+On 2026-12-25 the owner chose cratectl's own license. The script copies `LICENSE`
+beside the notices, and both programs print it first.

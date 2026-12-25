@@ -7,8 +7,7 @@ scope are in [STATUS.md](STATUS.md) and [the capability ledger](docs/qualificati
 No parity, production readiness, scanning or high-availability claim is made.
 GitHub Actions runs [real Linux x86-64 and ARM64 CI](docs/operator/github-ci.md),
 with a macOS ARM64 source job. The [CI qualification plan](docs/qualification/github-actions-plan.md)
-tracks additional work to move onto real runners and services. The owner-approved Additional Use Grant remains
-pending; see [GOAL.md](GOAL.md) before treating this source as a release.
+tracks additional work to move onto real runners and services. No release has been published.
 
 Implemented locally: PostgreSQL tenant isolation, immutable filesystem objects,
 transactional publication/events/outbox intent, tenant service tokens, manual
@@ -136,9 +135,7 @@ It needs Linux, the integration database and the stock clients. `make packaging`
 deliberately fails until its full campaign exists.
 
 [API contract](api/openapi.yaml), [architecture](docs/adr/0001-foundations.md),
-[threat model](docs/threat-model.md), [licensing hold](docs/licensing.md).
-Core licensing text requires owner approval before distribution; local engineering
-is authorized. There is currently no `ee/` code or license enforcement in core.
+[threat model](docs/threat-model.md).
 
 To stop the owned database without deleting data:
 
@@ -147,3 +144,14 @@ docker stop cratectl-dev-postgres
 ```
 
 Do not prune Docker resources or remove the retained volume as routine cleanup.
+
+## License
+
+The core is source-available under the [Business Source License 1.1](LICENSE).
+You may run it in production at no charge, at any size and without a license key.
+Offering it to others as a hosted or managed service, or building it into a
+competing product, needs a commercial license from certctl LLC. Each release
+becomes available under the Mozilla Public License 2.0 four years after it is
+published. The client code under `pkg/` and `integrations/` is under the Mozilla
+Public License 2.0 now. The [licensing record](docs/licensing.md) explains the
+terms in plain words; the LICENSE file is what binds.

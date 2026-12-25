@@ -47,7 +47,7 @@ All explanations, UI copy, documentation, and reports must be deeply technical a
 
 ## 2 Business model and the free core
 
-The core is source-available under BUSL-1.1, free for the production uses authorized by its Additional Use Grant, with each release converting to MPL-2.0 four years after publication. Client SDKs and protocol integration libraries should use the studio's MPL-2.0 client model. Reuse the owner's approved ctlplne licensing structure and record the exact cratectl grant before distribution. Pending final legal text does not block local engineering.
+The core is source-available under BUSL-1.1, free for the production uses authorized by its Additional Use Grant, with each release converting to MPL-2.0 four years after publication. Client SDKs and protocol integration libraries should use the studio's MPL-2.0 client model. Reuse the owner's approved ctlplne licensing structure and record the exact cratectl grant before distribution. Pending final legal text does not block local engineering. On 2026-12-25 the owner chose the terms: BUSL-1.1 with conversion to MPL-2.0 four years after each release, similar to trstctl. `LICENSE` records the exact grant.
 
 The product strategy is to make the complete production workflow freely operable, including capabilities incumbents place in commercial editions. The baseline parity scope in this goal belongs in core.
 

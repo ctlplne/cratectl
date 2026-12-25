@@ -1,0 +1,34 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64",
+ "owner_decision": "The owner asked on 2026-12-25 for a BUSL license with MPL-2.0 conversion on a rolling four years, similar to trstctl.",
+ "terms": {
+  "licensor": "certctl LLC",
+  "license": "BUSL-1.1",
+  "change_date": "Four years from the publication of each version",
+  "change_license": "MPL-2.0",
+  "core": "Every file outside integrations/, pkg/ and third_party/",
+  "client_trees": "MPL-2.0 already"
+ },
+ "followed": {
+  "file": "LICENSE of ctlplne/trstctl, read only",
+  "commit": "99ada6903e9f3f558e9639549b474f4a3ce93b02"
+ },
+ "checks": [
+  "The words of the Business Source License are those of BUSL-1.1 in the SPDX license list 3.27.0. The digest of its words is pinned.",
+  "The Change License is the whole Mozilla Public License 2.0, byte for byte the copy that each client tree ships.",
+  "The parameters name the licensor, a change date four years after publication and the change license. They hold no condition about license keys and no cap.",
+  "Every Go file outside third_party/ carries the SPDX identifier of its tree.",
+  "cratectl licenses and cratectld licenses print LICENSE first."
+ ],
+ "tests": [
+  "scripts/test_go_notices.py: LicenseTests",
+  "cmd/cratectld: TestLicensesNameEveryLinkedModule"
+ ],
+ "limits": [
+  "This is not a legal review.",
+  "Three parts of trstctl's text were left out or adapted, as docs/licensing.md lists: license keys, patents and what competes.",
+  "No release was published. That is still the owner's decision."
+ ]
+}

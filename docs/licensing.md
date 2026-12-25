@@ -1,35 +1,69 @@
-# Licensing record — local engineering only
+# Licensing record
 
-The approved sibling structure was inspected read-only at
-`../ctlplne-probectl/probectl/LICENSE` on 2026-10-28: BUSL-1.1 core, MPL-2.0 client
-trees, commercial code isolated under `ee/`, and four-year conversion per release.
-cratectl will follow that tree structure. There is currently no commercial code.
+[LICENSE](../LICENSE) is the binding text. This page explains it and records how
+it came about. Where the two differ, LICENSE wins.
 
-The sibling Additional Use Grant refers to license-key functionality. cratectl's
-goal explicitly prohibits core entitlement requirements, so that clause must
-not be copied into cratectl as a new core runtime restriction. The exact cratectl
-grant needs owner approval before distribution. Pending text does not block
-engineering. No publication is authorized by this run.
+## In plain words
 
-Proposed parameters, not approved legal terms: certctl LLC as licensor; cratectl
-core as Licensed Work; production permission for customer deployments and their
-service providers; no core usage caps; MPL-2.0 conversion four years after each
-release publication. Hosting/competitive-product restrictions require exact
-owner-approved wording. Do not silently finalize a grant.
+- **Production use is free.** Run the core at any size, for your company and its
+  affiliates. There is no license key, no meter and no cap.
+- **Your own software may go to anyone.** Customers, suppliers and the public may
+  download your packages and images from your cratectl, and contributors may
+  publish to it. That is not a hosted service.
+- **Hosting it for others needs a commercial license.** So does running it for a
+  customer as an ongoing service, wherever it runs.
+- **Setting it up for a customer is allowed.** Installing, upgrading, migrating or
+  repairing a customer's own deployment is project work, as long as the customer
+  administers it afterwards.
+- **A competing product needs a commercial license.** That is one whose main
+  purpose is to store, proxy, manage or distribute packages, images, models or
+  other artifacts. Other products may contain cratectl, and then say "Powered by
+  cratectl".
+- **The name and logo stay visible.** You may show yours beside them.
+- **Every release becomes MPL-2.0 four years after it is published.** The dates
+  roll: each release has its own. Code that is public before a release contains it
+  converts four years after it became public.
+- **Client code is MPL-2.0 already:** the Go client in `pkg/`, and the Terraform
+  provider, the MCP server and the conformance suite in `integrations/`.
 
-Core source uses the intended `BUSL-1.1` identifier; public protocol/SDK code,
-when introduced under `pkg/`, `proto/` and `examples/`, uses MPL-2.0. The Go
-client SDK `pkg/cratectl` is the first such code. Every file carries the
+## How it came about
+
+On 2026-12-25 the owner asked for BUSL-1.1 with conversion to MPL-2.0 on a rolling
+four years, similar to trstctl. The text follows trstctl's `LICENSE` of 2026-12-13
+(commit `99ada6903e`), which was read and not changed. It differs in this:
+
+| trstctl | cratectl | Why |
+| --- | --- | --- |
+| Condition (c) protects license-key functionality | Left out | The goal forbids license keys in the core, so there is nothing to protect. |
+| A patent license that names pending applications on trstctl | Left out | It states facts about trstctl. Whether any concern cratectl is for the owner to say. |
+| Terms for a proprietary `ee/` tree | A sentence that no part is proprietary | There is no such tree. |
+| Competing products manage certificates, secrets, keys and identities | They store, proxy, manage or distribute artifacts | Each names what the product does. |
+| Issuing credentials to your customers' devices is not a hosted service | Delivering your software to your customers or the public is not | The same allowance for this product. |
+| Contact by an e-mail address of trstctl | "Contact certctl LLC" | cratectl has no address yet. |
+
+The words of both licenses are the official ones. Tests compare them with the
+SPDX list and with the copies in the client trees. They also check the parameters
+and that each Go file carries the identifier of its tree. Both programs print
+LICENSE with `licenses`, before the third-party notices.
+
+The grant settles the terms. It does not publish anything: releases, images and
+packages still need the owner's decision.
+
+## Client code
+
+Protocol integrations and client code use MPL-2.0. The Go client SDK
+`pkg/cratectl` was the first such code. Every file carries the
 MPL-2.0 identifier, the directory ships the MPL-2.0 text (the same verified
 copy as the integrations, sha256
 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04), and the SDK
 imports only the Go standard library, never core packages. The architecture
 check enforces all three. The cratectl binaries do not include the SDK, so
 their notices are unchanged; the SDK is distributed as source with its
-LICENSE. Third-party
-dependencies retain their own licenses. This record is an explicit distribution
-hold, not a license check inside core. The LICENSE text of cratectl itself
-remains open under LEGAL.GRANT.
+LICENSE.
+
+## Third-party code
+
+Third-party dependencies retain their own licenses.
 
 `scripts/go_notices.py` collects the license texts of every Go module that our
 programs link on any supported platform, of the Go runtime, and of the code and

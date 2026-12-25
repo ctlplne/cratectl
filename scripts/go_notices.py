@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BUSL-1.1
-"""Collect the license texts of all Go code that is linked into our programs.
+"""Collect the license texts of all Go code that is linked into our programs,
+and give the programs a copy of our own license.
 
 Without arguments it writes the notices. With --check it fails when they are
 out of date, which happens when a dependency is added, removed or updated.
@@ -24,6 +25,10 @@ OUTPUTS = {
     'integrations/terraform/THIRD-PARTY-NOTICES.txt': ('integrations/terraform', ('.',), 'the Terraform provider for cratectl'),
     'integrations/mcp/THIRD-PARTY-NOTICES.txt': ('integrations/mcp', ('.',), 'the MCP server for cratectl'),
 }
+
+
+# The Go command embeds only files beside a package, so our license is copied.
+OWN = 'internal/notices/license.txt'
 
 
 def go():
@@ -106,8 +111,9 @@ def main():
     if sys.argv[1:] and not check:
         raise SystemExit('usage: go_notices.py [--check]')
     stale = []
-    for name, (module, programs, title) in OUTPUTS.items():
-        content = render(title, collect(module, programs))
+    contents = {OWN: (ROOT / 'LICENSE').read_text(encoding='utf-8')}
+    contents |= {name: render(title, collect(module, programs)) for name, (module, programs, title) in OUTPUTS.items()}
+    for name, content in contents.items():
         path = ROOT / name
         if check:
             if not path.is_file() or path.read_text(encoding='utf-8') != content:
