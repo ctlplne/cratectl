@@ -4,19 +4,27 @@
  "purpose": "The console in Firefox and WebKit on GitHub, outside an accepted campaign.",
  "runs": {
   "console-engines.yml 51824983876": "On Linux arm64 Firefox, WebKit and Chromium passed the complete suite of 27 specs with 214 checks each, also the journey that DEFECT.0295 had stopped. On amd64 one click did not happen in Firefox and another one in WebKit, until the limit of seven minutes for a journey had passed.",
-  "console-engines.yml 51803997907": "At 686aa88e on amd64 the same click had not happened in Firefox, and a third one in WebKit, with a limit of three minutes. A slow machine was taken for the cause then, and the limit was raised. That was wrong."
+  "console-engines.yml 51803997907": "At 686aa88e on amd64 the same click had not happened in Firefox, and a third one in WebKit, with a limit of three minutes. A slow machine was taken for the cause then, and the limit was raised. That was wrong.",
+  "console-engines.yml 51831140292": "At df092c99 Firefox passed on amd64 and Chromium on arm64, with 214 checks each. The journey of native lifecycles failed in WebKit on both and in Firefox on arm64: a repository did not appear after a search.",
+  "console-engines.yml 51840487005": "At d1a4bcda Firefox passed on both architectures and Chromium on arm64. The same journey failed in WebKit on both. The search had never been applied."
  },
  "firefox": "A fault of the test. It replaced the answers to the page's requests right after the sign-in, sometimes before the view's own first request. The page then signed out by itself, as it should, and the button that the test wanted to click was gone. The test now waits for the first answer.",
- "webkit": "Not explained for certain, because the summary of a failure did not say what the page showed. While the console's client was read for the cause, DEFECT.0296 was found: it refused its own seventh simultaneous request, and the view kept that error until somebody asked again.",
+ "webkit": "DEFECT.0297. When the view changes, the console moved the focus to the new title one animation frame later. On a slow machine somebody can be in the new view's search by then, and what they typed was lost. The browser's test types into whatever has the focus, so it typed into the title and searched for nothing. With few repositories the wanted one was in the list all the same, which is why the journey passed when it ran alone.",
  "repairs": {
   "web/src/api.ts": "Requests beyond the sixth wait their turn, and one that is cancelled meanwhile is never sent. A read whose connection breaks is asked once more; a change is not.",
-  "web/playwright.config.mjs, scripts/ci/browser_failure_summary.py": "An action that cannot happen ends after a minute, and the summary names the fixed phrases of the browser's log and of the page."
+  "web/playwright.config.mjs, scripts/ci/browser_failure_summary.py": "An action that cannot happen ends after a minute, and the summary names the fixed phrases of the browser's log and of the page.",
+  "web/src/App.tsx": "Whoever is already in the new view keeps the focus, and the address is followed without a gap."
  },
  "tests": {
   "web/unit/client.test.mjs": "Passed: nine requests at once, one of which is cancelled while it waits, a connection that breaks once and twice, a change that is never repeated, and an ended credential.",
-  "Console journeys": "The operator journey and the one of source configuration passed in Firefox 157 for Linux arm64 with the repaired console, on this Mac."
+  "Console journeys": "The operator journey and the one of source configuration passed in Firefox 157, and the operator journey in WebKit 27.2, both for Linux arm64 on this Mac.",
+  "Focus in a new view": "The operator journey holds the page's animation frames back until somebody has begun to type. It failed with the console before the repair and passes in WebKit with the repaired one."
  },
  "limits": [
-  "The repaired console has not run on amd64."
- ]
+  "The console that keeps the focus has not run on GitHub."
+ ],
+ "found_on_the_way": {
+  "DEFECT.0296": "The console's client refused its own seventh simultaneous request, and the view kept that error until somebody asked again.",
+  "DEFECT.0298": "The workspace read the address when it was first drawn and listened for changes only afterwards. A change in between left it on the wrong view for good. Seen once in WebKit, right after a sign-in."
+ }
 }

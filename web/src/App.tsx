@@ -39,7 +39,9 @@ function Workspace({client,identity,disconnect}:{client:Client;identity:Identity
   // React reads the address again once it listens. A change between the first
   // drawing and that moment would otherwise leave the page on the wrong view.
   const hash=useSyncExternalStore(onAddress,()=>location.hash),shown=useRef(hash),route=currentRoute(hash);const [revision,setRevision]=useState(0);const [modal,setModal]=useState<{title:string;content:ReactNode}>();const [notice,setNotice]=useState('');
-  useEffect(()=>{if(shown.current===hash)return;shown.current=hash;setNotice('');requestAnimationFrame(()=>document.getElementById('page-title')?.focus())},[hash]);
+  // A new view begins at its title, unless somebody is in it already: on a slow
+  // machine they may have gone to its search, and would lose what they type.
+  useEffect(()=>{if(shown.current===hash)return;shown.current=hash;setNotice('');requestAnimationFrame(()=>{const main=document.getElementById('main-content'),at=document.activeElement;if(at===main||!main?.contains(at))document.getElementById('page-title')?.focus()})},[hash]);
   useEffect(()=>{document.title=`cratectl · ${navigation.find(n=>n[0]===route)?.[1]??'Page not found'}`},[route]);
   function done(value:unknown,replayed:boolean){setModal(undefined);setRevision(v=>v+1);const job=(value as {job?:unknown})?.job;setNotice(`${replayed?'Original request confirmed.':'Request confirmed.'}${typeof job==='string'?' Job '+job+' is admitted; inspect its progress before assuming completion.':''}`)}
   function open(title:string,content:ReactNode){setModal({title,content})}

@@ -52,8 +52,8 @@ def page_at_the_end(result):
     for attachment in result.get('attachments', [])[:20]:
         path = Path(str(attachment.get('path') or ''))
         if attachment.get('name') == 'error-context' and path.is_file() and path.stat().st_size <= 4 << 20:
-            text = path.read_text(errors='replace')
-            return text[text.find('# Page snapshot'):] if '# Page snapshot' in text else ''
+            # The page, or the part that a check looked at. The test's source follows.
+            return '\n'.join(re.findall(r'```yaml\n(.*?)\n```', path.read_text(errors='replace'), re.DOTALL))
     return ''
 
 

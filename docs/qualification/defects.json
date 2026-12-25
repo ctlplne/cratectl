@@ -3015,7 +3015,27 @@
       "first_failure": "evidence/2026-12-26/console-amd64-trial.json",
       "repair": "Requests beyond the sixth wait their turn. A read whose connection breaks is asked once more, and a change is not.",
       "replay": "evidence/2026-12-26/console-amd64-trial.json",
-      "limits": "Found by reading. Whether the failed WebKit journeys on amd64 met it is not known."
+      "limits": "Found by reading while the failures on amd64 were looked into. It was not their cause."
+    },
+    {
+      "id": "DEFECT.0297",
+      "summary": "When the view of the console changed, the focus moved to the new title a moment later. On a slow machine somebody who had gone to the new view's search by then lost what they typed.",
+      "state": "repaired and replayed locally",
+      "candidate": "df092c99f245671b6d3da556c405e64f95b7899c",
+      "first_failure": "evidence/2026-12-26/console-amd64-trial.json",
+      "repair": "Whoever is already in the new view keeps the focus. The operator journey holds the page's frames back and checks both cases in every engine.",
+      "replay": "evidence/2026-12-26/console-amd64-trial.json",
+      "limits": "Seen in Firefox and WebKit on Linux."
+    },
+    {
+      "id": "DEFECT.0298",
+      "summary": "The console could miss a change of its address right after a sign-in and then stayed on the wrong view.",
+      "state": "repaired and replayed locally",
+      "candidate": "df092c99f245671b6d3da556c405e64f95b7899c",
+      "first_failure": "evidence/2026-12-26/console-amd64-trial.json",
+      "repair": "React reads the address again once it listens for changes.",
+      "replay": "evidence/2026-12-26/console-amd64-trial.json",
+      "limits": "Seen once in WebKit."
     }
   ]
 }
