@@ -94,6 +94,11 @@ snapshot is imported; waiting jobs that keep growing mean too few workers.
 The console's Replication and Intelligence pages show which repository or
 feed.
 
+A scrape reads counts from the database. With a million package versions in 100
+tenants, a million jobs and a million integrity checks it took about 50 ms, and
+less than a second while a busy machine served reads. Scrape every 15 seconds or
+less often, with a timeout of at least 10 seconds.
+
 ## Cache, policy and tenant shares
 
 These count the work of one process since it started (ADR 0241):

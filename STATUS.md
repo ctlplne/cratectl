@@ -8,15 +8,15 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-25 progress
 
-312 capabilities are verified at their recorded candidates, 132 are
+314 capabilities are verified at their recorded candidates, 130 are
 implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
 - **[Campaign accepted at `0fd67eb`](evidence/2026-12-25/github-0fd67eb-exact-accepted.json).** All 52 jobs of 19 workflows
   passed at their first attempt, with 849 server tests on amd64 and 840 on
-  arm64, each plainly and under the race detector. 10 more capabilities are
-  verified: Go proxies, groups and access rules, access rules with a
+  arm64, each plainly and under the race detector. 12 more capabilities are
+  verified: Go proxies, groups, replication and access rules, metrics, access rules with a
   JetBrains IDE and the JFrog CLI, migration from Pulp, code analysis,
   license policy, the race gate and the fuzz gate. LEGAL.CLIENT-MPL is not:
   that candidate's archives lacked the notices described next.

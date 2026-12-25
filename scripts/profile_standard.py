@@ -16,7 +16,9 @@ tenants with mixed sizes, then measures against GOAL section 17:
   must reach at least 80 percent of the faster of the two;
 - peak daemon memory while streaming a 1 GiB and a 10 GiB object: the larger
   object must not grow memory proportionally;
-- empty-install size, idle memory and CPU, and database growth.
+- empty-install size, idle memory and CPU, and database growth;
+- with --scrapes, the time of a /metrics scrape after a job and an integrity
+  check are added for every version, alone and while the metadata reads run.
 
 Every sample is kept; targets are not adjusted. Private data is removed.
 
@@ -124,6 +126,7 @@ def main():
     parser.add_argument('--seconds', type=int, default=120)
     parser.add_argument('--transfer-concurrency', type=int, default=512)
     parser.add_argument('--skip-large', action='store_true')
+    parser.add_argument('--scrapes', type=int, default=0, help='time this many /metrics scrapes, one a second, before the metadata reads and again during them')
     parser.add_argument('--tenants', type=int, default=100, help='standard profile: 100; large profile: 1000')
     parser.add_argument('--versions-per-tenant', type=int, default=10000, help='standard: 10000 (1M total); large: 10000 with 1000 tenants (10M)')
     parser.add_argument('--slow-query-log', help='copy statements slower than 50 ms to this file')
@@ -172,7 +175,7 @@ def main():
         with urllib.request.urlopen(req, timeout=600) as r:
             return r.status, r.read()
 
-    server = None
+    server = scraped = None
     try:
         pw = private / 'pw'
         pw.write_text(owner_key + '\n')
@@ -231,6 +234,45 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
         count = int(sql("SELECT count(*) FROM cratectl.artifacts"))
         report['results']['dataset'] = {'artifact_versions': count, 'tenants': TENANTS, 'seed_seconds': round(time.time() - started, 1),
                                         'size_mix': '80% 1 KiB, 18% 64 KiB, 2% 1 MiB', 'database_bytes': int(sql("SELECT pg_database_size('postgres')"))}
+        # A second server on the same database exposes /metrics, which needs TLS.
+        def scrapes():
+            command = ['curl', '--silent', '--fail', '--noproxy', '*', '--cacert', private / 'metrics.crt', '--header', '@' + str(private / 'metrics.header'),
+                       '--output', private / 'metrics.txt', '--write-out', '%{time_total}', f'https://127.0.0.1:{tls_port}/metrics']
+            taken = []
+            for _ in range(args.scrapes):
+                taken.append(round(float(subprocess.run(command, capture_output=True, text=True, check=True).stdout) * 1000, 1))
+                text = (private / 'metrics.txt').read_text()
+                if 'health_readable 0' in text or 'recovery_health_readable 1' not in text or 'operations_health_readable 1' not in text:
+                    raise RuntimeError('a scrape could not read the database')
+                time.sleep(1)
+            return {'milliseconds': taken, 'first_ms': taken[0], 'median_ms': sorted(taken)[len(taken) // 2], 'max_ms': max(taken), 'bytes': (private / 'metrics.txt').stat().st_size}
+        if args.scrapes:
+            damaged = VERSIONS // 1000
+            for n, digests in enumerate(seeds):
+                # Only the scrape reads these rows, so they skip the triggers
+                # and foreign keys that the workers' own rows pass.
+                sql(f"""BEGIN; SET LOCAL session_replication_role=replica; SELECT set_config('cratectl.tenant','tenant-{n:03d}',true);
+INSERT INTO cratectl.jobs(tenant,sequence,task,queue,kind,payload,state)
+SELECT 'tenant-{n:03d}',1000000+g,'event',CASE WHEN g%2=0 THEN 'events' ELSE 'integrity' END,'profile','{{}}',CASE WHEN g%1000=0 THEN 'failed' ELSE 'succeeded' END FROM generate_series(0,{VERSIONS - 1}) g;
+INSERT INTO cratectl.integrity_observations(tenant,sequence,task,generation,repository,digest,size,status,worker)
+SELECT 'tenant-{n:03d}',1000000+g,'event',1,'pkgs',CASE WHEN g<{damaged} THEN '{digests[0][0]}' ELSE encode(sha256(('{n}-'||g)::bytea),'hex') END,1024,
+ CASE WHEN g<{damaged} THEN 'corrupt' ELSE 'verified' END,'profile' FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
+            sql('ANALYZE cratectl.jobs; ANALYZE cratectl.integrity_observations;')
+            tls_port = free_port()
+            subprocess.run(['openssl', 'req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:P-256', '-nodes', '-days', '1', '-subj', '/CN=127.0.0.1', '-addext', 'subjectAltName=IP:127.0.0.1',
+                            '-keyout', private / 'metrics.key', '-out', private / 'metrics.crt'], capture_output=True, check=True)
+            secret = secrets.token_urlsafe(32)
+            (private / 'metrics.token').write_text(secret)
+            (private / 'metrics.header').write_text('Authorization: Bearer ' + secret)
+            scraped = subprocess.Popen([bindir / 'cratectld', 'serve', '--listen', f'127.0.0.1:{tls_port}', '--public-url', f'https://127.0.0.1:{tls_port}', '--objects', objects,
+                                        '--pagination-key-file', private / 'pagination.key', '--tls-cert', private / 'metrics.crt', '--tls-key', private / 'metrics.key', '--metrics-token-file', private / 'metrics.token'],
+                                       env={**{k: v for k, v in env.items() if k != 'CRATECTL_OWNER_DSN'}, 'GOMAXPROCS': '8'}, stdout=log, stderr=subprocess.STDOUT, cwd=private)
+            for _ in range(200):
+                if subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', '--cacert', private / 'metrics.crt', '--output', '/dev/null', f'https://127.0.0.1:{tls_port}/health/ready']).returncode == 0:
+                    break
+                time.sleep(0.1)
+            report['results']['scrape'] = {'jobs': int(sql('SELECT count(*) FROM cratectl.jobs')), 'integrity_checks': int(sql('SELECT count(*) FROM cratectl.integrity_observations')),
+                                           'load_average_before': [round(x, 1) for x in os.getloadavg()], 'alone': scrapes()}
         # Metadata resolution with vegeta.
         rnd = random.Random(5)
         targets = private / 'targets.txt'
@@ -246,8 +288,17 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
                 results.write_bytes(subprocess.run([vegeta, 'encode', '--to', 'csv'], input=out, capture_output=True, check=True).stdout)
             return json.loads(subprocess.run([vegeta, 'report', '-type', 'json'], input=out, capture_output=True, check=True).stdout)
         attack(30)
+        during = {}
+        side = threading.Thread(target=lambda: during.update(scrapes()), daemon=True) if args.scrapes else None
+        if side:
+            side.start()
         with Peak(server.pid) as peak:
             result = attack(args.seconds, diagnostics / 'vegeta-results.csv' if diagnostics else None)
+        if side:
+            side.join()
+            if not during:
+                raise RuntimeError('the scrapes during the reads failed')
+            report['results']['scrape']['during_reads'] = during
         lat = result['latencies']
         report['results']['metadata_resolution'] = {'rate_per_second': round(result['rate'], 1), 'throughput': round(result['throughput'], 1), 'requests': result['requests'],
                                                     'success': result['success'], 'status_codes': result['status_codes'], 'p50_ms': lat['50th'] / 1e6, 'p95_ms': lat['95th'] / 1e6,
@@ -328,12 +379,13 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
         report['results']['database_growth_bytes'] = int(sql("SELECT pg_database_size('postgres')")) - report['results']['empty_install']['database_bytes']
         report['passed'] = not report['verdict']
     finally:
-        if server and server.poll() is None:
-            server.terminate()
-            try:
-                server.wait(30)
-            except subprocess.TimeoutExpired:
-                server.kill()
+        for process in (scraped, server):
+            if process and process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(30)
+                except subprocess.TimeoutExpired:
+                    process.kill()
         if (data / 'postmaster.pid').exists():
             subprocess.run([PG / 'pg_ctl', '-D', data, 'stop', '-w', '-m', 'fast'], capture_output=True)
         pathlib.Path(args.report).write_text(json.dumps(report, indent=1) + '\n')
