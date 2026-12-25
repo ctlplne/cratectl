@@ -1,0 +1,15 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "before": "A restricted repository was open to single actors only, and nobody could list who had access.",
+ "tests": {
+  "TestTeamsOfTheIdentityProviderHaveGrants": "Passed. A group that SCIM provisions got access to seven repositories of different formats and to groups of them. Its members read every file at its native address and found it in the list of repositories, the search, npm search, Composer search, the container catalog and a group's list; a third person found nothing. Write access needed the role as well. Leaving the group ended the access with the next request and kept a grant of one's own. The owner of a repository and an administrator listed the grants page by page.",
+  "TestTemplate*": "Passed. A template can name teams, each once."
+ },
+ "limits": [
+  "The requests are the test's own, sent to the SCIM API as an identity provider sends them.",
+  "Path selectors still name single actors.",
+  "Native Linux CI has not run this."
+ ]
+}

@@ -403,7 +403,7 @@ func (s *Server) stageRubyGemsProxyVersions(ctx context.Context, i store.Identit
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}
-	metadata, err := json.Marshal(store.RubyGemsProxyVersions{Gems: gems})
+	metadata, err := json.Marshal(store.RubyGemsProxyVersions{Gems: gems}, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}
@@ -427,7 +427,7 @@ func (s *Server) stageRubyGemsProxyCatalog(ctx context.Context, i store.Identity
 	for _, entry := range entries {
 		catalog[store.RubyGemsReleaseKey(entry.Tuple(name))] = entry
 	}
-	metadata, err := json.Marshal(catalog)
+	metadata, err := json.Marshal(catalog, json.Deterministic(true))
 	if err != nil || int64(len(metadata)) > 16<<20 {
 		return "upstream_metadata_budget"
 	}
@@ -470,7 +470,7 @@ func (s *Server) stageRubyGemsProxyArchive(ctx context.Context, i store.Identity
 	case err != nil:
 		return "upstream_signature_invalid"
 	}
-	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true, Signature: signature})
+	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true, Signature: signature}, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}

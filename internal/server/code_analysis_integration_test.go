@@ -503,7 +503,7 @@ func TestCodeAnalysisOfJVMBytecodeWithStockSpotBugs(t *testing.T) {
 		t.Helper()
 		calls++
 		header := filepath.Join(private, "h"+strconv.Itoa(calls))
-		os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: jvm-"+strconv.Itoa(calls)+"\n"), 0600)
+		os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: jvm-analysis-"+strconv.Itoa(calls)+"\n"), 0600)
 		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}
 		if body != nil {
 			file := filepath.Join(private, "b"+strconv.Itoa(calls))

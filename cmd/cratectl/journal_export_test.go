@@ -58,7 +58,7 @@ func TestJournalCollectionFollowsPinnedPagesAndRejectsIncompleteOrChangedRespons
 					raw = append([]byte(`{"extra":true,`), raw[1:]...)
 				}
 				if scenario == "overflow" {
-					raw = bytes.Repeat([]byte("x"), crypt.MaxJournalPageBytes+1)
+					raw = bytes.Repeat([]byte("x"), crypt.MaxJournalLargePageBytes+1)
 				}
 				if scenario != "missing-newline" {
 					raw = append(raw, '\n')

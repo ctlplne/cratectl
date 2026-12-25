@@ -40,7 +40,8 @@ events queue cannot take the notifications, the grant is refused rather than
 made silently.
 
 Endpoints can also receive `artifact.quarantined`, which is journaled when
-a scan evaluation denies content (see [assessment](assessment.md)).
+a scan evaluation denies content (see [assessment](assessment.md)), and every
+other kind of change (see [webhooks](notifications.md)).
 
 The console's **Notifications** page, for administrators, lists the
 endpoints with their events and adds, edits and removes them, and lists

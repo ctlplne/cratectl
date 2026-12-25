@@ -297,9 +297,10 @@ collect them, purge the retired content first, then reclaim
 
    The preview lists, in path order and at most `max_targets`, retired
    content that is not held and that was retired for at least
-   `retired_seconds` (at least 3600). It counts the held and recent content
-   it skipped before limiting the selection. An early run of held or
-   recent paths cannot hide later eligible paths. The preview sets
+   `retired_seconds` (at least 3600). It counts the content that it skipped
+   before limiting the selection: `held`, `recent`, and `referenced` for a
+   file that a [release](releases.md) needs. An early run of such paths cannot
+   hide later eligible paths. The preview sets
    `more` when eligible content remains beyond the target limit.
    [Go modules](go-modules.md) require a complete three-path version.
    At the maximum limit of 1,000 paths, one batch can select 333 complete

@@ -85,7 +85,7 @@ func terraformProviderAt(a Artifact, namespace string) ([]byte, error) {
 		return nil, err
 	}
 	f.Namespace = namespace
-	return json.Marshal(f)
+	return json.Marshal(f, json.Deterministic(true))
 }
 
 // PublishTerraformProvider commits every file of one provider version in one

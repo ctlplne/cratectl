@@ -329,7 +329,8 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 		}
 		seen[key] = true
 	}
-	_, err := s.Mutate(ctx, i, "", "", "release.created", func(tx pgx.Tx) (any, int, error) {
+	authorize := func(tx pgx.Tx) error { return releaseVisibleInTx(ctx, tx, i, Release{Manifest: requested}) }
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.created", true, authorize, func(tx pgx.Tx) (any, int, error) {
 		manifest := make([]ReleaseArtifact, 0, len(requested))
 		named := map[string]bool{}
 		// The objects each VCS tag reaches, recorded once the release is.
@@ -404,6 +405,18 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 		return out, 201, nil
 	})
 	return out, err
+}
+
+// ReleaseRequested reports whether the request that the context carries
+// created its release before, to a caller who may still read what it names.
+func (s *Store) ReleaseRequested(ctx context.Context, i Identity, requested []ReleaseArtifact) (bool, error) {
+	if c := changeOf(ctx); c == nil || c.Key == "" || !i.CanWrite() || len(requested) > MaxReleaseArtifacts {
+		return false, nil // CreateRelease decides
+	}
+	if err := s.Tx(ctx, i, false, func(tx pgx.Tx) error { return releaseVisibleInTx(ctx, tx, i, Release{Manifest: requested}) }); err != nil {
+		return false, err
+	}
+	return s.Repeated(ctx, i)
 }
 
 func releaseInTx(ctx context.Context, tx pgx.Tx, name, version string) (Release, error) {
@@ -492,12 +505,9 @@ func (s *Store) DecideRelease(ctx context.Context, i Identity, name, version, st
 	if decision != "approve" && decision != "reject" || !validReason(reason) || !Name.MatchString(stage) {
 		return ErrConflict
 	}
-	_, err := s.Mutate(ctx, i, "", "", "release.decided", func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.decided", true, visibleRelease(ctx, i, name, version), func(tx pgx.Tx) (any, int, error) {
 		release, err := releaseInTx(ctx, tx, name, version)
 		if err != nil {
-			return nil, 0, err
-		}
-		if err := releaseVisibleInTx(ctx, tx, i, release); err != nil {
 			return nil, 0, err
 		}
 		if release.Creator == i.Actor {
@@ -517,9 +527,22 @@ func (s *Store) DecideRelease(ctx context.Context, i Identity, name, version, st
  ON CONFLICT(tenant,name,version,stage,approver) DO UPDATE SET decision=excluded.decision,reason=excluded.reason,decided_at=clock_timestamp()`, i.Tenant, name, version, stage, i.Actor, decision, reason); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"name": name, "version": version, "stage": stage, "decision": decision, "reason": reason}, 200, nil
+		release, err = releaseInTx(ctx, tx, name, version)
+		return answered{map[string]any{"name": name, "version": version, "stage": stage, "decision": decision, "reason": reason}, release}, 200, err
 	})
 	return err
+}
+
+// visibleRelease lets only a caller who may read every repository of a release
+// act on it.
+func visibleRelease(ctx context.Context, i Identity, name, version string) func(pgx.Tx) error {
+	return func(tx pgx.Tx) error {
+		release, err := releaseInTx(ctx, tx, name, version)
+		if err != nil {
+			return err
+		}
+		return releaseVisibleInTx(ctx, tx, i, release)
+	}
 }
 
 // ReleasePlan is what a promotion will verify and write, checked again in the
@@ -657,7 +680,7 @@ func planPromotionInTx(ctx context.Context, tx pgx.Tx, i Identity, name, version
 // stage's current release. The caller verified the stored bytes first.
 func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage string) (Release, error) {
 	var out Release
-	_, err := s.Mutate(ctx, i, "", "", "release.promoted", func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.promoted", true, visibleRelease(ctx, i, name, version), func(tx pgx.Tx) (any, int, error) {
 		plan, err := planPromotionInTx(ctx, tx, i, name, version, stage)
 		if err != nil {
 			return nil, 0, err
@@ -787,7 +810,8 @@ func (s *Store) RecordPromotionOutcome(ctx context.Context, i Identity, name, ve
 		}
 		return r
 	}, detail)
-	_, err := s.Mutate(ctx, i, "", "", "release.promotion."+state, func(tx pgx.Tx) (any, int, error) {
+	// The request that was refused may be repeated once its cause is gone.
+	_, err := s.Mutate(apart(ctx), i, "", "", "release.promotion."+state, func(tx pgx.Tx) (any, int, error) {
 		if _, err := releaseInTx(ctx, tx, name, version); err != nil {
 			return nil, 0, err
 		}
@@ -804,7 +828,7 @@ func (s *Store) Rollback(ctx context.Context, i Identity, name, stage, version s
 	if !i.CanWrite() {
 		return out, ErrDenied
 	}
-	_, err := s.Mutate(ctx, i, "", "", "release.rolled_back", func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.rolled_back", true, visibleRelease(ctx, i, name, version), func(tx pgx.Tx) (any, int, error) {
 		release, err := releaseInTx(ctx, tx, name, version)
 		if err != nil {
 			return nil, 0, err
@@ -903,8 +927,16 @@ func releaseStatusInTx(ctx context.Context, tx pgx.Tx, i Identity, stage string,
 }
 
 // MaxReleaseEvidenceEvents bounds the journal events one evidence bundle
-// carries.
-const MaxReleaseEvidenceEvents = 1000
+// carries. A scan, two SBOMs and a VEX document of every file of the largest
+// release fit, and 1,000 events of the release itself.
+const MaxReleaseEvidenceEvents = 4*MaxReleaseArtifacts + 1000
+
+// cratectl release-verify can select as many from a journal export.
+const _ = uint(crypt.MaxJournalVerifiedEvents - MaxReleaseEvidenceEvents)
+
+// MaxReleaseEvidenceBuilds bounds the builds one evidence bundle carries. The
+// same bytes can come out of every nightly build.
+const MaxReleaseEvidenceBuilds = 256
 
 // ReleaseEvidenceFormat names the bundle format cratectl release-verify reads.
 const ReleaseEvidenceFormat = "cratectl-release-evidence-v1"
@@ -917,13 +949,16 @@ const ReleaseEvidenceFormat = "cratectl-release-evidence-v1"
 // assessments and attestations against those events and the manifest, and
 // the manifest against artifact bytes.
 type ReleaseEvidence struct {
-	Format       string               `json:"format"`
-	Tenant       string               `json:"tenant"`
-	Release      Release              `json:"release"`
-	Builds       []Build              `json:"builds"`
-	Assessments  []ReleaseAssessment  `json:"assessments"`
-	Attestations []ReleaseAttestation `json:"attestations"`
-	Events       []crypt.JournalEvent `json:"events"`
+	Format  string  `json:"format"`
+	Tenant  string  `json:"tenant"`
+	Release Release `json:"release"`
+	Builds  []Build `json:"builds"`
+	// BuildsOmitted counts the other builds that produced these bytes: older
+	// ones, and any that the exporting caller may not see.
+	BuildsOmitted int                  `json:"builds_omitted"`
+	Assessments   []ReleaseAssessment  `json:"assessments"`
+	Attestations  []ReleaseAttestation `json:"attestations"`
+	Events        []crypt.JournalEvent `json:"events"`
 }
 
 // ExportReleaseEvidence assembles the evidence for one visible release.
@@ -941,28 +976,35 @@ func (s *Store) ExportReleaseEvidence(ctx context.Context, i Identity, name, ver
 		for _, a := range out.Release.Manifest {
 			digests = append(digests, a.Digest)
 		}
-		rows, err := tx.Query(ctx, `SELECT DISTINCT name,number FROM cratectl.build_artifacts WHERE role='output' AND digest=ANY($1::text[]) ORDER BY 1,2 LIMIT 256`, digests)
+		rows, err := tx.Query(ctx, `SELECT name,number,count(*) OVER () FROM cratectl.builds b
+ WHERE EXISTS(SELECT 1 FROM cratectl.build_artifacts a WHERE (a.tenant,a.name,a.number)=(b.tenant,b.name,b.number) AND a.role='output' AND a.digest=ANY($1::text[]))
+ ORDER BY recorded_at DESC,name,number LIMIT $2`, digests, MaxReleaseEvidenceBuilds)
 		if err != nil {
 			return err
 		}
-		pairs := [][2]string{}
+		pairs, produced := [][2]string{}, 0
 		for rows.Next() {
-			var n, number string
-			if err := rows.Scan(&n, &number); err != nil {
+			var pair [2]string
+			if err := rows.Scan(&pair[0], &pair[1], &produced); err != nil {
 				rows.Close()
 				return err
 			}
-			pairs = append(pairs, [2]string{n, number})
+			pairs = append(pairs, pair)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return err
 		}
 		for _, pair := range pairs {
-			if b, err := buildInTx(ctx, tx, i, pair[0], pair[1]); err == nil {
+			b, err := buildInTx(ctx, tx, i, pair[0], pair[1])
+			if err != nil && !errors.Is(err, ErrDenied) && !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			if err == nil {
 				out.Builds = append(out.Builds, b)
 			}
 		}
+		out.BuildsOmitted = produced - len(out.Builds)
 		if out.Assessments, err = releaseAssessmentsInTx(ctx, tx, out.Release); err != nil {
 			return err
 		}

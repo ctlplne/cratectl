@@ -114,7 +114,7 @@ func swiftRead(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) writeSwiftJSON(w http.ResponseWriter, r *http.Request, value any) {
-	body, err := json.Marshal(value)
+	body, err := json.Marshal(value, json.Deterministic(true))
 	if err == nil && int64(len(body)) > s.NativeMetadataBytes {
 		err = store.ErrMetadataLimit
 	}
@@ -447,7 +447,7 @@ func (s *Server) publishSwift(w http.ResponseWriter, r *http.Request, i store.Id
 	if !ok {
 		return
 	}
-	encoded, err := json.Marshal(store.SwiftRelease{ID: id.String(), Version: version, Manifests: manifests, Metadata: metadata, Validated: true, Signature: signature})
+	encoded, err := json.Marshal(store.SwiftRelease{ID: id.String(), Version: version, Manifests: manifests, Metadata: metadata, Validated: true, Signature: signature}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

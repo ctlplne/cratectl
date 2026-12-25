@@ -32,6 +32,8 @@ type ConfigurationPreview struct {
 	RefreshRequired  bool               `json:"refresh_required"`
 	RetainedBytes    bool               `json:"retained_bytes"`
 	DryRun           bool               `json:"dry_run"`
+	Repository       string             `json:"repository"`
+	Reason           string             `json:"reason"`
 }
 type ConfigurationChange struct {
 	Revision         int64              `json:"revision"`
@@ -45,7 +47,7 @@ type ConfigurationChange struct {
 }
 
 func configurationPreview(ctx context.Context, tx pgx.Tx, i Identity, repo string, input ConfigurationRequest, budget int) (ConfigurationPreview, []string, error) {
-	out := ConfigurationPreview{Groups: []string{}, MemberStates: []RepositoryState{}, RefreshRequired: true, RetainedBytes: true, DryRun: input.DryRun}
+	out := ConfigurationPreview{Groups: []string{}, MemberStates: []RepositoryState{}, RefreshRequired: true, RetainedBytes: true, DryRun: input.DryRun, Repository: repo, Reason: input.Reason}
 	if i.Role != "admin" {
 		return out, nil, ErrDenied
 	}

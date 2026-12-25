@@ -9,6 +9,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// ErrJournalRecord refuses a change whose journal record could not be exported.
+var ErrJournalRecord = errors.New("the change does not fit one journal record")
+
 var ErrJournalInput = errors.New("invalid bounded journal range input")
 var ErrJournalChanged = errors.New("retained journal anchor does not match the supplied checkpoint")
 
@@ -120,7 +123,8 @@ func journalPageInTx(ctx context.Context, tx pgx.Tx, start, head crypt.JournalAn
 		// A JSON string can expand each input byte into six escaped bytes. The
 		// fixed per-row/header reserve covers hashes, names, numbers and framing.
 		cost := 6*size + 512
-		if len(ids) >= limit || cost > remaining {
+		// A record too large to share a page has one of its own.
+		if len(ids) >= limit || len(ids) > 0 && cost > remaining {
 			break
 		}
 		ids = append(ids, sequence)

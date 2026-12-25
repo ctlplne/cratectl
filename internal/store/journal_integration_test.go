@@ -15,6 +15,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestJournalExportPinsImmutableRangeAndRechecksTenantAndCredentials(t *testing.T) {
@@ -219,5 +220,48 @@ func TestJournalExportRejectsOversizedGappedAndCorruptRetainedHistory(t *testing
 				t.Fatal("damaged retained history treated as a clean export", err, want)
 			}
 		})
+	}
+}
+
+// The server cannot rewrite history. Its database role may add to the journal,
+// the answers of repeated requests and the other records of what happened, and
+// read them, but not change, delete or empty any of them.
+func TestTheServerCannotRewriteItsRecords(t *testing.T) {
+	d, s, _, token, _ := schemaFixture(t)
+	i, err := s.Authenticate(t.Context(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.JournalCheckpoint(t.Context(), i)
+	if err != nil || before.Sequence == 0 {
+		t.Fatal(before, err)
+	}
+	for _, table := range []string{"events", "mutations", "cas_reclamations", "go_checksum_checkpoint_revisions", "go_checksum_forks", "go_checksum_legacy_reviews", "hold_matter_outcomes",
+		"hold_matter_operations", "integrity_observations", "integrity_schedule_revisions", "inventory_observations", "repository_configurations", "retention_observations", "retention_revisions", "retention_schedule_revisions"} {
+		for _, statement := range []string{"UPDATE cratectl." + table + " SET tenant=tenant", "DELETE FROM cratectl." + table, "TRUNCATE cratectl." + table} {
+			err := s.Tx(t.Context(), i, true, func(tx pgx.Tx) error {
+				_, err := tx.Exec(t.Context(), statement)
+				return err
+			})
+			var refused *pgconn.PgError
+			if !errors.As(err, &refused) || refused.Code != "42501" {
+				t.Errorf("%s: %v", statement, err)
+			}
+		}
+	}
+	if after, err := s.JournalCheckpoint(t.Context(), i); err != nil || after != before {
+		t.Error("the journal moved from", before, "to", after, err)
+	}
+	// Whoever owns the database can change a record. The chain of digests shows it.
+	owner, err := pgx.Connect(t.Context(), d.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(context.Background())
+	if tag, err := owner.Exec(t.Context(), `UPDATE cratectl.events SET payload=replace(payload,'"actor"','"Actor"') WHERE tenant=$1 AND sequence=1`, i.Tenant); err != nil || tag.RowsAffected() != 1 {
+		t.Fatal("the owner's change", tag, err)
+	}
+	if _, err := s.JournalPage(t.Context(), i, JournalRange{Through: before.Sequence, ThroughHash: before.Hash, Limit: 10}); err == nil {
+		t.Error("a changed record was exported as genuine")
 	}
 }

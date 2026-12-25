@@ -1,0 +1,43 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16, on a workstation with many other projects running",
+ "control": {
+  "candidate": "b7b5346f10e408defe813a7bf8a0a754bf2573ae",
+  "found": [
+   "TestEveryManagementChangeCanBeRepeated failed for each of its 37 changes. Most were made again: the journal had two records or more. Others answered 404 or 409 although the first request had worked. Every one took its key for a request with other bytes.",
+   "In TestEveryDocumentedOperationRefusesOutsiders a writer without a grant withdrew the distribution of a release that they may not see. The list for a destination named that release.",
+   "In TestEdgeSyncKeepsAnEdgeInStep the edge received nothing and reported nothing once 1,100 earlier releases existed (at 7bd71799)."
+  ]
+ },
+ "tests": {
+  "TestEveryManagementChangeCanBeRepeated": [
+   "37 kinds of change, each made once, repeated through a second server, sent with other bytes, and repeated again after all the others. A repeat got the first bytes and changed nothing.",
+   "Eight copies of one request at the same moment made one change.",
+   "Other actors, other tenants, an actor who lost the role and one who lost the grant got no recorded answer.",
+   "A refused request left its key free."
+  ],
+  "TestReplicationRequestsCanBeRepeated": [
+   "Runs, pushes, schedules and conflict decisions. A repeat ran nothing and undid no later decision."
+  ],
+  "TestRepeatedChangesHappenOnceAcrossDaemonsAndRestarts": [
+   "Seven kinds of change through two daemons at once, and again after both were killed."
+  ],
+  "TestEveryDocumentedOperationRefusesOutsiders": [
+   "All documented operations, also as a writer without a grant."
+  ],
+  "TestEdgeSyncKeepsAnEdgeInStep and TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep": [
+   "A release arrived behind 1,100 earlier ones. One that the edge may not read was counted and not named."
+  ]
+ },
+ "description": {
+  "operations": 208,
+  "added": "16 operations, 25 request bodies, and the list of events for webhooks",
+  "enforced": "The server answers only what the description has. TestMethodsFollowTheDescription and the outsider test read it."
+ },
+ "race_detector": "The first two tests, the restart test and the outsider test also passed with it.",
+ "limits": [
+  "Native Linux CI has not run this.",
+  "Most responses are described in words, without a schema."
+ ]
+}

@@ -38,6 +38,10 @@ func (s *Server) agentPlugins(w http.ResponseWriter, r *http.Request, i store.Id
 			s.agentPluginStorage(w, r, i, repo, path)
 			return
 		}
+		if c, ok := agentplugins.ParsePath(path); ok && read && r.URL.RawQuery == "properties" {
+			s.agentPluginProperties(w, r, i, repo, c)
+			return
+		}
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -115,12 +119,7 @@ func (s *Server) marketplaceBytes(ctx context.Context, i store.Identity, repo st
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return nil, errPluginOrigin
 	}
-	var entries []store.AgentPluginEntry
-	if repo.Mode == "proxy" {
-		entries, err = s.agentPluginRemoteIndex(ctx, i, repo, harness, force)
-	} else {
-		entries, err = s.DB.AgentPluginIndex(ctx, i, repo, harness, "", s.NativeVersionLimit, s.NativeMetadataBytes)
-	}
+	entries, err := s.agentPluginLatest(ctx, i, repo, harness, force)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +139,7 @@ func (s *Server) marketplaceBytes(ctx context.Context, i store.Identity, repo st
 		entry.Source.URL = base + e.Path() + "?sha256=" + e.Digest
 		market.Plugins = append(market.Plugins, entry)
 	}
-	data, err := json.Marshal(market)
+	data, err := json.Marshal(market, json.Deterministic(true))
 	if int64(len(data)) > s.NativeMetadataBytes {
 		return nil, store.ErrMetadataLimit
 	}
@@ -158,10 +157,25 @@ type pluginFolder struct {
 	Children []pluginChild `json:"children"`
 }
 
-// JF CLI checks a version folder before publishing and lists the parent
-// to resolve installs. Only expose coordinates the caller can download.
+// JF CLI checks a version folder before publishing, lists the parent to
+// resolve installs, and lists the repository to show its plugins. Only expose
+// coordinates the caller can download.
 func (s *Server) agentPluginStorage(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
 	path = strings.TrimSuffix(path, "/")
+	if path == "" {
+		entries, err := s.agentPluginLatest(r.Context(), i, repo, "", false)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		folder := pluginFolder{Repo: repo.Name, Path: "/", Children: []pluginChild{}}
+		for _, e := range entries {
+			folder.Children = append(folder.Children, pluginChild{URI: "/" + e.Name, Folder: true})
+		}
+		data, err := json.Marshal(folder, json.Deterministic(true))
+		s.pluginJSON(w, r, "folder.json", data, err)
+		return
+	}
 	name, version, exact := strings.Cut(path, "/")
 	if !agentplugins.ValidName(name) {
 		respondErr(w, store.ErrNotFound)
@@ -193,7 +207,7 @@ func (s *Server) agentPluginStorage(w http.ResponseWriter, r *http.Request, i st
 			folder.Children = append(folder.Children, pluginChild{URI: "/" + e.Version, Folder: true})
 		}
 	}
-	data, err := json.Marshal(folder)
+	data, err := json.Marshal(folder, json.Deterministic(true))
 	s.pluginJSON(w, r, "folder.json", data, err)
 }
 
@@ -223,7 +237,7 @@ func (s *Server) inspectAgentPlugin(ctx context.Context, i store.Identity, obj b
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(store.AgentPluginVersion{Plugin: p, Validated: true})
+	return json.Marshal(store.AgentPluginVersion{Plugin: p, Validated: true}, json.Deterministic(true))
 }
 
 func (s *Server) replicationDeriveAgentPlugin(ctx context.Context, i store.Identity, e *store.ReplicationEntry, obj blob.Object) string {

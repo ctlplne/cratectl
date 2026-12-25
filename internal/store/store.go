@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -128,7 +129,7 @@ type Store struct {
 }
 
 func Open(ctx context.Context, dsn string) (*Store, error) {
-	p, e := pgxpool.New(ctx, dsn)
+	p, e := openPool(ctx, dsn)
 	if e != nil {
 		return nil, errors.New("invalid runtime database configuration")
 	}
@@ -326,26 +327,41 @@ func nextEventSequence(ctx context.Context, tx pgx.Tx, i Identity) (int64, error
 func appendEvent(ctx context.Context, tx pgx.Tx, i Identity, kind string, data any) error {
 	return appendEventIntent(ctx, tx, i, kind, data, true)
 }
+
+// appendEventIntent records a change in the journal, and in the same
+// transaction what it causes: messages to the tenant's webhooks and, with
+// enqueue, its entry in the index of activity.
 func appendEventIntent(ctx context.Context, tx pgx.Tx, i Identity, kind string, data any, enqueue bool) error {
-	var seq int64
-	var prev string
-	e := tx.QueryRow(ctx, `SELECT sequence,hash FROM cratectl.events WHERE tenant=$1 ORDER BY sequence DESC LIMIT 1`, i.Tenant).Scan(&seq, &prev)
+	sequence, recorded, e := appendRecord(ctx, tx, i, kind, data)
+	if e != nil {
+		return e
+	}
+	if e = enqueueNotifications(ctx, tx, i, kind, sequence, recorded, data); e != nil || !enqueue {
+		return e
+	}
+	return enqueueEvent(ctx, tx, i, sequence, kind)
+}
+
+// appendRecord adds one record to the tenant's journal, chained to the last.
+func appendRecord(ctx context.Context, tx pgx.Tx, i Identity, kind string, data any) (int64, time.Time, error) {
+	var sequence int64
+	var previous string
+	recorded := time.Now().UTC()
+	e := tx.QueryRow(ctx, `SELECT sequence,hash FROM cratectl.events WHERE tenant=$1 ORDER BY sequence DESC LIMIT 1`, i.Tenant).Scan(&sequence, &previous)
 	if e != nil && !errors.Is(e, pgx.ErrNoRows) {
-		return e
+		return 0, recorded, e
 	}
-	payload, e := json.Marshal(map[string]any{"tenant": i.Tenant, "actor": i.Actor, "kind": kind, "data": data, "time": time.Now().UTC().Format(time.RFC3339Nano), "sequence": seq + 1})
+	sequence++
+	payload, e := json.Marshal(map[string]any{"tenant": i.Tenant, "actor": i.Actor, "kind": kind, "data": data, "time": recorded.Format(time.RFC3339Nano), "sequence": sequence})
 	if e != nil {
-		return e
+		return 0, recorded, e
 	}
-	hash := crypt.Digest(append([]byte(prev+"\n"), payload...))
-	_, e = tx.Exec(ctx, `INSERT INTO cratectl.events(tenant,sequence,payload,previous_hash,hash) VALUES($1,$2,$3,$4,$5)`, i.Tenant, seq+1, string(payload), prev, hash)
-	if e != nil {
-		return e
+	if len(payload) > crypt.MaxJournalPayload {
+		return 0, recorded, ErrJournalRecord
 	}
-	if !enqueue {
-		return nil
-	}
-	return enqueueEvent(ctx, tx, i, seq+1, kind)
+	hash := crypt.Digest(append([]byte(previous+"\n"), payload...))
+	_, e = tx.Exec(ctx, `INSERT INTO cratectl.events(tenant,sequence,payload,previous_hash,hash) VALUES($1,$2,$3,$4,$5)`, i.Tenant, sequence, string(payload), previous, hash)
+	return sequence, recorded, e
 }
 
 type Result struct {
@@ -378,7 +394,7 @@ func (s *Store) replayMutationChecked(ctx context.Context, i Identity, key, fing
 			return e
 		}
 		if expected != fingerprint {
-			return ErrConflict
+			return ErrKeyReused
 		}
 		found = true
 		result.Replay = true
@@ -395,6 +411,16 @@ func (s *Store) mutateIntent(ctx context.Context, i Identity, key, fingerprint, 
 	return s.mutateIntentChecked(ctx, i, key, fingerprint, kind, enqueue, nil, fn)
 }
 func (s *Store) mutateIntentChecked(ctx context.Context, i Identity, key, fingerprint, kind string, enqueue bool, authorize func(pgx.Tx) error, fn func(pgx.Tx) (any, int, error)) (Result, error) {
+	change := changeOf(ctx)
+	if key != "" {
+		change = nil // the operation reads its own key
+	}
+	if change != nil {
+		var e error
+		if key, fingerprint, e = change.begin(); e != nil {
+			return Result{}, e
+		}
+	}
 	var res Result
 	e := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
 		if authorize != nil {
@@ -407,7 +433,7 @@ func (s *Store) mutateIntentChecked(ctx context.Context, i Identity, key, finger
 			e := tx.QueryRow(ctx, `SELECT fingerprint,response,status FROM cratectl.mutations WHERE actor=$1 AND key=$2`, i.Actor, key).Scan(&fp, &res.Body, &res.Status)
 			if e == nil {
 				if fp != fingerprint {
-					return ErrConflict
+					return ErrKeyReused
 				}
 				res.Replay = true
 				return nil
@@ -420,20 +446,35 @@ func (s *Store) mutateIntentChecked(ctx context.Context, i Identity, key, finger
 		if e != nil {
 			return e
 		}
-		res.Status = status
-		res.Body, e = json.Marshal(data)
-		if e != nil {
+		answer := data
+		if a, ok := data.(answered); ok {
+			data, answer = a.event, a.answer
+		}
+		if res, e = newResult(status, answer); e != nil {
 			return e
 		}
 		if e = appendEventIntent(ctx, tx, i, kind, data, enqueue); e != nil {
 			return e
 		}
 		if key != "" {
-			_, e = tx.Exec(ctx, `INSERT INTO cratectl.mutations(tenant,actor,key,fingerprint,response,status) VALUES($1,$2,$3,$4,$5,$6)`, i.Tenant, i.Actor, key, fingerprint, res.Body, status)
+			e = insertMutation(ctx, tx, i, key, fingerprint, res)
 		}
 		return e
 	})
+	if e == nil && change != nil {
+		change.finish(res)
+	}
 	return res, e
+}
+
+func newResult(status int, answer any) (Result, error) {
+	body, e := json.Marshal(answer)
+	return Result{Body: body, Status: status}, e
+}
+
+func insertMutation(ctx context.Context, tx pgx.Tx, i Identity, key, fingerprint string, res Result) error {
+	_, e := tx.Exec(ctx, `INSERT INTO cratectl.mutations(tenant,actor,key,fingerprint,response,status) VALUES($1,$2,$3,$4,$5,$6)`, i.Tenant, i.Actor, key, fingerprint, res.Body, res.Status)
+	return e
 }
 
 type Artifact struct {
@@ -531,7 +572,7 @@ func (s *Store) PublishWithProperties(ctx context.Context, i Identity, repo stri
 			return nil, 0, e
 		}
 		if len(properties) == 0 {
-			return as, 201, nil
+			return published(repo, as), 201, nil
 		}
 		for _, a := range as {
 			if _, e := tx.Exec(ctx, `DELETE FROM cratectl.artifact_properties WHERE repository=$1 AND path=$2`, repo, a.Path); e != nil {
@@ -543,9 +584,19 @@ func (s *Store) PublishWithProperties(ctx context.Context, i Identity, repo stri
 				}
 			}
 		}
-		return map[string]any{"artifacts": as, "properties": properties}, 201, nil
+		return map[string]any{"repository": repo, "artifacts": published(repo, as), "properties": properties}, 201, nil
 	})
 	return e
+}
+
+// published is what the journal records of new artifacts, with the repository
+// that they were published to.
+func published(repo string, as []Artifact) []Artifact {
+	out := slices.Clone(as)
+	for n := range out {
+		out[n].Repository = repo
+	}
+	return out
 }
 
 type Event struct {
@@ -605,7 +656,7 @@ func (s *Store) replaceNativeReference(ctx context.Context, i Identity, repo str
 				if e = insertMavenChecksumReceipts(ctx, tx, i, repo, a, checksums); e != nil {
 					return nil, 0, e
 				}
-				return []Artifact{a}, 201, nil
+				return published(repo, []Artifact{a}), 201, nil
 			}
 		}
 		if len(checksums) > 0 && (r.Format != "maven" || !snapshot && !strings.HasSuffix(a.Path, "/maven-metadata.xml")) {

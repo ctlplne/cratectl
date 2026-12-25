@@ -35,7 +35,8 @@ repositories. Group endpoints do not own these references. Selection uses:
 - **Enabled:** allow new runs and execution. Disabling or replacing a policy
   stops further effects from jobs admitted under its previous revision.
 
-An active hold or strong incoming manifest reference always prevents retirement.
+An active hold, a strong incoming manifest reference and a [release that needs
+the file](releases.md#files-that-a-release-needs) always prevent retirement.
 Unvalidated legacy manifest metadata requires supported intake repair first.
 Referenced layers are retained; policies currently select manifests only.
 

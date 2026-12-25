@@ -137,17 +137,22 @@ func TestNuGetDiscoveryUsesConfiguredAuthority(t *testing.T) {
 		var document struct {
 			Version   string `json:"version"`
 			Resources []struct {
-				ID    string          `json:"@id"`
-				Types json.RawMessage `json:"@type"`
+				ID            string          `json:"@id"`
+				Types         json.RawMessage `json:"@type"`
+				ClientVersion string          `json:"clientVersion"`
 			} `json:"resources"`
 		}
-		if json.Unmarshal(w.Body.Bytes(), &document) != nil || document.Version != "3.0.0" || len(document.Resources) != 4 {
+		if json.Unmarshal(w.Body.Bytes(), &document) != nil || document.Version != "3.0.0" || len(document.Resources) != 5 {
 			t.Fatal("discovery resources")
 		}
 		for _, resource := range document.Resources {
 			if !strings.HasPrefix(resource.ID, "https://registry.example/base/nuget/owned/") {
 				t.Fatal("request Host influenced discovery")
 			}
+		}
+		// What Chocolatey looks for has the version from which clients may use it.
+		if last := document.Resources[4]; last.ID != "https://registry.example/base/nuget/owned/registration/" || string(last.Types) != `"RegistrationsBaseUrl/Versioned"` || last.ClientVersion != "4.3.0-alpha" {
+			t.Fatal("versioned registrations", last)
 		}
 		foundSearch := false
 		for _, resource := range document.Resources {

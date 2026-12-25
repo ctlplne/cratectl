@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -40,11 +41,7 @@ func (s *Server) intelligenceManagement(w http.ResponseWriter, r *http.Request, 
 			return true
 		}
 		f.Name = feed
-		if err := s.DB.SetIntelligenceFeed(r.Context(), i, f); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"name": feed, "repository": f.Repository, "max_age_seconds": f.MaxAgeSeconds})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.SetIntelligenceFeed(ctx, i, f) })
 	case action == "" && r.Method == http.MethodGet:
 		snapshot, err := s.DB.CurrentSnapshot(r.Context(), i, feed, time.Now())
 		if err != nil {
@@ -58,16 +55,17 @@ func (s *Server) intelligenceManagement(w http.ResponseWriter, r *http.Request, 
 			fail(w, 400, "invalid_snapshot", "Send the signed manifest as a DSSE envelope.")
 			return true
 		}
-		snapshot, err := s.DB.ImportSnapshot(r.Context(), i, feed, envelope, time.Now())
+		err := s.changed(w, r, func(ctx context.Context) error {
+			_, err := s.DB.ImportSnapshot(ctx, i, feed, envelope, time.Now())
+			return err
+		})
 		if errors.Is(err, store.ErrIntelligenceRollback) {
 			fail(w, 409, "intelligence_rollback", "This snapshot is not newer than the current one; older intelligence is never reactivated.")
 			return true
 		}
 		if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		writeJSON(w, 201, snapshot)
 	default:
 		fail(w, 405, "method_not_allowed", "Configure a feed with PUT, import snapshots with POST and read status with GET.")
 	}
@@ -87,7 +85,7 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	ctx := r.Context()
+	ctx, now := r.Context(), time.Now()
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
 	if err != nil {
 		fail(w, 413, "request_limit", "Send at most 4 MiB.")
@@ -102,11 +100,7 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 			fail(w, 400, "invalid_vulnerability_policy", "Send {\"policy\": {feed, max_cvss, deny_unscored, denied_licenses}} or {\"policy\": null}.")
 			return true
 		}
-		if err := s.DB.SetVulnerabilityPolicy(ctx, i, repo, body.Policy, time.Now()); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"repository": repo, "enforced": body.Policy != nil})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.SetVulnerabilityPolicy(ctx, i, repo, body.Policy, now) })
 	case action == "scans" && r.Method == http.MethodPost:
 		var body struct {
 			Path string `json:"path"`
@@ -115,12 +109,10 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 			fail(w, 400, "invalid_scan", "Send {\"path\": ...}.")
 			return true
 		}
-		scan, err := s.DB.RequestScan(ctx, i, repo, body.Path, time.Now())
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 202, scan)
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.RequestScan(ctx, i, repo, body.Path, now)
+			return err
+		})
 	case action == "scans" && r.Method == http.MethodGet:
 		path := r.URL.Query().Get("path")
 		if !ValidPath(path) {
@@ -134,18 +126,10 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 		}
 		writeJSON(w, 200, scan)
 	case action == "scans/rescan" && r.Method == http.MethodPost:
-		paths, err := s.DB.ScannedPaths(ctx, i, repo)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		for _, path := range paths {
-			if _, err := s.DB.RequestScan(ctx, i, repo, path, time.Now()); err != nil {
-				respondErr(w, err)
-				return true
-			}
-		}
-		writeJSON(w, 202, map[string]any{"repository": repo, "requested": paths})
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.RequestRescan(ctx, i, repo, now)
+			return err
+		})
 	case action == "scans/queue" && r.Method == http.MethodGet:
 		queue, err := s.DB.PendingScans(ctx, i, repo, 100, time.Now())
 		if err != nil {
@@ -181,19 +165,15 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 			fail(w, 400, "invalid_scan_result", "Send path, artifact_digest, snapshot_version, scanner, status, error, isolation and findings.")
 			return true
 		}
-		scan, err := s.DB.RecordScanResult(ctx, i, repo, result, time.Now())
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 201, scan)
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.RecordScanResult(ctx, i, repo, result, now)
+			return err
+		})
 	case action == "scans/evaluate" && r.Method == http.MethodPost:
-		count, err := s.DB.EvaluateRepository(ctx, i, repo, time.Now())
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"repository": repo, "evaluated": count})
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.EvaluateRepository(ctx, i, repo, now)
+			return err
+		})
 	case strings.HasPrefix(action, "waivers/") && r.Method == http.MethodPut:
 		var waiver store.Waiver
 		if !decodeManagement(data, &waiver) {
@@ -201,29 +181,26 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 			return true
 		}
 		waiver.ID = strings.TrimPrefix(action, "waivers/")
-		if err := s.DB.SetWaiver(ctx, i, repo, waiver, time.Now()); err != nil {
+		err := s.changed(w, r, func(ctx context.Context) error { return s.DB.SetWaiver(ctx, i, repo, waiver, now) })
+		if errors.Is(err, store.ErrConflict) && err != store.ErrConflict {
+			fail(w, 409, "conflict", "The waiver cannot be recorded: "+strings.TrimPrefix(err.Error(), store.ErrConflict.Error()+": ")+".")
+		} else if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		writeJSON(w, 200, waiver)
 	case strings.HasPrefix(action, "waivers/") && r.Method == http.MethodDelete:
-		if err := s.DB.DeleteWaiver(ctx, i, repo, strings.TrimPrefix(action, "waivers/"), time.Now()); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"repository": repo, "deleted": strings.TrimPrefix(action, "waivers/")})
+		s.change(w, r, func(ctx context.Context) error {
+			return s.DB.DeleteWaiver(ctx, i, repo, strings.TrimPrefix(action, "waivers/"), now)
+		})
 	case action == "vex" && r.Method == http.MethodPut:
 		path := r.URL.Query().Get("path")
 		if !ValidPath(path) || !json.Valid(data) {
 			fail(w, 400, "invalid_vex", "Send an OpenVEX JSON document for one artifact path.")
 			return true
 		}
-		count, err := s.DB.AttachVEX(ctx, i, repo, path, data, time.Now())
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"repository": repo, "path": path, "statements": count})
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.AttachVEX(ctx, i, repo, path, data, now)
+			return err
+		})
 	default:
 		fail(w, 405, "method_not_allowed", "Use a documented assessment method.")
 	}

@@ -31,6 +31,33 @@ type QueuePolicy struct {
 func QueueName(name string) bool {
 	return name == "events" || name == "integrity" || name == "maintenance"
 }
+
+// A worker takes some kinds of a queue's jobs in lanes of their own, so that
+// none waits behind the others (ADR 0256): a receiver that does not answer
+// holds up no projection, and the checks of a large migration hold up no
+// repair or reclamation.
+const (
+	ProjectionLane   = "projections"
+	DeliveryLane     = "deliveries"
+	VerificationLane = "verification"
+	StorageLane      = "storage"
+)
+
+// laneJobs returns the queue of a lane and the condition that its jobs meet. A
+// queue's own name stands for all of its jobs.
+func laneJobs(lane string) (queue, condition string) {
+	switch lane {
+	case ProjectionLane:
+		return "events", ` AND kind<>'` + NotificationKind + `'`
+	case DeliveryLane:
+		return "events", ` AND kind='` + NotificationKind + `'`
+	case VerificationLane:
+		return "integrity", ` AND kind='artifact.integrity'`
+	case StorageLane:
+		return "integrity", ` AND kind<>'artifact.integrity'`
+	}
+	return lane, ""
+}
 func (p QueuePolicy) Validate() error {
 	if !QueueName(p.Queue) || p.Capacity < 1 || p.Capacity > 2147483647 || p.MaxRunning < 1 || p.MaxRunning > 100000 || p.MaxAttempts < 1 || p.MaxAttempts > 10000 || p.RetrySeconds < 1 || p.RetryMaxSeconds < p.RetrySeconds || p.RetryMaxSeconds > 604800 {
 		return ErrConflict
@@ -48,6 +75,12 @@ func queuePolicy(ctx context.Context, tx pgx.Tx, tenant, queue string) (QueuePol
 	e := tx.QueryRow(ctx, `SELECT capacity,max_running,max_attempts,retry_seconds,retry_max_seconds FROM cratectl.queue_policies WHERE queue=$1`, queue).Scan(&p.Capacity, &p.MaxRunning, &p.MaxAttempts, &p.RetrySeconds, &p.RetryMaxSeconds)
 	return p, e
 }
+
+// outstandingJob is the condition of the index jobs_ready_idx, word for word. A
+// query about waiting or running jobs contains it. Without it PostgreSQL reads
+// every job that the tenant ever had, and sorts all that wait.
+const outstandingJob = `state IN ('pending','retry','running','cancel_requested')`
+
 func queueRoom(ctx context.Context, tx pgx.Tx, p QueuePolicy, count int) error {
 	if count == 0 {
 		return nil
@@ -56,7 +89,7 @@ func queueRoom(ctx context.Context, tx pgx.Tx, p QueuePolicy, count int) error {
 		return ErrConflict
 	}
 	var n int64
-	if e := tx.QueryRow(ctx, `SELECT count(*) FROM cratectl.jobs WHERE queue=$1 AND state NOT IN ('succeeded','failed','cancelled')`, p.Queue).Scan(&n); e != nil {
+	if e := tx.QueryRow(ctx, outstandingQuery, p.Queue).Scan(&n); e != nil {
 		return e
 	}
 	if int64(count) > int64(p.Capacity)-n {
@@ -298,8 +331,14 @@ func scanJob(row pgx.Row, j *Job) error {
 	}
 	return e
 }
-func jobAudit(ctx context.Context, tx pgx.Tx, i WorkerIdentity, kind string, j Job) error {
-	return appendEventIntent(ctx, tx, Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "worker"}, kind, map[string]any{"job": j.ID(), "queue": j.Queue, "generation": j.Generation, "worker": j.Worker, "state": j.State}, false)
+
+// jobAudit records what became of a job. Work on one repository names it.
+func jobAudit(ctx context.Context, tx pgx.Tx, i WorkerIdentity, kind, repository string, j Job) error {
+	record := map[string]any{"job": j.ID(), "queue": j.Queue, "generation": j.Generation, "worker": j.Worker, "state": j.State}
+	if repository != "" {
+		record["repository"] = repository
+	}
+	return appendEventIntent(ctx, tx, Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "worker"}, kind, record, false)
 }
 
 // cancellationReady runs with the job row locked. A reclamation can stop
@@ -317,8 +356,18 @@ func cancellationReady(ctx context.Context, tx pgx.Tx, j Job, state string) (boo
 	return ready, err
 }
 
-func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker string, lease time.Duration) (Job, error) {
+const (
+	outstandingQuery = `SELECT count(*) FROM cratectl.jobs WHERE queue=$1 AND ` + outstandingJob
+	runningQuery     = `SELECT count(*) FROM cratectl.jobs WHERE queue=$1 AND ` + outstandingJob + ` AND state IN ('running','cancel_requested') AND lease_until>clock_timestamp()`
+	claimQuery       = `SELECT ` + jobColumns + ` FROM cratectl.jobs WHERE queue=$1 AND ` + outstandingJob + ` AND (kind<>'storage.repair' OR payload->>'source_ready'='true') AND ((state IN ('pending','retry') AND available_at<=clock_timestamp()) OR (state IN ('running','cancel_requested') AND lease_until<=clock_timestamp() AND (lease_token<>'' OR available_at<=clock_timestamp())))`
+	claimOrder       = ` ORDER BY available_at,sequence,task FOR UPDATE SKIP LOCKED LIMIT 1`
+)
+
+// ClaimJob takes the next job of a queue or of a lane. The queue's limit of
+// running jobs applies to each lane.
+func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, lane, worker string, lease time.Duration) (Job, error) {
 	var j Job
+	queue, jobs := laneJobs(lane)
 	if !QueueName(queue) || !Name.MatchString(worker) || lease < time.Second || lease > 5*time.Minute {
 		return j, ErrConflict
 	}
@@ -333,14 +382,14 @@ func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker st
 			return e
 		}
 		var active int
-		if e = tx.QueryRow(ctx, `SELECT count(*) FROM cratectl.jobs WHERE queue=$1 AND state IN ('running','cancel_requested') AND lease_until>clock_timestamp()`, queue).Scan(&active); e != nil {
+		if e = tx.QueryRow(ctx, runningQuery+jobs, queue).Scan(&active); e != nil {
 			return e
 		}
 		if active >= p.MaxRunning {
 			return ErrBusy
 		}
 		for skipped := 0; skipped < 32; skipped++ {
-			e = scanJob(tx.QueryRow(ctx, `SELECT `+jobColumns+` FROM cratectl.jobs WHERE queue=$1 AND (kind<>'storage.repair' OR payload->>'source_ready'='true') AND ((state IN ('pending','retry') AND available_at<=clock_timestamp()) OR (state IN ('running','cancel_requested') AND lease_until<=clock_timestamp() AND (lease_token<>'' OR available_at<=clock_timestamp()))) ORDER BY available_at,sequence,task FOR UPDATE SKIP LOCKED LIMIT 1`, queue), &j)
+			e = scanJob(tx.QueryRow(ctx, claimQuery+jobs+claimOrder, queue), &j)
 			if errors.Is(e, pgx.ErrNoRows) {
 				empty = true
 				return nil
@@ -361,7 +410,7 @@ func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker st
 					return e
 				}
 				j.State = state
-				if e = jobAudit(ctx, tx, i, "job.recovered", j); e != nil {
+				if e = jobAudit(ctx, tx, i, "job.recovered", "", j); e != nil {
 					return e
 				}
 				continue
@@ -370,7 +419,7 @@ func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker st
 			if e != nil {
 				return e
 			}
-			return jobAudit(ctx, tx, i, "job.claimed", j)
+			return jobAudit(ctx, tx, i, "job.claimed", "", j)
 		}
 		empty = true
 		return nil
@@ -427,7 +476,7 @@ func (s *Store) ReleaseJob(ctx context.Context, i WorkerIdentity, j Job) (string
 			return e
 		}
 		j.State = outcome
-		return jobAudit(ctx, tx, i, "job.released", j)
+		return jobAudit(ctx, tx, i, "job.released", "", j)
 	})
 	return outcome, e
 }

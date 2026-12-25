@@ -16,21 +16,13 @@ const MaxTemplates = 256
 // MaxTemplateGrants bounds the grants a template gives each repository.
 const MaxTemplateGrants = 64
 
-// TemplateGrant is a repository grant a template gives each repository
-// created from it. Write authority requires read authority.
-type TemplateGrant struct {
-	Actor string `json:"actor"`
-	Read  bool   `json:"read"`
-	Write bool   `json:"write"`
-}
-
 // TemplateAccess is the access a template gives each repository created from
 // it: grants, which matter for restricted repositories, and owners, who
 // manage grants, review policy and labels without content access. Both are
 // applied in the creating transaction and recorded with the creation.
 type TemplateAccess struct {
-	Grants []TemplateGrant `json:"grants,omitempty"`
-	Owners []string        `json:"owners,omitempty"`
+	Grants []Grant  `json:"grants,omitempty"`
+	Owners []string `json:"owners,omitempty"`
 }
 
 func (a TemplateAccess) valid() bool {
@@ -39,10 +31,10 @@ func (a TemplateAccess) valid() bool {
 	}
 	seen := map[string]bool{}
 	for _, g := range a.Grants {
-		if !Name.MatchString(g.Actor) || seen[g.Actor] || !g.Read {
+		if !g.Valid() || seen[g.key()] || !g.Read {
 			return false
 		}
-		seen[g.Actor] = true
+		seen[g.key()] = true
 	}
 	owners := map[string]bool{}
 	for _, actor := range a.Owners {
@@ -61,7 +53,7 @@ func ApplyTemplateAccessInTx(ctx context.Context, tx pgx.Tx, i Identity, repo st
 		return ErrConflict
 	}
 	for _, g := range access.Grants {
-		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.repository_grants(tenant,repository,actor,can_read,can_write) VALUES($1,$2,$3,$4,$5)`, i.Tenant, repo, g.Actor, g.Read, g.Write); err != nil {
+		if _, err := SetRepositoryGrant(ctx, tx, i, repo, g); err != nil {
 			return err
 		}
 	}

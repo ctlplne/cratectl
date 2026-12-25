@@ -35,7 +35,7 @@ func gitLFSLockView(lock store.GitLFSLock) gitLFSLockJSON {
 }
 
 func writeGitLFSJSON(w http.ResponseWriter, status int, value any) {
-	body, err := json.Marshal(value)
+	body, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

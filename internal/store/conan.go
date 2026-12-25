@@ -284,7 +284,7 @@ WHERE a.repository=$1 AND starts_with(a.path,$2) AND a.media_type=ANY($3) AND NO
 			if state.Held {
 				return nil, 0, ErrHeld
 			}
-			if _, _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: f.path, Digest: f.digest, ExpectedRevision: state.Revision,
+			if _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: f.path, Digest: f.digest, ExpectedRevision: state.Revision,
 				Action: "delete", Reason: "native conan remove"}, MaxConanRemovedFiles, nil); err != nil {
 				return nil, 0, err
 			}

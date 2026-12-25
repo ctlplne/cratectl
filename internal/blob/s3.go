@@ -97,7 +97,7 @@ func NewS3(cfg S3Config, client *http.Client) (*S3, error) {
 		return nil, errors.New("multipart parts must be 5 MiB to 5 GiB")
 	}
 	if client == nil {
-		client = &http.Client{Timeout: 2 * time.Hour}
+		client = &http.Client{Timeout: 2 * time.Hour, Transport: watchedTransport{next: http.DefaultTransport, patience: storePatience}}
 	}
 	return &S3{base: u, cfg: cfg, client: client}, nil
 }
@@ -351,7 +351,7 @@ func (s *S3) putMultipart(ctx context.Context, key string, f *os.File, size int6
 		abort()
 		return err
 	}
-	resp, err = s.request(ctx, http.MethodPost, key, url.Values{"uploadId": {created.UploadID}}, bytes.NewReader(body), int64(len(body)), crypt.Digest(body), nil)
+	resp, err = s.request(context.WithValue(ctx, workKey{}, size), http.MethodPost, key, url.Values{"uploadId": {created.UploadID}}, bytes.NewReader(body), int64(len(body)), crypt.Digest(body), nil)
 	if err != nil {
 		abort()
 		return err

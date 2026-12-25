@@ -2,6 +2,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -9,6 +10,37 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
+
+// maxListedRecord bounds the payload that the live audit list shows. The
+// complete export carries every record.
+const maxListedRecord = 1 << 20
+
+type auditItem struct {
+	crypt.JournalEvent
+	// Omitted describes a record that is too large for the list.
+	Omitted *omittedRecord `json:"omitted,omitempty"`
+}
+
+type omittedRecord struct {
+	Bytes int    `json:"bytes"`
+	Actor string `json:"actor"`
+	Kind  string `json:"kind"`
+	Time  string `json:"time"`
+}
+
+func auditItems(events []crypt.JournalEvent) []auditItem {
+	out := make([]auditItem, len(events))
+	for n, e := range events {
+		out[n].JournalEvent = e
+		if len(e.Payload) > maxListedRecord {
+			omitted := omittedRecord{Bytes: len(e.Payload)}
+			_ = json.Unmarshal([]byte(e.Payload), &omitted)
+			omitted.Bytes = len(e.Payload)
+			out[n].Payload, out[n].Omitted = "", &omitted
+		}
+	}
+	return out
+}
 
 func journalQuery(raw string, allowed ...string) (url.Values, bool) {
 	if len(raw) > 8192 {
@@ -88,7 +120,7 @@ func (s *Server) journalManagement(w http.ResponseWriter, r *http.Request, i sto
 		if err != nil {
 			respondErr(w, err)
 		} else {
-			writeJSON(w, 200, map[string]any{"items": page.Items, "limit": limit, "more": page.More, "next_after": page.NextAfter})
+			writeJSON(w, 200, map[string]any{"items": auditItems(page.Items), "limit": limit, "more": page.More, "next_after": page.NextAfter})
 		}
 		return true
 	}

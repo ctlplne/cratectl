@@ -13,13 +13,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/jackc/pgx/v5"
 )
 
 // Both the direct path and harness use a disposable home. CI must
@@ -281,6 +282,196 @@ func TestJFPluginMarketplace(t *testing.T) {
 	readMarket(t, download("marketplace.json"), 0)
 	t.Log("Stock group marketplace and ZIP downloads followed approval and withdrawal.")
 	t.Log("Latest archive requested by path and by marketplace. CI refused missing evidence for both. Stock rt dl matched publisher SHA-256.")
+}
+
+// terminalAnswer runs a command on a terminal of its own and answers one
+// question. It ends in 97 if the command never asked.
+const terminalAnswer = `import os, pty, select, sys, time
+question, answer, *command = sys.argv[1:]
+child, terminal = pty.fork()
+if child == 0:
+    os.execvp(command[0], command)
+output, asked, end = b"", False, time.time() + 90
+while time.time() < end:
+    if not select.select([terminal], [], [], 1)[0]:
+        continue
+    try:
+        data = os.read(terminal, 4096)
+    except OSError:
+        break
+    if not data:
+        break
+    output += data
+    if not asked and question.encode() in output:
+        os.write(terminal, answer.encode() + b"\n")
+        asked = True
+else:
+    os.kill(child, 9)
+status = os.waitstatus_to_exitcode(os.waitpid(child, 0)[1])
+sys.stdout.buffer.write(output)
+sys.exit(status if asked else 97)
+`
+
+// The JFrog CLI installs a plugin into a real agent, stock Codex, and updates it
+// there. The registry offers a version once its digest is approved. JFrog's
+// evidence is missing, so a person is asked, and with a no nothing is installed.
+// A job without a terminal is refused unless it is set to accept packages
+// without evidence, in the way that JFrog documents. A denied version leaves
+// new machines on the older one. Codex runs no session and uses no account.
+func TestJFPluginInstallsIntoCodexAndUpdates(t *testing.T) {
+	codex, python := os.Getenv("CRATECTL_CODEX"), stockTool(t, "python3")
+	if !filepath.IsAbs(codex) {
+		t.Fatal("CRATECTL_CODEX must name the absolute stock Codex CLI path")
+	}
+	p, done := newReplicationPairWithIdentity(t, "plugins-codex")
+	defer done()
+	outside := func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Method == "CONNECT" || r.Host != "127.0.0.1:38443" {
+			w.WriteHeader(403)
+			return true
+		}
+		return false
+	}
+	p.intercept.Store(&outside)
+	const repo = "private-plugins"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.AgentPluginsFormat, Access: "restricted", RequireReview: true})
+	writer, read := galleryToken(t, p.ownerDSN, p.source.Tenant, "codex-writer", "writer"), galleryToken(t, p.ownerDSN, p.source.Tenant, "codex-reader", "reader")
+	galleryGrant(t, p.s, p.source, repo, "codex-writer", true, true)
+	galleryGrant(t, p.s, p.source, repo, "codex-reader", true, false)
+
+	skill := func(version string) string {
+		return "---\nname: notes\ndescription: Team notes for a release.\n---\n\nWrite the notes of " + version + ".\n"
+	}
+	publisher := newJFPluginClient(t, p.base, p.caFile, writer)
+	digests := map[string]string{}
+	path := func(version string) string { return "notes/" + version + "/notes-" + version + ".zip" }
+	publish := func(version string) {
+		t.Helper()
+		dir := filepath.Join(publisher.home, "source-"+version)
+		if err := os.MkdirAll(filepath.Join(dir, ".codex-plugin"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(dir, "skills", "notes"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		lifecycleFile(t, filepath.Join(dir, ".codex-plugin"), "plugin.json", []byte(`{"name":"notes","version":"`+version+`","description":"Team notes","author":{"name":"Docs"},"skills":"./skills/"}`))
+		lifecycleFile(t, filepath.Join(dir, "skills", "notes"), "SKILL.md", []byte(skill(version)))
+		publisher.run("", "agent", "plugins", "publish", dir, "--repo="+repo, "--version="+version, "--server-id=cratectl-plugins")
+		stored, err := p.s.DB.ArtifactState(t.Context(), p.source, repo, path(version))
+		if err != nil {
+			t.Fatal("the published plugin", version, err)
+		}
+		digests[version] = stored.Digest
+	}
+	decide := func(version, decision string) {
+		t.Helper()
+		if err := p.s.DB.Tx(t.Context(), p.source, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(t.Context(), tx, p.source, repo, path(version), digests[version], decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// machine is a new home with both programs. A job has no terminal.
+	machine := func(job ...string) *jfPluginClient {
+		t.Helper()
+		c := newJFPluginClient(t, p.base, p.caFile, read)
+		if err := os.Mkdir(filepath.Join(c.home, ".codex"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if len(job) == 0 {
+			c.env = slices.DeleteFunc(c.env, func(v string) bool { return v == "CI=true" })
+		}
+		c.env = append(append(c.env, job...), "TERM=dumb", "PATH="+commandDir(t, "codex", codex)+":/usr/bin:/bin")
+		return c
+	}
+	command := func(c *jfPluginClient, program string, args ...string) (string, error) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, program, args...)
+		cmd.Dir, cmd.Env = c.home, c.env
+		out, err := cmd.CombinedOutput()
+		return strings.ReplaceAll(string(out), read, "[redacted]"), err
+	}
+	answer := func(c *jfPluginClient, reply string, args ...string) (string, error) {
+		t.Helper()
+		return command(c, python, append([]string{"-c", terminalAnswer, "Continue with", reply, c.cli}, args...)...)
+	}
+	// installed is the version that Codex has, with the text of its skill.
+	installed := func(c *jfPluginClient) string {
+		t.Helper()
+		out, err := command(c, codex, "plugin", "list", "--json")
+		var list struct {
+			Installed []struct {
+				PluginID, Version string
+				Enabled           bool
+			}
+		}
+		if at := strings.Index(out, "{"); err != nil || at < 0 || json.Unmarshal([]byte(out[at:]), &list) != nil {
+			t.Fatal("codex plugin list", err, out)
+		}
+		for _, plugin := range list.Installed {
+			if plugin.PluginID == "notes@"+repo && plugin.Enabled {
+				text := mustRead(t, filepath.Join(c.home, ".codex", "plugins", "cache", repo, "notes", plugin.Version, "skills", "notes", "SKILL.md"))
+				if string(text) != skill(plugin.Version) {
+					t.Fatal("the installed skill", plugin.Version, string(text))
+				}
+				return plugin.Version
+			}
+		}
+		return ""
+	}
+	install := []string{"agent", "plugins", "install", "notes", "--repo=" + repo, "--harness=codex", "--server-id=cratectl-plugins"}
+	person := machine()
+	publish("1.9.0")
+	if out, err := answer(person, "y", install...); err == nil || installed(person) != "" {
+		t.Fatal("a version that nobody approved was installed", err, out)
+	}
+	decide("1.9.0", "allowed")
+	if out, err := answer(person, "n", install...); err == nil || !strings.Contains(out, "installation aborted by user") || installed(person) != "" {
+		t.Fatal("the person said no", err, out)
+	}
+	if out, err := answer(person, "y", install...); err != nil || installed(person) != "1.9.0" {
+		t.Fatal("jf agent plugins install", err, installed(person), out)
+	}
+	publish("1.10.0")
+	update := []string{"agent", "plugins", "update", "--slug=notes", "--repo=" + repo, "--harness=codex", "--server-id=cratectl-plugins"}
+	if out, err := answer(person, "y", update...); installed(person) != "1.9.0" {
+		t.Fatal("an update to a version that nobody approved", err, out)
+	}
+	decide("1.10.0", "allowed")
+	if out, err := answer(person, "y", update...); err != nil || installed(person) != "1.10.0" {
+		t.Fatal("jf agent plugins update", err, installed(person), out)
+	}
+	// The client's own search and list commands.
+	if out, err := command(person, person.cli, "agent", "plugins", "search", "note", "--repo="+repo, "--format=json", "--server-id=cratectl-plugins"); err != nil || !strings.Contains(out, `"1.10.0"`) || !strings.Contains(out, "Team notes") {
+		t.Fatal("jf agent plugins search", err, out)
+	}
+	if out, err := command(person, person.cli, "agent", "plugins", "list", "--repo="+repo, "--format=json", "--server-id=cratectl-plugins"); err != nil || !strings.Contains(out, `"notes"`) || !strings.Contains(out, `"1.10.0"`) {
+		t.Fatal("jf agent plugins list of the repository", err, out)
+	}
+	if out, err := command(person, person.cli, "agent", "plugins", "list", "--harness=codex", "--global", "--format=json", "--server-id=cratectl-plugins"); err != nil || !strings.Contains(out, `"1.10.0"`) {
+		t.Fatal("jf agent plugins list of the machine", err, out)
+	}
+	careful := machine("CI=true")
+	if out, err := command(careful, careful.cli, install...); err == nil || !strings.Contains(strings.ToLower(out), "evidence verification failed") || installed(careful) != "" {
+		t.Fatal("a job installed a plugin without evidence", err, out)
+	}
+	job := []string{"CI=true", "JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE=true"}
+	trusting := machine(job...)
+	if out, err := command(trusting, trusting.cli, install...); err != nil || installed(trusting) != "1.10.0" {
+		t.Fatal("a job that accepts packages without evidence", err, installed(trusting), out)
+	}
+	exact := machine(job...)
+	if out, err := command(exact, exact.cli, append(install, "--version=1.9.0")...); err != nil || installed(exact) != "1.9.0" {
+		t.Fatal("an exact version", err, installed(exact), out)
+	}
+	decide("1.10.0", "denied")
+	later := machine(job...)
+	if out, err := command(later, later.cli, install...); err != nil || installed(later) != "1.9.0" {
+		t.Fatal("after a denial", err, installed(later), out)
+	}
 }
 
 func TestJFPluginReplica(t *testing.T) {

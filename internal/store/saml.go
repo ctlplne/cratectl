@@ -71,7 +71,9 @@ ON CONFLICT(tenant) DO UPDATE SET config=excluded.config,enabled=excluded.enable
 RETURNING revision`, i.Tenant, raw, o.Enabled, o.MaxSessionSeconds, roles).Scan(&o.Revision); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"idp_metadata_url": o.IdPMetadataURL, "enabled": o.Enabled, "revision": o.Revision}, 200, nil
+		// The journal keeps the whole configuration, with the roles that groups
+		// get.
+		return o, 200, nil
 	})
 	return o, err
 }

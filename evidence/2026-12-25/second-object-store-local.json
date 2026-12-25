@@ -1,0 +1,14 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "before": "Every object store journey ran on Versity Gateway only, which has no storage classes.",
+ "tests": {
+  "TestObjectStoreJourneysOnSeaweedFS": "Passed. Nine journeys ran on SeaweedFS 4.59 as well: publications, encryption, versions and locks, tiers, archived repositories, scheduled tiers, audit and repair, the integrity sweep, and collection.",
+  "TestObjectStoreKeepsTheChosenStorageClass": "Passed. SeaweedFS reported the storage class that was asked for."
+ },
+ "limits": [
+  "SeaweedFS stores the class with an object and does nothing else with it. No provider that moves objects between media was used.",
+  "Native Linux CI has not run this."
+ ]
+}

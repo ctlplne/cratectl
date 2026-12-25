@@ -22,6 +22,21 @@ func nativeGenerationAdmitted(state Retrieval, admissions []NativeAdmission, sta
 	})
 }
 
+// confirmedDuringRequest reports whether a request may rest on what a source last
+// said about a path. That is so while the answer is fresh, and also when this
+// request saw the source confirm it, even if others have asked again since: a
+// source that forbids caching is asked once for every request, and clients send
+// many at a time. The caller compares the digest, so that an answer that has
+// changed in the meantime is never mixed with the confirmed one.
+func confirmedDuringRequest(state Retrieval, admissions []NativeAdmission) bool {
+	if state.State == "ready" && state.Fresh() {
+		return true
+	}
+	return (state.State == "ready" || state.State == "fetching") && slices.ContainsFunc(admissions, func(a NativeAdmission) bool {
+		return a.Repository == state.Repository && a.Path == state.Path && a.Generation <= state.Generation && !a.Stale
+	})
+}
+
 var errNativeSearchCatalog = errors.New("native search has no current catalog authority")
 
 // SearchSourceUnavailable reports that a group serves nothing through a member.

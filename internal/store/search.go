@@ -20,8 +20,8 @@ func SearchKey(a Artifact) string { return a.Repository + "\x00" + a.Path }
 // expression selector cannot be evaluated here and admits nothing: filtering
 // its rows afterwards would let a page's cursor tell that hidden artifacts
 // match.
-const (
-	searchAccess = `$1 OR r.access='tenant' OR EXISTS(SELECT 1 FROM cratectl.repository_grants g WHERE (g.tenant,g.repository,g.actor)=(r.tenant,r.name,$2) AND g.can_read)`
+var (
+	searchAccess = `$1 OR r.access='tenant' OR ` + readableBy("$2")
 
 	searchSelected = searchAccess + ` OR (r.format IN ('generic','maven') OR r.format='npm' AND r.mode='hosted') AND EXISTS(SELECT 1 FROM cratectl.repository_path_grants p
  WHERE (p.tenant,p.repository,p.actor)=(r.tenant,r.name,$2) AND NOT starts_with(p.selector,'csel:')

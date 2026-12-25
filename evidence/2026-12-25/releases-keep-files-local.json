@@ -1,0 +1,19 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "question": "GOAL.md section 12 asks that deletion considers release manifests together with holds, references and retention rules. Does a policy or a purge leave a release usable?",
+ "first_failure": {
+  "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+  "journey": "The same journey against the code before the change",
+  "policy": "All released builds, the released image, the Go module and the Maven version were eligible. After the run the file of the release that the stage served answered 404.",
+  "purge": "The purges took the released files in every repository. Restoring one answered 410 artifact_purged, so the stage could not go back to its release."
+ },
+ "tests": {
+  "TestReleasesKeepTheirFilesFromPoliciesAndPurges": "A policy that keeps the newest version retired only what no release needs, over generic files, a container image, a Go module and a Maven version of which a release names one file. At the stage it kept the copy of the release that the stage served. Released files that were deleted by hand survived a purge, and after they were restored every release could be distributed and rolled back to."
+ },
+ "limits": [
+  "Native Linux CI has not run this.",
+  "With 5,000 releases of 100 files each, a preview of a policy took 0.9 to 3 s and one of a purge 1.1 to 1.8 s, against 0.6 to 0.9 s and 0.02 to 0.09 s without releases. The workstation was busy with other work."
+ ]
+}

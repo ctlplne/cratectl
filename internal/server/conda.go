@@ -278,7 +278,7 @@ func (s *Server) publishConda(w http.ResponseWriter, r *http.Request, i store.Id
 		respondErr(w, err)
 		return
 	}
-	encoded, err := json.Marshal(store.CondaPackage{Package: metadata, MD5: hex.EncodeToString(checksum.Sum(nil)), Validated: true})
+	encoded, err := json.Marshal(store.CondaPackage{Package: metadata, MD5: hex.EncodeToString(checksum.Sum(nil)), Validated: true}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

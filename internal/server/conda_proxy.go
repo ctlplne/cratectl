@@ -269,7 +269,7 @@ func (s *Server) stageCondaProxyCatalog(ctx context.Context, i store.Identity, s
 	for _, entry := range entries {
 		catalog[entry.Path] = entry
 	}
-	metadata, err := json.Marshal(catalog)
+	metadata, err := json.Marshal(catalog, json.Deterministic(true))
 	if err != nil || int64(len(metadata)) > limit {
 		return "upstream_metadata_budget"
 	}
@@ -311,7 +311,7 @@ func (s *Server) stageCondaProxyArchive(ctx context.Context, i store.Identity, e
 	if err != nil {
 		return "upstream_archive_invalid"
 	}
-	encoded, err := json.Marshal(store.CondaPackage{Package: metadata, MD5: entry.MD5, Validated: true})
+	encoded, err := json.Marshal(store.CondaPackage{Package: metadata, MD5: entry.MD5, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}

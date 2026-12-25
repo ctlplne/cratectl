@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -73,30 +74,9 @@ func (s *Store) ReleaseBundleDocument(ctx context.Context, i Identity, name, ver
 	var raw []byte
 	var envelope *crypt.DSSEEnvelope
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		release, err := releaseInTx(ctx, tx, name, version)
-		if err != nil {
+		var err error
+		if doc, raw, err = bundleDocumentInTx(ctx, tx, i, name, version); err != nil {
 			return err
-		}
-		if err := releaseVisibleInTx(ctx, tx, i, release); err != nil {
-			return err
-		}
-		if err := releaseConsumableInTx(ctx, tx, i, release); err != nil {
-			return err
-		}
-		doc = BundleDocument{Format: ReleaseBundleFormat, Tenant: i.Tenant, Name: name, Version: version, ManifestDigest: release.ManifestDigest, Files: []BundleFile{}}
-		for _, a := range release.Manifest {
-			// A VCS tag is unusable without the objects it reaches, which
-			// the bundle carries beside it (ADR 0186).
-			if a.Closure != nil {
-				doc.Format = ReleaseBundleFormatV2
-			}
-			doc.Files = append(doc.Files, BundleFile{Repository: a.Repository, Path: a.Path, SHA256: a.Digest, Size: a.Size, Closure: a.Closure})
-		}
-		if raw, err = json.Marshal(doc); err != nil {
-			return err
-		}
-		if len(raw) > MaxBundleDocumentBytes {
-			return fmt.Errorf("%w: its bundle document would exceed %d MiB", ErrConflict, MaxBundleDocumentBytes>>20)
 		}
 		var stored []byte
 		err = tx.QueryRow(ctx, `SELECT envelope FROM cratectl.release_bundle_signatures WHERE name=$1 AND version=$2`, name, version).Scan(&stored)
@@ -214,30 +194,63 @@ func (s *Store) ReleaseBundleClosures(ctx context.Context, i Identity, name, ver
 	return out, err
 }
 
+// bundleDocumentInTx writes the document of a release that the caller may see
+// and whose artifacts current policy lets it take.
+func bundleDocumentInTx(ctx context.Context, tx pgx.Tx, i Identity, name, version string) (BundleDocument, []byte, error) {
+	var doc BundleDocument
+	release, err := releaseInTx(ctx, tx, name, version)
+	if err == nil {
+		err = releaseVisibleInTx(ctx, tx, i, release)
+	}
+	if err == nil {
+		err = releaseConsumableInTx(ctx, tx, i, release)
+	}
+	if err != nil {
+		return doc, nil, err
+	}
+	doc = BundleDocument{Format: ReleaseBundleFormat, Tenant: i.Tenant, Name: name, Version: version, ManifestDigest: release.ManifestDigest, Files: []BundleFile{}}
+	for _, a := range release.Manifest {
+		// A VCS tag is unusable without the objects it reaches, which
+		// the bundle carries beside it (ADR 0186).
+		if a.Closure != nil {
+			doc.Format = ReleaseBundleFormatV2
+		}
+		doc.Files = append(doc.Files, BundleFile{Repository: a.Repository, Path: a.Path, SHA256: a.Digest, Size: a.Size, Closure: a.Closure})
+	}
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		return doc, nil, err
+	}
+	if len(raw) > MaxBundleDocumentBytes {
+		return doc, nil, fmt.Errorf("%w: its bundle document would exceed %d MiB", ErrConflict, MaxBundleDocumentBytes>>20)
+	}
+	return doc, raw, nil
+}
+
 // AttachBundleSignature records a customer's DSSE signature over the bundle
 // document; it must sign exactly the current document. Writers only.
 func (s *Store) AttachBundleSignature(ctx context.Context, i Identity, name, version string, envelope crypt.DSSEEnvelope) error {
 	if !i.CanWrite() {
 		return ErrDenied
 	}
-	_, raw, _, err := s.ReleaseBundleDocument(ctx, i, name, version)
-	if err != nil {
-		return err
-	}
-	payload, err := decodeBase64(envelope.Payload)
-	if err != nil || envelope.PayloadType != ReleaseBundlePayloadType || string(payload) != string(raw) || len(envelope.Signatures) == 0 {
-		return fmt.Errorf("%w: the signature must cover this release's exact bundle document", ErrConflict)
-	}
 	encoded, _ := json.Marshal(envelope)
 	if len(encoded) > MaxBundleSignatureBytes {
 		return fmt.Errorf("%w: a bundle signature envelope is at most %d MiB", ErrConflict, MaxBundleSignatureBytes>>20)
 	}
-	_, err = s.Mutate(ctx, i, "", "", "release.bundle.signed", func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.bundle.signed", true, visibleRelease(ctx, i, name, version), func(tx pgx.Tx) (any, int, error) {
+		_, raw, err := bundleDocumentInTx(ctx, tx, i, name, version)
+		if err != nil {
+			return nil, 0, err
+		}
+		payload, err := decodeBase64(envelope.Payload)
+		if err != nil || envelope.PayloadType != ReleaseBundlePayloadType || string(payload) != string(raw) || len(envelope.Signatures) == 0 {
+			return nil, 0, fmt.Errorf("%w: the signature must cover this release's exact bundle document", ErrConflict)
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.release_bundle_signatures(tenant,name,version,envelope,signed_by) VALUES($1,$2,$3,$4,$5)
  ON CONFLICT(tenant,name,version) DO UPDATE SET envelope=excluded.envelope,signed_by=excluded.signed_by,signed_at=clock_timestamp()`, i.Tenant, name, version, encoded, i.Actor); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"name": name, "version": version, "document_sha256": crypt.Digest(raw)}, 200, nil
+		return answered{map[string]any{"name": name, "version": version, "document_sha256": crypt.Digest(raw)}, map[string]any{"name": name, "version": version, "signed": true}}, 200, nil
 	})
 	return err
 }
@@ -290,14 +303,7 @@ func (s *Store) Distribute(ctx context.Context, i Identity, name, version, desti
 	if !Name.MatchString(destination) || wave < 1 || wave > 100 {
 		return ErrConflict
 	}
-	_, err := s.Mutate(ctx, i, "", "", "release.distribution.opened", func(tx pgx.Tx) (any, int, error) {
-		release, err := releaseInTx(ctx, tx, name, version)
-		if err != nil {
-			return nil, 0, err
-		}
-		if err := releaseVisibleInTx(ctx, tx, i, release); err != nil {
-			return nil, 0, err
-		}
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.distribution.opened", true, visibleRelease(ctx, i, name, version), func(tx pgx.Tx) (any, int, error) {
 		existing, err := distributionsInTx(ctx, tx, name, version)
 		if err != nil {
 			return nil, 0, err
@@ -309,7 +315,8 @@ func (s *Store) Distribute(ctx context.Context, i Identity, name, version, desti
 			i.Tenant, name, version, destination, wave, i.Actor); err != nil {
 			return nil, 0, fmt.Errorf("%w: %s already has a distribution", ErrConflict, destination)
 		}
-		return map[string]any{"name": name, "version": version, "destination": destination, "wave": wave}, 201, nil
+		event := map[string]any{"name": name, "version": version, "destination": destination, "wave": wave}
+		return answered{event, map[string]any{"name": name, "version": version, "destination": destination, "wave": wave, "state": "pending"}}, 201, nil
 	})
 	return err
 }
@@ -353,7 +360,7 @@ func (s *Store) Acknowledge(ctx context.Context, i Identity, name, version, dest
 		return ErrDenied
 	}
 	raw, _ := json.Marshal(receipt)
-	_, err := s.Mutate(ctx, i, "", "", "release.distribution.acknowledged", func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.distribution.acknowledged", true, visibleRelease(ctx, i, name, version), func(tx pgx.Tx) (any, int, error) {
 		release, err := releaseInTx(ctx, tx, name, version)
 		if err != nil {
 			return nil, 0, err
@@ -376,7 +383,7 @@ func (s *Store) Acknowledge(ctx context.Context, i Identity, name, version, dest
 		if tag.RowsAffected() != 1 {
 			return nil, 0, fmt.Errorf("%w: no pending distribution to this destination", ErrConflict)
 		}
-		return map[string]any{"name": name, "version": version, "destination": destination, "receipt_sha256": crypt.Digest(raw)}, 200, nil
+		return answered{map[string]any{"name": name, "version": version, "destination": destination, "receipt_sha256": crypt.Digest(raw)}, map[string]any{"destination": destination, "state": "acknowledged"}}, 200, nil
 	})
 	return err
 }
@@ -391,7 +398,7 @@ func (s *Store) Withdraw(ctx context.Context, i Identity, name, version, destina
 	if !validReason(reason) || reason == "" {
 		return ErrConflict
 	}
-	_, err := s.Mutate(ctx, i, "", "", "release.distribution.withdrawn", func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "release.distribution.withdrawn", true, visibleRelease(ctx, i, name, version), func(tx pgx.Tx) (any, int, error) {
 		tag, err := tx.Exec(ctx, `UPDATE cratectl.release_distributions SET state='withdrawn',changed_at=clock_timestamp() WHERE name=$1 AND version=$2 AND destination=$3 AND state<>'withdrawn'`, name, version, destination)
 		if err != nil {
 			return nil, 0, err
@@ -399,7 +406,7 @@ func (s *Store) Withdraw(ctx context.Context, i Identity, name, version, destina
 		if tag.RowsAffected() != 1 {
 			return nil, 0, ErrNotFound
 		}
-		return map[string]any{"name": name, "version": version, "destination": destination, "reason": reason}, 200, nil
+		return answered{map[string]any{"name": name, "version": version, "destination": destination, "reason": reason}, map[string]any{"destination": destination, "state": "withdrawn"}}, 200, nil
 	})
 	return err
 }
@@ -415,24 +422,83 @@ type DestinationDistribution struct {
 	ChangedAt time.Time `json:"changed_at"`
 }
 
-// DestinationDistributions lists every release distributed to destination,
-// for an edge agent that keeps the destination in step (ADR 0147).
-func (s *Store) DestinationDistributions(ctx context.Context, i Identity, destination string) ([]DestinationDistribution, error) {
-	out := []DestinationDistribution{}
-	if !Name.MatchString(destination) {
-		return out, ErrConflict
+// DestinationPage is one page of the releases distributed to a destination.
+// Hidden counts those of the page that name a repository the caller may not
+// read. An empty Next ends the list, whatever the page holds.
+type DestinationPage struct {
+	Items  []DestinationDistribution `json:"items"`
+	Hidden int                       `json:"hidden"`
+	Next   string                    `json:"next"`
+}
+
+// DestinationDistributions lists the releases distributed to destination, for
+// an edge agent that keeps the destination in step (ADR 0147). They are
+// ordered by their last change, so one that changes while the list is read
+// moves behind the reader and none is missed. cursor is the Next of the page
+// before.
+func (s *Store) DestinationDistributions(ctx context.Context, i Identity, destination, cursor string, limit int) (DestinationPage, error) {
+	page := DestinationPage{Items: []DestinationDistribution{}}
+	var changed *time.Time
+	var name, version string
+	if cursor != "" {
+		parts := strings.Split(cursor, ",")
+		if len(parts) != 3 || !Name.MatchString(parts[1]) || !ValidReleaseVersion(parts[2]) {
+			return page, ErrConflict
+		}
+		at, err := time.Parse(time.RFC3339Nano, parts[0])
+		if err != nil {
+			return page, ErrConflict
+		}
+		changed, name, version = &at, parts[1], parts[2]
+	}
+	if !Name.MatchString(destination) || limit < 1 || limit > 1000 {
+		return page, ErrConflict
+	}
+	type candidate struct {
+		DestinationDistribution
+		repositories []string
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT name,version,wave,state,changed_at FROM cratectl.release_distributions WHERE destination=$1 ORDER BY changed_at,name,version LIMIT 1000`, destination)
+		rows, err := tx.Query(ctx, `SELECT d.name,d.version,d.wave,d.state,d.changed_at,ARRAY(SELECT DISTINCT a->>'repository' FROM cratectl.releases r,jsonb_array_elements(r.manifest) a WHERE r.name=d.name AND r.version=d.version)
+FROM (SELECT name,version,wave,state,changed_at FROM cratectl.release_distributions WHERE destination=$1 AND ($2::timestamptz IS NULL OR (changed_at,name,version)>($2,$3,$4)) ORDER BY changed_at,name,version LIMIT $5) d ORDER BY d.changed_at,d.name,d.version`, destination, changed, name, version, limit+1)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (DestinationDistribution, error) {
-			var d DestinationDistribution
-			err := row.Scan(&d.Name, &d.Version, &d.Wave, &d.State, &d.ChangedAt)
-			return d, err
+		found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (candidate, error) {
+			var c candidate
+			err := row.Scan(&c.Name, &c.Version, &c.Wave, &c.State, &c.ChangedAt, &c.repositories)
+			return c, err
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		if len(found) > limit {
+			found = found[:limit]
+			last := found[limit-1]
+			page.Next = last.ChangedAt.UTC().Format(time.RFC3339Nano) + "," + last.Name + "," + last.Version
+		}
+		readable := map[string]bool{}
+		for _, c := range found {
+			visible := true
+			for _, repository := range c.repositories {
+				ok, checked := readable[repository]
+				if !checked {
+					_, err := repositoryRecordInTx(ctx, tx, i, repository, "read")
+					if err != nil && !errors.Is(err, ErrDenied) && !errors.Is(err, ErrNotFound) {
+						return err
+					}
+					ok = err == nil
+					readable[repository] = ok
+				}
+				visible = visible && ok
+			}
+			if visible {
+				page.Items = append(page.Items, c.DestinationDistribution)
+			} else {
+				page.Hidden++
+			}
+		}
+		return nil
 	})
-	return out, err
+	return page, err
 }

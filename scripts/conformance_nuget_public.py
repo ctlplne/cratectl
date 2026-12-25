@@ -92,8 +92,11 @@ def public_nuget(h):
         with (work / 'restore.log').open('xb') as log:
             code, output = run_owned_client(args, work, extra, timeout=75, capture_limit=32 << 10, output_sink=log)
         if denied:
+            # The proxy lists the remote's other versions, so the client reports
+            # that this one is missing (NU1102), not the whole package.
             h.check('a fresh locked restore respects public proxy review revocation',
-                    code != 0 and ('NU1101' in output or 'NU1301' in output or '403 (Forbidden)' in output))
+                    code != 0 and f'NU1102: Unable to find package Polly with version (= {VERSION})' in output
+                    and not (installed / package_path('Polly')).exists())
             return None
         h.check('stock dotnet restores the pinned public package graph ' + label, code == 0)
         lock_bytes = expected_lock.read_bytes()

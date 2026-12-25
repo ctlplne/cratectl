@@ -10,8 +10,8 @@ import re
 import sys
 from collections import Counter
 
-from campaign_contract import COMPATIBLE_FILES, OPTIONAL_CONTRACTS, WORKFLOWS, jobs as job_contracts
-from campaign_reports import declared_not_native, validate_custom, validate_summary
+from campaign_contract import COMPATIBLE_FILES, MACOS_JOURNEYS, OPTIONAL_CONTRACTS, WORKFLOWS, jobs as job_contracts
+from campaign_reports import CONSOLE_CHECKS, NATIVE_COUNTS, SERVICE_CHECKS, declared_not_native, validate_custom, validate_summary
 from compose_evidence import CHECKS as COMPOSE_CHECKS
 from linux_install_evidence import CHECKS as LINUX_INSTALL_CHECKS
 from terraform_provider_evidence import BASE_CHECKS as IAC_BASE, CLIENT_CHECKS as IAC_CHECKS
@@ -245,7 +245,7 @@ EDITOR_CONSTRAINTS = [['integration && ' + tag] for tag in EDITOR_TAGS]
 EDITOR_HELPERS = ['integration && (' + ' || '.join(EDITOR_TAGS) + ')']
 EDITOR_CLIENTS = {arch: Counter([
     f'VSCodium 1.143.17232 c072cf642cbbadabefa22f39c58cc902a8b7427f {machine} ', 'vsce 4.1.1',
-    'IntelliJ IC 2025.2.6.6 252.28539.187', 'jf version 2.121.0']) for arch, machine in (('amd64', 'x64'), ('arm64', 'arm64'))}
+    'IntelliJ IC 2025.2.6.6 252.28539.187', 'jf version 2.121.0', 'codex-cli 0.180.0']) for arch, machine in (('amd64', 'x64'), ('arm64', 'arm64'))}
 
 
 def file_tests(package, body):
@@ -458,8 +458,20 @@ def check_log(raw, spec, source):
         # with the reviewed release of each stock client.
         require(source.editor_cases, 'editor_client_inventory')
         step_outcomes(text, source.editor_cases, 'editor-clients')
-        clients = re.findall(r'(?m)^\S+ PASS: ((?:VSCodium|vsce|IntelliJ|jf version) .+)$', text)
+        clients = re.findall(r'(?m)^\S+ PASS: ((?:VSCodium|vsce|IntelliJ|jf version|codex-cli) .+)$', text)
         require(Counter(clients) == EDITOR_CLIENTS[spec['arch']], 'editor_client_release')
+    if kind == 'console-engines':
+        # The whole console suite passed once in each engine. The main
+        # workflow runs it in Chromium on amd64.
+        engines = [' in firefox', ' in webkit'] + ([''] if spec['arch'] == 'arm64' else [])
+        runs = re.findall(r'(?m)^\S+ ([A-Z]+): (\d+) assertions; real operator console( in [a-z]+)?; ', text)
+        require(runs == [('PASSED', str(CONSOLE_CHECKS), engine) for engine in engines], 'console_engine_inventory')
+    if kind == 'linux-service':
+        # The whole journey passed once, and the check inventory is exact.
+        names = [json.loads(name) for name in re.findall(r'(?m)^\S+   ("(?:[^"\\]|\\.)*"),?$', text)]
+        require(len(names) == len(set(names)) == SERVICE_CHECKS
+                and len(re.findall(r'(?m)^\S+ PASS: ' + str(SERVICE_CHECKS) + ' checks of cratectl as systemd services$', text)) == 1,
+                'linux_service_inventory')
     if kind == 'assurance':
         # Both Linux archives scanned clean beside a positive control, and
         # their provenance verified while altered archives were refused.
@@ -467,8 +479,9 @@ def check_log(raw, spec, source):
                 and len(re.findall(r'(?m)^\S+ PASS: candidate scan clean with positive control; provenance attested and verified; tampered archives refused$', text)) == 1
                 and not re.search(r'(?m)^\S+ finding ', text), 'candidate_assurance_result')
     if kind == 'cocoapods-macos':
-        # The macOS workflow reports two invocations. Require every Xcode
-        # and SwiftPM subtest, including both sides of the daemon restart.
+        # The macOS workflow reports three invocations and the installation.
+        # Require every Xcode and SwiftPM subtest, including both sides of the
+        # daemon restart.
         names = source.cocoapods
         require(names and all(text.count('--- PASS: ' + name + ' (') == 1 for name in names),
                 'cocoapods_macos_native_inventory')
@@ -481,7 +494,10 @@ def check_log(raw, spec, source):
                     expected[f'{test}/{client}-{route}'] += 1
         actual = re.findall(r'(?m)^\S+ --- PASS: (TestSwift\S+) \([0-9.]+s\)$', text)
         totals = re.findall(r'(?m)^\S+ PASS: (\d+) tests, 0 failures, 0 skips$', text)
-        require(Counter(actual) == expected and totals == [str(len(names)), '2'], 'swift_macos_registry_inventory')
+        require(Counter(actual) == expected and totals == [str(len(names)), '2', str(len(MACOS_JOURNEYS))], 'swift_macos_registry_inventory')
+        require(all(text.count('--- PASS: ' + name + ' (') == 1 for name in MACOS_JOURNEYS)
+                and len(re.findall(r'(?m)^\S+ PASSED: ' + str(NATIVE_COUNTS['installation']) + r' assertions; blank native install with trusted TLS$', text)) == 1,
+                'macos_client_inventory')
     if kind in ('native', 'native-race') and 'scripts/ci/bootstrap_linux.sh' in source.paths:
         machine = {'amd64': 'x86_64', 'arm64': 'aarch64'}[spec['arch']]
         versions = re.findall(r'(?m)^\S+ PASS: Swift (.+)$', text)

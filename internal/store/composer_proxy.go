@@ -120,7 +120,7 @@ func composerReadCatalog(ctx context.Context, tx pgx.Tx, r Repository, name stri
 	if err != nil {
 		return Artifact{}, ComposerProxyCatalog{}, err
 	}
-	if state.State != "ready" || state.SourceRevision != r.SourceRevision || (!state.Fresh() && !nativeGenerationAdmitted(state, admissions, false)) {
+	if state.SourceRevision != r.SourceRevision || !confirmedDuringRequest(state, admissions) {
 		return Artifact{}, ComposerProxyCatalog{}, ErrSourceChanged
 	}
 	budget := repositoryReadBudget(r)
@@ -300,7 +300,7 @@ func (s *Store) ComposerProxyArtifact(ctx context.Context, i Identity, repo Repo
 		if err != nil {
 			return err
 		}
-		if state.State != "ready" || state.SourceRevision != r.SourceRevision || (!state.Fresh() && !nativeGenerationAdmitted(state, admissions, false)) {
+		if state.SourceRevision != r.SourceRevision || !confirmedDuringRequest(state, admissions) {
 			return ErrSourceChanged
 		}
 		budget := repositoryReadBudget(r)

@@ -38,20 +38,27 @@ func objectStoreGatewayAt(t *testing.T, bind, access, secret string, extra ...st
 	return startObjectStoreGateway(t, t.TempDir(), bind, access, secret, extra...)
 }
 
+// objectStoreServer names the S3-compatible server that the journeys start:
+// Versity Gateway, or SeaweedFS while a test asks for it.
+var objectStoreServer = "versitygw"
+
 // A restart against the same private data directory keeps the real bucket.
 func startObjectStoreGateway(t *testing.T, data, bind, access, secret string, extra ...string) (string, func()) {
 	t.Helper()
-	root, _ := filepath.Abs("../..")
-	binary := filepath.Join(root, ".cache/cratectl-versitygw-1.12.0/versitygw")
-	if _, err := os.Stat(binary); err != nil {
-		t.Fatal("stock versitygw 1.12.0 is required at", binary, err)
-	}
 	listener, err := net.Listen("tcp", bind)
 	if err != nil {
 		t.Fatal(err)
 	}
 	address := listener.Addr().String()
 	listener.Close()
+	if objectStoreServer == "seaweedfs" {
+		return startSeaweedFS(t, data, address, access, secret)
+	}
+	root, _ := filepath.Abs("../..")
+	binary := filepath.Join(root, ".cache/cratectl-versitygw-1.12.0/versitygw")
+	if _, err := os.Stat(binary); err != nil {
+		t.Fatal("stock versitygw 1.12.0 is required at", binary, err)
+	}
 	args := append([]string{"--access", access, "--secret", secret, "--port", address, "posix"}, extra...)
 	cmd := exec.Command(binary, append(args, data)...)
 	var logs bytes.Buffer

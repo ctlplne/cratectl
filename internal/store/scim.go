@@ -473,22 +473,22 @@ func (s *Store) SCIMRoleMappings(ctx context.Context, i Identity) (map[string]st
 
 // SetSCIMRoleMappings replaces the mappings and reconciles every account in
 // a group whose mapping changed; administrators only.
-func (s *Store) SetSCIMRoleMappings(ctx context.Context, i Identity, key, fingerprint string, mappings map[string]string) (Result, error) {
+func (s *Store) SetSCIMRoleMappings(ctx context.Context, i Identity, mappings map[string]string) error {
 	if i.Role != "admin" {
-		return Result{}, ErrDenied
+		return ErrDenied
 	}
 	if len(mappings) > 1000 {
-		return Result{}, ErrConflict
+		return ErrConflict
 	}
 	clean := map[string]string{}
 	for g, r := range mappings {
 		g = strings.ToLower(strings.TrimSpace(g))
 		if g == "" || len(g) > 1024 || scimRanks[r] == 0 {
-			return Result{}, ErrConflict
+			return ErrConflict
 		}
 		clean[g] = r
 	}
-	return s.mutateIntent(ctx, i, key, fingerprint, "scim.roles.updated", false, func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntent(ctx, i, "", "", "scim.roles.updated", false, func(tx pgx.Tx) (any, int, error) {
 		old := map[string]string{}
 		rows, err := tx.Query(ctx, `SELECT group_key,role FROM cratectl.scim_role_mappings`)
 		if err != nil {
@@ -545,6 +545,7 @@ func (s *Store) SetSCIMRoleMappings(ctx context.Context, i Identity, key, finger
 		}
 		return map[string]any{"mappings": clean}, 200, nil
 	})
+	return err
 }
 
 // scimProvisioning reports whether i may provision SCIM accounts and groups:

@@ -47,7 +47,7 @@ func encodeVSIXResults(public, repo string, rows []vsix.Result, total int, limit
 		}
 		body = extensions[0]
 	}
-	data, err := json.Marshal(body)
+	data, err := json.Marshal(body, json.Deterministic(true))
 	if err == nil && int64(len(data)) > limit {
 		return nil, store.ErrMetadataLimit
 	}

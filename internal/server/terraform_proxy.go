@@ -400,7 +400,7 @@ func (s *Server) fetchTerraformProxy(ctx context.Context, i store.Identity, repo
 
 // catalog stages a checked document as a catalog.
 func (t terraformRemote) catalog(ctx context.Context, c store.TerraformProxyCatalog, result store.RetrievalResult) store.RetrievalResult {
-	metadata, err := json.Marshal(c)
+	metadata, err := json.Marshal(c, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
@@ -716,7 +716,7 @@ func (t terraformRemote) moduleArchive(ctx context.Context, lease store.Retrieva
 		return store.RetrievalResult{Failure: "upstream_archive_invalid"}
 	}
 	metadata, err := json.Marshal(store.TerraformModule{Namespace: strings.ToLower(address.Namespace), Name: strings.ToLower(address.Name),
-		System: strings.ToLower(address.System), Version: version, RootFiles: root, Validated: true, Source: source, Dir: dir})
+		System: strings.ToLower(address.System), Version: version, RootFiles: root, Validated: true, Source: source, Dir: dir}, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
@@ -919,7 +919,7 @@ func (t terraformRemote) providerFile(ctx context.Context, lease store.Retrieval
 		if err != nil {
 			return store.RetrievalResult{Failure: "upstream_archive_invalid"}
 		}
-		encoded, err := json.Marshal(metadata)
+		encoded, err := json.Marshal(metadata, json.Deterministic(true))
 		if err != nil {
 			return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 		}
@@ -935,7 +935,7 @@ func (t terraformRemote) providerFile(ctx context.Context, lease store.Retrieval
 	if failure != "" {
 		return store.RetrievalResult{Failure: failure}
 	}
-	encoded, err := json.Marshal(metadata)
+	encoded, err := json.Marshal(metadata, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}

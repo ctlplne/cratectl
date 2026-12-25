@@ -140,7 +140,7 @@ func reachabilityJourney(t *testing.T, other string, archive []byte, unscored, c
 		t.Helper()
 		calls++
 		header := filepath.Join(private, "h"+strconv.Itoa(calls))
-		os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: reach-"+strconv.Itoa(calls)+"\n"), 0600)
+		os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: reachability-"+strconv.Itoa(calls)+"\n"), 0600)
 		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}
 		if body != nil {
 			file := filepath.Join(private, "b"+strconv.Itoa(calls))

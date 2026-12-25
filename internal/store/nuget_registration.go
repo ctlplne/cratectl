@@ -148,7 +148,7 @@ func nugetAdmittedCatalog(ctx context.Context, tx pgx.Tx, i Identity, r Reposito
 	if err != nil {
 		return Artifact{}, err
 	}
-	if state.SourceRevision != r.SourceRevision || state.State != "ready" || !nativeGenerationAdmitted(state, admissions, false) {
+	if state.SourceRevision != r.SourceRevision || !confirmedDuringRequest(state, admissions) {
 		return Artifact{}, ErrBusy
 	}
 	return nativeCatalogArtifact(ctx, tx, i, r.Name, name, "nuget", media)

@@ -80,7 +80,7 @@ jobs:
         env:
           CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
         run: bash scripts/ci/bootstrap_linux.sh
-      - name: Fetch pinned VSCodium, vsce, IntelliJ Community and JFrog CLI
+      - name: Fetch pinned VSCodium, vsce, IntelliJ Community, JFrog CLI and Codex
         run: bash scripts/ci/editor_clients.sh
       - name: Prepare stock Chromium for the console's templates
         env:

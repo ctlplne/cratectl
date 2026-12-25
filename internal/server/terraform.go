@@ -184,7 +184,7 @@ func terraformRead(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) writeTerraformJSON(w http.ResponseWriter, r *http.Request, value any) {
-	body, err := json.Marshal(value)
+	body, err := json.Marshal(value, json.Deterministic(true))
 	if err == nil && int64(len(body)) > s.NativeMetadataBytes {
 		err = store.ErrMetadataLimit
 	}
@@ -447,7 +447,7 @@ func (s *Server) publishTerraformModule(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	encoded, err := json.Marshal(store.TerraformModule{Namespace: address.Namespace, Name: address.Name, System: address.System,
-		Version: version, RootFiles: root, Validated: true})
+		Version: version, RootFiles: root, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

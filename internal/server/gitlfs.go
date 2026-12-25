@@ -179,7 +179,7 @@ func (s *Server) gitLFSBatch(w http.ResponseWriter, r *http.Request, i store.Ide
 		}
 		results = append(results, result)
 	}
-	encoded, err := json.Marshal(map[string]any{"transfer": "basic", "objects": results, "hash_algo": "sha256"})
+	encoded, err := json.Marshal(map[string]any{"transfer": "basic", "objects": results, "hash_algo": "sha256"}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

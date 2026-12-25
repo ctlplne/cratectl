@@ -188,10 +188,8 @@ func (s *Store) SetPathGrants(ctx context.Context, i Identity, repo, actor strin
 		}
 		seen = append(seen, g.Selector)
 	}
-	_, err := s.Mutate(ctx, i, "", "", "repository.path_grants.changed", func(tx pgx.Tx) (any, int, error) {
-		if err := mayManageGrantsInTx(ctx, tx, i, repo); err != nil {
-			return nil, 0, err
-		}
+	authorize := func(tx pgx.Tx) error { return mayManageGrantsInTx(ctx, tx, i, repo) }
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "repository.path_grants.changed", true, authorize, func(tx pgx.Tx) (any, int, error) {
 		if _, err := tx.Exec(ctx, `DELETE FROM cratectl.repository_path_grants WHERE repository=$1 AND actor=$2`, repo, actor); err != nil {
 			return nil, 0, err
 		}

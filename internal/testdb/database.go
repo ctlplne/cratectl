@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"net/url"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -78,6 +79,40 @@ func reportPublicSourceFailures(ctx context.Context, t *testing.T, owner *pgx.Co
 	}
 }
 
+// tenantRecords matches the kinds of journal records that are not about one
+// repository: about identities, releases, storage and other things of a tenant,
+// and the records that fixtures make up.
+var tenantRecords = regexp.MustCompile(`^(identity|release|build|hold\.matter|intelligence|queue|scim|maintenance|projections|job|notification|storage|repository\.template|go\.export-set|go\.requirement-export|go\.checksum\.legacy|owned|words)\.`)
+
+// checkRecords fails a test whose journal has a record about a repository that
+// does not name it at the top of its data, or in each published artifact. The
+// index of activity and webhooks for single repositories look for it there.
+func checkRecords(ctx context.Context, t *testing.T, owner *pgx.ConnConfig, name string) {
+	config := owner.Copy()
+	config.Database = name
+	c, e := pgx.ConnectConfig(ctx, config)
+	if e != nil {
+		t.Error("connect to read the journal")
+		return
+	}
+	defer c.Close(ctx)
+	var journal bool
+	if e = c.QueryRow(ctx, `SELECT to_regclass('cratectl.events') IS NOT NULL`).Scan(&journal); e != nil || !journal {
+		return
+	}
+	rows, _ := c.Query(ctx, `SELECT kind,min(left(data::text,300)) FROM (SELECT payload::jsonb->>'kind' AS kind,payload::jsonb->'data' AS data FROM cratectl.events) e
+ WHERE kind IS NOT NULL AND CASE jsonb_typeof(data) WHEN 'object' THEN NOT data ? 'repository' AND NOT (kind='repository.created' AND data ? 'name') WHEN 'array' THEN NOT COALESCE(data->0 ? 'repository',false) ELSE true END GROUP BY kind ORDER BY kind`)
+	var kind, data string
+	if _, e = pgx.ForEachRow(rows, []any{&kind, &data}, func() error {
+		if !tenantRecords.MatchString(kind) {
+			t.Errorf("a journal record %s does not name its repository: %s", kind, data)
+		}
+		return nil
+	}); e != nil {
+		t.Error("read the journal", e)
+	}
+}
+
 func New(t *testing.T) Database {
 	t.Helper()
 	owner, e := pgx.ParseConfig(os.Getenv("CRATECTL_OWNER_DSN"))
@@ -114,6 +149,9 @@ func New(t *testing.T) Database {
 		defer c.Close(ctx)
 		if t.Failed() && os.Getenv(PublicJourney) != "" {
 			reportPublicSourceFailures(ctx, t, owner, name)
+		}
+		if !t.Failed() {
+			checkRecords(ctx, t, owner, name)
 		}
 		if _, e = c.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); e != nil {
 			t.Error(e)

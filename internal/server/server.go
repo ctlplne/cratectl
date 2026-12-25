@@ -11,11 +11,14 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"ctlplne.dev/cratectl/api"
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/consoleui"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -368,6 +371,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 507, "repository_quota_exceeded", "The repository is at its operator-configured quota; ask an administrator to raise it or retire content. Nothing was stored.")
 	case errors.Is(e, errGoModuleBudget):
 		fail(w, 502, "go_module_budget", "The source's module is larger than this installation admits. Ask the operator to compare its archive bytes, expanded bytes and files with the --go-module budgets.")
+	case errors.Is(e, store.ErrJournalRecord):
+		fail(w, 413, "journal_record_limit", "The audit record of this change would exceed 8 MiB. Split the change; nothing was changed.")
 	case errors.Is(e, store.ErrMetadataLimit):
 		fail(w, 503, "metadata_budget_exceeded", "Ask the operator to inspect native index or graph size and its metadata budget; no partial result was returned.")
 	case errors.Is(e, store.ErrBusy):
@@ -409,6 +414,10 @@ func respondErr(w http.ResponseWriter, e error) {
 	case errors.Is(e, store.ErrGoExportLimit):
 		w.Header().Set("Retry-After", "5")
 		fail(w, 503, "go_export_session_budget", "Inspect retained export sessions, reconcile expiry or cancel finished sessions, or adjust the operator session budget. Unreconciled expiry retains object protection.")
+	case errors.Is(e, errIdempotencyKey):
+		fail(w, 400, "invalid_idempotency_key", "Send one Idempotency-Key of 8–128 characters, or none. Repeat it only with the identical request.")
+	case errors.Is(e, store.ErrKeyReused):
+		fail(w, 409, "idempotency_key_reused", "You used this Idempotency-Key for another request. Repeat a request with the key and bytes that it was first sent with, and use a new key for a new one.")
 	case errors.Is(e, store.ErrConflict):
 		fail(w, 409, "conflict", "Use a new coordinate or idempotency key for different content.")
 	case errors.Is(e, blob.ErrLimit):
@@ -462,7 +471,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
-	if strings.HasPrefix(r.URL.Path, "/r/") && strings.Contains(r.URL.EscapedPath(), ";") {
+	if (strings.HasPrefix(r.URL.Path, "/r/") || strings.HasPrefix(r.URL.Path, "/artifactory/") && !strings.HasPrefix(r.URL.Path, "/artifactory/api/")) && strings.Contains(r.URL.EscapedPath(), ";") {
 		decoded, properties, ok := splitMatrixParameters(r.URL.EscapedPath())
 		if !ok {
 			fail(w, 400, "invalid_properties", "Send properties as ;key=value matrix parameters: label-style keys, each once, at most 64.")
@@ -550,6 +559,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveNGCGrant(w, r, rest)
 		return
 	}
+	if rest, grant := strings.CutPrefix(r.URL.Path, "/chef/_grant/"); grant {
+		s.serveChefGrant(w, r, rest)
+		return
+	}
 	if rest, grant := strings.CutPrefix(r.URL.Path, "/ansible/_grant/"); grant {
 		s.serveAnsibleRoleGrant(w, r, rest)
 		return
@@ -606,9 +619,22 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.agentPluginQuery(w, r, i)
 		return
 	}
+	if r.URL.Path == pluginSearchEndpoint {
+		s.agentPluginSearch(w, r, i)
+		return
+	}
+	if r.URL.Path == artifactoryBuildEndpoint {
+		s.artifactoryBuild(w, r, i)
+		return
+	}
 	if r.URL.Path == pluginVersionEndpoint && r.Method == http.MethodGet && r.URL.RawQuery == "" {
 		w.Header().Set("Cache-Control", "private, no-cache")
 		writeJSON(w, http.StatusOK, map[string]string{"product": "cratectl", "version": "0.0.1-dev"})
+		return
+	}
+	if r.URL.Path == artifactoryPingEndpoint && r.Method == http.MethodGet {
+		w.Header().Set("Content-Type", "text/plain")
+		_, _ = io.WriteString(w, "OK")
 		return
 	}
 	if r.URL.Path == "/v2/" {
@@ -644,6 +670,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	prefix := map[string]string{"generic": "r", "maven": "r", "npm": "npm", "pypi": "pypi", "oci": "v2", "nuget": "nuget", "go": "go", "cargo": "cargo", "apt": "apt", "composer": "composer", "conda": "conda", "cran": "cran", "helm-http": "helm", "swift": "swift", "rubygems": "rubygems", "terraform": "terraform", "git-lfs": "lfs", "pub": "pub", "luarocks": "luarocks", "conan": "conan", "ansible": "ansible", "huggingface": "huggingface", "bazel": "bazel", "puppet": "puppet", "chef": "chef", "cocoapods": "cocoapods", "rpm": "rpm", "apk": "apk", "opkg": "opkg", "hex": "hex", "p2": "p2", "bower": "bower", "jetbrains": "jetbrains", store.VSIXFormat: "vscode", store.AgentPluginsFormat: "artifactory", store.MLFormat: "artifactory", store.NGCFormat: "nvidia", "skills": "skills", "vcs": "vcs", "vagrant": "vagrant", "nix": "nix"}[repo.Format]
 	a := s.adapters[repo.Format]
+	if artifactoryFiles(r, parts, repo) {
+		prefix = parts[0]
+	} else if properties, named := r.Context().Value(matrixProperties{}).(map[string]string); named && len(properties) > 0 && parts[0] != "r" {
+		fail(w, 400, "invalid_properties", "Files of this format take no properties from their address.")
+		return
+	}
 	if a == nil || parts[0] != prefix {
 		fail(w, 404, "format_mismatch", "Use the native endpoint for this repository format.")
 		return
@@ -703,7 +735,7 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 	if rest, ok := strings.CutPrefix(urlPath, "/scim/v2"); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
 		return nil, false
 	}
-	if urlPath == pluginQueryEndpoint || urlPath == pluginVersionEndpoint || urlPath == "/v2/" || urlPath == "/v2/_catalog" || strings.HasPrefix(urlPath, "/api/v1/") {
+	if urlPath == pluginQueryEndpoint || urlPath == pluginSearchEndpoint || urlPath == pluginVersionEndpoint || urlPath == artifactoryBuildEndpoint || urlPath == artifactoryPingEndpoint || urlPath == "/v2/" || urlPath == "/v2/_catalog" || strings.HasPrefix(urlPath, "/api/v1/") {
 		return nil, false
 	}
 	parts := strings.SplitN(strings.TrimPrefix(urlPath, "/"), "/", 3)
@@ -734,7 +766,7 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 func repositoryPath(method string, parts []string) string {
 	switch {
 	case len(parts) != 3:
-	case parts[0] == "r" && ValidPath(parts[2]):
+	case (parts[0] == "r" || parts[0] == "artifactory") && ValidPath(parts[2]):
 		return parts[2]
 	case parts[0] == "npm":
 		return npmRequestPath(parts[2])
@@ -781,6 +813,25 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 }
 func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Identity) {
 	p := strings.TrimPrefix(r.URL.Path, "/api/v1/")
+	// Only what the description tells of is served, so it is complete.
+	methods := api.Methods(r.URL.EscapedPath())
+	if len(methods) == 0 {
+		fail(w, 404, "not_found", "Use a documented management API; GET /api/v1/openapi.yaml describes this version's.")
+		return
+	}
+	// HEAD is left to the operation, as GET without its body.
+	if !slices.Contains(methods, r.Method) && (r.Method != http.MethodHead || !slices.Contains(methods, http.MethodGet)) {
+		w.Header().Set("Allow", strings.Join(methods, ", "))
+		fail(w, 405, "method_not_allowed", "Use one of the documented methods: "+strings.Join(methods, ", ")+".")
+		return
+	}
+	if p == "openapi.yaml" {
+		w.Header().Set("Content-Type", "application/yaml")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(api.Document)
+		return
+	}
+	r = fingerprinted(r)
 	if s.goExportSetManagement(w, r, i, p) {
 		return
 	}
@@ -858,16 +909,31 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	}
 	if p == "distributions" && r.Method == http.MethodGet {
 		// An edge agent lists the releases distributed to its destination.
-		items, err := s.DB.DestinationDistributions(r.Context(), i, r.URL.Query().Get("destination"))
+		values, err := url.ParseQuery(r.URL.RawQuery)
+		for key, value := range values {
+			if len(value) != 1 || !slices.Contains([]string{"destination", "cursor", "limit"}, key) {
+				err = store.ErrConflict
+			}
+		}
+		limit := 100
+		if raw := values.Get("limit"); err == nil && raw != "" {
+			limit, err = strconv.Atoi(raw)
+		}
+		var page store.DestinationPage
+		if err == nil {
+			page, err = s.DB.DestinationDistributions(r.Context(), i, values.Get("destination"), values.Get("cursor"), limit)
+		} else {
+			err = store.ErrConflict
+		}
 		if errors.Is(err, store.ErrConflict) {
-			fail(w, 400, "invalid_destination", "Name one destination in the destination query.")
+			fail(w, 400, "invalid_query", "Name one destination, a limit from 1 to 1000 and, as cursor, the next of the page before.")
 			return
 		}
 		if err != nil {
 			respondErr(w, err)
 			return
 		}
-		writeJSON(w, 200, map[string]any{"items": items})
+		writeJSON(w, 200, page)
 		return
 	}
 	if s.replicationManagement(w, r, i, p) {
@@ -1130,21 +1196,15 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 			}
 
 		case "grants":
-			var v struct {
-				Actor string `json:"actor"`
-				Read  bool   `json:"read"`
-				Write bool   `json:"write"`
-			}
-			if !decodeManagement(data, &v) || !store.Name.MatchString(v.Actor) || (v.Write && !v.Read) {
-				fail(w, 400, "invalid_grant", "Choose a valid actor; write authority also requires read authority.")
+			var v store.Grant
+			if !decodeManagement(data, &v) || !v.Valid() {
+				fail(w, 400, "invalid_grant", "Name one actor or one team; write authority also requires read authority.")
 				return
 			}
 			kind = "repository.grant.changed"
 			fn = func(tx pgx.Tx) (any, int, error) {
-				if _, e := tx.Exec(ctx, `INSERT INTO cratectl.repository_grants(tenant,repository,actor,can_read,can_write) VALUES($1,$2,$3,$4,$5) ON CONFLICT(tenant,repository,actor) DO UPDATE SET can_read=excluded.can_read,can_write=excluded.can_write`, i.Tenant, repo, v.Actor, v.Read, v.Write); e != nil {
-					return nil, 0, e
-				}
-				return map[string]any{"repository": repo, "actor": v.Actor, "read": v.Read, "write": v.Write}, 200, nil
+				value, e := store.SetRepositoryGrant(ctx, tx, i, repo, v)
+				return value, 200, e
 			}
 
 		case "policy":
@@ -1435,16 +1495,44 @@ func (s *Server) raw(w http.ResponseWriter, r *http.Request, i store.Identity, r
 		fail(w, 405, "method_not_allowed", "Publish with PUT.")
 		return
 	}
+	if r.Header.Get("X-Checksum-Deploy") == "true" {
+		// The request has no body, so storing it would store an empty file. The
+		// client sends the file when it hears that nobody has it.
+		fail(w, 404, "checksum_not_found", "Send the file itself. A checksum alone stores nothing.")
+		return
+	}
+	if r.Header.Get("X-Explode-Archive") == "true" {
+		fail(w, 400, "archive_not_expanded", "Upload the files one by one. This server stores an archive as the one file that it is.")
+		return
+	}
 	if len(properties) > 0 && repo.Format == "maven" && store.MavenNonuniqueSnapshotPath(p) {
 		fail(w, 400, "invalid_properties", "Deploy unique SNAPSHOT versions to record properties.")
 		return
 	}
-	obj, e := s.Blobs.Put(r.Context(), i.Tenant, r.Body, r.Header.Get("X-Checksum-Sha256"), r.ContentLength)
+	content, native := io.Reader(r.Body), strings.HasPrefix(r.URL.Path, "/artifactory/")
+	legacy := newLegacyHashes()
+	if native {
+		content = io.TeeReader(r.Body, legacy)
+	}
+	obj, e := s.Blobs.Put(r.Context(), i.Tenant, content, r.Header.Get("X-Checksum-Sha256"), r.ContentLength)
 	if e != nil {
 		respondErr(w, e)
 		return
 	}
 	a := store.Artifact{Path: p, Digest: obj.Digest, Size: obj.Size, MediaType: "application/octet-stream"}
+	if native {
+		sums := legacy.sums()
+		if !sums.matches(r.Header) {
+			fail(w, 400, "checksum_mismatch", "The checksum must match the exact file.")
+			return
+		}
+		if repo.Format == "generic" {
+			if a.Metadata, e = json.Marshal(sums); e != nil {
+				respondErr(w, e)
+				return
+			}
+		}
+	}
 	if repo.Format == "maven" && path.Base(p) == "maven-metadata.xml" {
 		a.MediaType = "application/xml"
 		e = s.DB.ReplaceMavenMetadata(r.Context(), i, repo.Name, a, mavenChecksums)
@@ -1455,6 +1543,10 @@ func (s *Server) raw(w http.ResponseWriter, r *http.Request, i store.Identity, r
 	}
 	if e != nil {
 		respondErr(w, e)
+		return
+	}
+	if native {
+		s.artifactoryStored(w, repo.Name, p, obj)
 		return
 	}
 	writeJSON(w, 201, obj)

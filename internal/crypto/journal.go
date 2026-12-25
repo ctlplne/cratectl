@@ -13,8 +13,16 @@ import (
 	"unicode/utf8"
 )
 
-const MaxJournalPayload = 256 << 10
+// MaxJournalPayload bounds one record. The largest release, with 3 MiB of
+// files, and the largest build fit. A change whose record does not fit is
+// refused, because nobody could export the journal past it.
+const MaxJournalPayload = 8 << 20
 const MaxJournalPageBytes = 2 << 20
+
+// MaxJournalLargePageBytes bounds the page of a single record that does not
+// fit MaxJournalPageBytes. A record is JSON, whose quotes and backslashes
+// alone need a second byte inside a JSON string.
+const MaxJournalLargePageBytes = 2*MaxJournalPayload + 4096
 const MaxJournalPageEvents = 1000
 const MaxJournalFrames = 65536
 const MaxJournalInputBytes int64 = 64 << 30
@@ -133,15 +141,20 @@ func VerifyJournalPage(ctx context.Context, page JournalPage, start, head Journa
 		return JournalAnchor{}, ErrJournalEvidence
 	}
 	encoded, err := json.Marshal(page)
-	if err != nil || len(encoded)+1 > MaxJournalPageBytes {
+	if err != nil || !journalPageFits(len(encoded)+1, len(page.Items)) {
 		return JournalAnchor{}, ErrJournalLimit
 	}
 	return current, nil
 }
 
+// journalPageFits lets a page exceed its usual size only for one large record.
+func journalPageFits(size, items int) bool {
+	return size <= MaxJournalPageBytes || items == 1 && size <= MaxJournalLargePageBytes
+}
+
 func DecodeJournalPage(raw []byte) (JournalPage, error) {
 	var page JournalPage
-	if len(raw)+1 > MaxJournalPageBytes {
+	if len(raw)+1 > MaxJournalLargePageBytes {
 		return page, ErrJournalLimit
 	}
 	if !utf8.Valid(raw) {
@@ -164,7 +177,7 @@ func DecodeJournalPage(raw []byte) (JournalPage, error) {
 	}
 	page.Items = []JournalEvent{}
 	for d.More() {
-		if len(page.Items) >= MaxJournalPageEvents {
+		if len(page.Items) >= MaxJournalPageEvents || !journalPageFits(len(raw)+1, len(page.Items)+1) {
 			return JournalPage{}, ErrJournalLimit
 		}
 		var event JournalEvent
@@ -223,8 +236,14 @@ type journalSelection struct {
 	maximum  int64
 }
 
+// MaxJournalSelectedEvents bounds the events that an operator names or an
+// export index holds.
 const MaxJournalSelectedEvents = 256
-const MaxJournalSelectionBytes int64 = MaxJournalSelectedEvents * MaxJournalPayload
+
+// MaxJournalVerifiedEvents bounds the events that one verification selects,
+// which the evidence of a large release needs.
+const MaxJournalVerifiedEvents = 5000
+const MaxJournalSelectionBytes int64 = 64 << 20
 
 // Select one original event while verifying the complete immutable range. The
 // selection is never returned to a caller if any later page or EOF fails.
@@ -240,7 +259,7 @@ func VerifyJournalExportEvent(ctx context.Context, input io.Reader, start, head 
 // escapes on any failure, including errors after all requested events appeared.
 // The caller must independently authenticate the supplied terminal anchor.
 func VerifyJournalExportEvents(ctx context.Context, input io.Reader, start, head JournalAnchor, maxBytes int64, sequences []int64, selectedBytes int64) (JournalVerification, []JournalEvent, error) {
-	if len(sequences) == 0 || len(sequences) > MaxJournalSelectedEvents || selectedBytes < 1 || selectedBytes > MaxJournalSelectionBytes {
+	if len(sequences) == 0 || len(sequences) > MaxJournalVerifiedEvents || selectedBytes < 1 || selectedBytes > MaxJournalSelectionBytes {
 		return JournalVerification{}, nil, ErrJournalLimit
 	}
 	selection := journalSelection{wanted: make(map[int64]bool, len(sequences)), events: make(map[int64]JournalEvent, len(sequences)), maximum: selectedBytes}
@@ -283,7 +302,7 @@ func verifyJournalExport(ctx context.Context, input io.Reader, start, head Journ
 		var frame []byte
 		for {
 			fragment, err := r.ReadSlice('\n')
-			if maxBytes+1-limited.N > maxBytes || len(frame)+len(fragment) > MaxJournalPageBytes {
+			if maxBytes+1-limited.N > maxBytes || len(frame)+len(fragment) > MaxJournalLargePageBytes {
 				return JournalVerification{}, ErrJournalLimit
 			}
 			frame = append(frame, fragment...)

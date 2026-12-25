@@ -201,7 +201,7 @@ func nugetArchiveInTx(ctx context.Context, tx pgx.Tx, r Repository, path string,
 		if err != nil {
 			return Artifact{}, err
 		}
-		ready := state.State == "ready" && (state.Fresh() || nativeGenerationAdmitted(state, admissions, false))
+		ready := confirmedDuringRequest(state, admissions)
 		stale := state.State == "failed" && state.StalePermitted() && nativeGenerationAdmitted(state, admissions, true)
 		if !ready && !stale {
 			return Artifact{}, ErrSourceChanged

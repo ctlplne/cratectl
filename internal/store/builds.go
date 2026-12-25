@@ -26,7 +26,9 @@ const (
 	MaxBuildModules   = 256
 	MaxBuildArtifacts = 4096
 	MaxGraphNodes     = 500
-	MaxGraphDepth     = 8
+	// maxGraphCoordinates bounds the places of one digest that a graph names.
+	maxGraphCoordinates = 64
+	MaxGraphDepth       = 8
 )
 
 var (
@@ -164,7 +166,8 @@ func sanitizeBuild(b *BuildInfo) (int, error) {
 // findReadableInTx locates a readable artifact with the digest: at the named
 // coordinate when one is given, otherwise the first by repository and path.
 func findReadableInTx(ctx context.Context, tx pgx.Tx, i Identity, digest, repo, path string) (string, string, error) {
-	rows, err := tx.Query(ctx, `SELECT repository,path FROM cratectl.artifacts WHERE digest=$1 AND ($2='' OR repository=$2) AND ($3='' OR path=$3) ORDER BY repository COLLATE "C",path COLLATE "C" LIMIT 64`, digest, repo, path)
+	rows, err := tx.Query(ctx, `SELECT a.repository,a.path FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
+ WHERE a.digest=$3 AND ($4='' OR a.repository=$4) AND ($5='' OR a.path=$5) AND (`+searchAccess+`) ORDER BY a.repository COLLATE "C",a.path COLLATE "C" LIMIT 64`, i.Role == "admin", i.Actor, digest, repo, path)
 	if err != nil {
 		return "", "", err
 	}
@@ -191,6 +194,49 @@ func findReadableInTx(ctx context.Context, tx pgx.Tx, i Identity, digest, repo, 
 		}
 	}
 	return "", "", ErrNotFound
+}
+
+// MaxNamedArtifacts bounds how many files ArtifactsNamed returns.
+const MaxNamedArtifacts = 256
+
+// ArtifactsNamed lists the files of generic and Maven repositories that the
+// caller can read and whose last path element is one of the names. JFrog's client
+// describes a file that a build downloaded by its name and SHA-1 only.
+func (s *Store) ArtifactsNamed(ctx context.Context, i Identity, names []string) ([]Artifact, error) {
+	found := []Artifact{}
+	if len(names) == 0 {
+		return found, nil
+	}
+	if len(names) > MaxBuildArtifacts {
+		return nil, ErrConflict
+	}
+	return found, s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT a.repository,a.path,a.digest,a.size,a.metadata FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
+ WHERE r.format IN ('generic','maven') AND split_part(a.path,'/',-1)=ANY($3) AND (`+searchAccess+`) ORDER BY a.repository COLLATE "C",a.path COLLATE "C" LIMIT $4`, i.Role == "admin", i.Actor, names, MaxNamedArtifacts+1)
+		if err != nil {
+			return err
+		}
+		candidates, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Artifact, error) {
+			var a Artifact
+			return a, row.Scan(&a.Repository, &a.Path, &a.Digest, &a.Size, &a.Metadata)
+		})
+		if err != nil {
+			return err
+		}
+		if len(candidates) > MaxNamedArtifacts {
+			return ErrMetadataLimit
+		}
+		for _, a := range candidates {
+			r, err := repositoryInTx(ctx, tx, i, a.Repository, "read")
+			if err != nil {
+				continue
+			}
+			if _, err := readArtifact(ctx, tx, a.Repository, a.Path, r.RequireReview, repositoryReadBudget(r)); err == nil {
+				found = append(found, a)
+			}
+		}
+		return nil
+	})
 }
 
 // RecordBuild stores a build. Every output must already be stored and
@@ -347,7 +393,8 @@ func (s *Store) DependencyGraph(ctx context.Context, i Identity, digest string, 
 		return out, ErrConflict
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT repository,path FROM cratectl.artifacts WHERE digest=$1 ORDER BY repository COLLATE "C",path COLLATE "C" LIMIT 64`, digest)
+		rows, err := tx.Query(ctx, `SELECT a.repository,a.path FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
+ WHERE a.digest=$3 AND (`+searchAccess+`) ORDER BY a.repository COLLATE "C",a.path COLLATE "C" LIMIT $4`, i.Role == "admin", i.Actor, digest, maxGraphCoordinates+1)
 		if err != nil {
 			return err
 		}
@@ -364,10 +411,11 @@ func (s *Store) DependencyGraph(ctx context.Context, i Identity, digest string, 
 		if err := rows.Err(); err != nil {
 			return err
 		}
+		if len(stored) > maxGraphCoordinates {
+			stored, out.Truncated = stored[:maxGraphCoordinates], true
+		}
 		for _, c := range stored {
-			if _, err := repositoryRecordInTx(ctx, tx, i, c[0], "read"); err == nil {
-				out.StoredAt = append(out.StoredAt, c[0]+"/"+c[1])
-			}
+			out.StoredAt = append(out.StoredAt, c[0]+"/"+c[1])
 		}
 		visible := map[string]*Build{}
 		build := func(name, number string) *Build {
@@ -403,6 +451,9 @@ func (s *Store) DependencyGraph(ctx context.Context, i Identity, digest string, 
 		if err != nil {
 			return err
 		}
+		if len(producers) > MaxGraphNodes {
+			producers, out.Truncated = producers[:MaxGraphNodes], true
+		}
 		for _, p := range producers {
 			if build(p[0], p[1]) != nil {
 				out.ProducedBy = append(out.ProducedBy, GraphNode{Name: p[0], Number: p[1], Via: digest})
@@ -418,6 +469,9 @@ func (s *Store) DependencyGraph(ctx context.Context, i Identity, digest string, 
 				if err != nil {
 					return err
 				}
+				// The caller may not see some of these builds, and could see
+				// others that the bound cuts off.
+				out.Truncated = out.Truncated || len(consumers) > MaxGraphNodes
 				for _, c := range consumers {
 					key := c[0] + "\x00" + c[1]
 					if seen[key] {

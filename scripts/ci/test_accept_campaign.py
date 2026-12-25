@@ -18,8 +18,8 @@ import accept_campaign as acceptance
 from test_go_export_portability_evidence import complete as complete_legacy_contract
 from test_go_common_export_portability_evidence import complete as complete_common_contract
 from test_go_requirement_export_portability_evidence import complete as complete_requirement_contract
-from campaign_contract import COMPATIBLE_FILES, OPTIONAL_CONTRACTS, VALIDATOR_FILES, WORKFLOWS, jobs
-from campaign_reports import SECRET_RULE_CASES
+from campaign_contract import COMPATIBLE_FILES, MACOS_JOURNEYS, OPTIONAL_CONTRACTS, VALIDATOR_FILES, WORKFLOWS, jobs
+from campaign_reports import CONSOLE_CHECKS, NATIVE_COUNTS, SECRET_RULE_CASES, SERVICE_CHECKS
 from campaign_transport import EvidenceError, REPOSITORY
 from test_windows_cli_evidence import complete as complete_windows
 
@@ -419,8 +419,9 @@ class CampaignAcceptance(unittest.TestCase):
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
-                    'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2, 'assurance': 2}
-        self.assertEqual(sum(expected.values()), 77)
+                    'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2, 'assurance': 2, 'console-engines': 2,
+                    'linux-service': 2}
+        self.assertEqual(sum(expected.values()), 81)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -445,6 +446,30 @@ class CampaignAcceptance(unittest.TestCase):
                         log.replace('true', 'false'), stamp + lines[0] + '\n', stamp + lines[1] + '\n', log + log,
                         log + stamp + 'finding cratectl_linux_amd64.tar.gz GO-2026-0001 stdlib 1.27.5 7.5\n'):
                 with self.subTest(bad=bad[-90:]), self.assertRaises(EvidenceError):
+                    acceptance.check_log(bad.encode(), spec, Source())
+
+    def test_console_log_names_every_engine_with_the_whole_suite(self):
+        stamp = '2026-12-25T05:00:00.0Z '
+        for spec in jobs('console-engines').values():
+            lines = [f'{stamp}PASSED: {CONSOLE_CHECKS} assertions; real operator console{engine}; /owned/evidence/console-0123456789.json\n'
+                     for engine in (' in firefox', ' in webkit', '')[:3 if spec['arch'] == 'arm64' else 2]]
+            log = ''.join(lines)
+            acceptance.check_log(log.encode(), spec, Source())
+            for bad in (''.join(lines[1:]), ''.join(lines[:-1]), log + lines[0], log.replace('PASSED', 'FAILED', 1),
+                        log.replace(str(CONSOLE_CHECKS), str(CONSOLE_CHECKS - 1), 1), log.replace(' in webkit', ' in firefox')):
+                with self.subTest(arch=spec['arch'], bad=bad[-120:]), self.assertRaisesRegex(EvidenceError, 'console_engine_inventory'):
+                    acceptance.check_log(bad.encode(), spec, Source())
+
+    def test_service_log_names_every_check_once(self):
+        stamp = '2026-12-25T05:00:00.0Z '
+        lines = [f'{stamp}  "check {n} of a \\"service\\""' + ('' if n == SERVICE_CHECKS else ',') + '\n' for n in range(1, SERVICE_CHECKS + 1)]
+        end = f'{stamp}PASS: {SERVICE_CHECKS} checks of cratectl as systemd services\n'
+        # The rest of the report has another indent.
+        log = f'{stamp} "status": "passed",\n{stamp}  "ready after a kill seconds": 0.2,\n' + ''.join(lines) + end
+        for spec in jobs('linux-service').values():
+            acceptance.check_log(log.encode(), spec, Source())
+            for bad in (log.replace(lines[3], ''), log.replace(lines[3], lines[2]), log + lines[0], log.replace(end, ''), log + end):
+                with self.subTest(bad=bad[-90:]), self.assertRaisesRegex(EvidenceError, 'linux_service_inventory'):
                     acceptance.check_log(bad.encode(), spec, Source())
 
     def test_campaign_binds_each_catalog_workflow_and_evidence_validator_once(self):
@@ -628,7 +653,7 @@ class CampaignAcceptance(unittest.TestCase):
         clients = {'amd64': 'x64', 'arm64': 'arm64'}
         for spec in jobs('editors').values():
             versions = ['PASS: VSCodium 1.143.17232 c072cf642cbbadabefa22f39c58cc902a8b7427f ' + clients[spec['arch']] + ' ',
-                        'PASS: vsce 4.1.1', 'PASS: IntelliJ IC 2025.2.6.6 252.28539.187', 'PASS: jf version 2.121.0']
+                        'PASS: vsce 4.1.1', 'PASS: IntelliJ IC 2025.2.6.6 252.28539.187', 'PASS: jf version 2.121.0', 'PASS: codex-cli 0.180.0']
             result = [f'--- PASS: {name} (1.20s) [ctlplne.dev/cratectl/internal/{p}]' for p, name in sorted(source.editor_cases)]
             result.append('PASS ctlplne.dev/cratectl/internal/server (9.0s): 2 passed, 0 failed, 0 skipped')
             lines = ['##[group]Run bash scripts/ci/editor_clients.sh', *versions]
@@ -637,7 +662,7 @@ class CampaignAcceptance(unittest.TestCase):
             log = ''.join(stamp + line + '\n' for line in lines)
             acceptance.check_log(log.encode(), spec, source)
             other = 'arm64' if spec['arch'] == 'amd64' else 'x64'
-            for bad in (log.replace('4.1.1', '4.1.2'), log.replace('jf version 2.121.0', 'jf version 2.122.0'),
+            for bad in (log.replace('4.1.1', '4.1.2'), log.replace('jf version 2.121.0', 'jf version 2.122.0'), log.replace('codex-cli 0.180.0', 'codex-cli 0.181.0'),
                         log.replace('7427f ' + clients[spec['arch']], '7427f ' + other), log.replace(stamp + versions[2] + '\n', ''),
                         log + stamp + versions[1] + '\n', log.replace('make editor-clients-race', 'make editor-clients'),
                         log.replace('make editor-clients', 'make integration'), log.replace(result[0], '', 1),
@@ -726,8 +751,13 @@ class CampaignAcceptance(unittest.TestCase):
                     log += f'{stamp}--- PASS: {name}/{client}-{route} (1.20s)\n'
             log += f'{stamp}--- PASS: {name} (11.0s)\n'
         log += stamp + 'PASS: 2 tests, 0 failures, 0 skips\n'
+        installed = f"{stamp}PASSED: {NATIVE_COUNTS['installation']} assertions; blank native install with trusted TLS\n"
+        journeys = [f'{stamp}--- PASS: {name} (9.0s)\n' for name in MACOS_JOURNEYS]
+        log += installed + ''.join(journeys) + f'{stamp}PASS: {len(MACOS_JOURNEYS)} tests, 0 failures, 0 skips\n'
         acceptance.check_log(log.encode(), spec, source)
-        for raw in [log.replace('--- PASS: TestCocoaPodsTrunkPushWithStockPod', '--- FAIL: TestCocoaPodsTrunkPushWithStockPod'),
+        for raw in [log.replace(installed, ''), log.replace(installed, installed.replace('PASSED: ', 'PASSED: 1')), log.replace(journeys[0], ''), log.replace(journeys[1], journeys[2]),
+                    log.replace(f'PASS: {len(MACOS_JOURNEYS)} tests', 'PASS: 1 tests'),
+                    log.replace('--- PASS: TestCocoaPodsTrunkPushWithStockPod', '--- FAIL: TestCocoaPodsTrunkPushWithStockPod'),
                     log.replace('PASS: 2 tests', 'PASS: 1 tests'), log.split('2026-12-20T05:00:05')[0] + 'PASS: 2 tests, 0 failures, 0 skips\n',
                     log + log, log.replace('0 skips', '1 skips'), log.replace('Xcode-proxy', 'SwiftPM-proxy'),
                     log.replace('Xcode-group-after', 'Xcode-group-before'), log.replace('SwiftPM-hosted', 'SwiftPM-other'),

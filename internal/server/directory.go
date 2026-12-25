@@ -140,17 +140,17 @@ func (s *Server) directoryManagement(w http.ResponseWriter, r *http.Request, i s
 			fail(w, 400, "invalid_directory", "Send {config: {url, user_dn_template, group_base_dn, group_filter, role_mappings, ca_pem, nested_groups}, enabled}.")
 			return true
 		}
-		stored, err := s.DB.SetDirectory(r.Context(), i, settings)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		// Configuration changes end cached directory sessions at once.
-		state := s.directory()
-		state.mu.Lock()
-		state.sessions = map[string]directorySession{}
-		state.mu.Unlock()
-		writeJSON(w, 200, stored)
+		s.change(w, r, func(ctx context.Context) error {
+			if _, err := s.DB.SetDirectory(ctx, i, settings); err != nil {
+				return err
+			}
+			// Configuration changes end cached directory sessions at once.
+			state := s.directory()
+			state.mu.Lock()
+			state.sessions = map[string]directorySession{}
+			state.mu.Unlock()
+			return nil
+		})
 	default:
 		fail(w, 405, "method_not_allowed", "Read with GET; replace with PUT.")
 	}
@@ -193,12 +193,10 @@ func (s *Server) projectionManagement(w http.ResponseWriter, r *http.Request, i 
 		}
 		writeJSON(w, 200, status)
 	case p == "projections/rebuild" && r.Method == http.MethodPost:
-		requeued, err := s.DB.RebuildProjections(r.Context(), i)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"requeued": requeued})
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.RebuildProjections(ctx, i)
+			return err
+		})
 	default:
 		fail(w, 405, "method_not_allowed", "Read projection lag with GET; rebuild with POST.")
 	}

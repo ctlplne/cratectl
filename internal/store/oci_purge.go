@@ -18,9 +18,10 @@ var ociLayerPath = regexp.MustCompile(`^(.+)/blobs/sha256:([a-f0-9]{64})$`)
 // ociPurgeCandidates classifies, for a hosted OCI repository, its retired
 // references and the layers that no kept manifest names (ADR 0244). A retired
 // manifest that a kept index names stays until that index is purged, because
-// restoring the index needs it. A manifest stored before its structure was
-// checked does not tell what it names, so while one is kept no layer goes.
-const ociPurgeCandidates = `WITH kept AS MATERIALIZED (
+// restoring the index needs it, and one that a release needs stays with it. A
+// manifest stored before its structure was checked does not tell what it names,
+// so while one is kept no layer goes.
+var ociPurgeCandidates = `WITH ` + releasedEver + `,kept AS MATERIALIZED (
  SELECT a.path,a.metadata FROM cratectl.artifacts a
  LEFT JOIN cratectl.artifact_lifecycle l ON (l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)
  WHERE a.repository=$1 AND l.purged_at IS NULL AND a.path ~ '/manifests/sha256:[a-f0-9]{64}$'
@@ -32,6 +33,7 @@ const ociPurgeCandidates = `WITH kept AS MATERIALIZED (
  SELECT a.path,a.digest,a.size,COALESCE(l.revision,0) AS revision,greatest(a.created_at,l.changed_at) AS since,NOT COALESCE(l.deleted,false) AS layer,octet_length(l.actor) AS actor,
   CASE WHEN l.path IS NOT NULL AND ((` + legacyHoldActive + `) OR ` + caseHoldActive + ` OR ` + matterHoldActive + `) THEN 'held'
    WHEN n.path IS NOT NULL THEN CASE WHEN l.deleted THEN 'referenced' ELSE 'used' END
+   WHEN l.deleted AND ` + releasedFile("a") + ` THEN 'referenced'
    WHEN NOT COALESCE(l.deleted,false) AND o.any THEN 'unvalidated'
    WHEN greatest(a.created_at,l.changed_at)>statement_timestamp()-make_interval(secs=>CASE WHEN l.deleted THEN $2::double precision ELSE greatest($2::double precision,$3::double precision) END) THEN 'recent'
    ELSE 'eligible' END AS reason

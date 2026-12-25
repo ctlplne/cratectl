@@ -50,7 +50,7 @@ func TestJournalMultipleSelectionsRequireWholeRangeAndBoundRetainedPayload(t *te
 			case "after":
 				sequences = []int64{1, 3}
 			case "count":
-				sequences = make([]int64, MaxJournalSelectedEvents+1)
+				sequences = make([]int64, MaxJournalVerifiedEvents+1)
 				want = ErrJournalLimit
 			case "selection-zero":
 				selectedBytes = 0

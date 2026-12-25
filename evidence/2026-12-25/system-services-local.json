@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "Debian 13 arm64 with systemd 257 in a privileged container, PostgreSQL 16 on the host",
+ "before": "Two services for systemd, their account and a guide are new. Until now a person had to write them.",
+ "tests": {
+  "scripts/conformance_service.py": "23 checks passed. The version of c74a4184 was installed as two services under an account of their own and started with one command after init. Both ran without capabilities, with no new privileges, a system call filter and a file system that is read-only except for their state. Stock npm published and installed, and the worker finished its jobs. Killed services came back, services that started before the database waited for it, the candidate took over with the same data, the older version served again after going back, and no log held a credential."
+ },
+ "measured": {
+  "empty database to running services": "1.5 s",
+  "ready after both services were killed": "0.25 s",
+  "restart into the candidate": "0.45 s",
+  "exposure that systemd-analyze rates": "1.1 of 10 for both services"
+ },
+ "limits": [
+  "The container shares the kernel of the host.",
+  "Both versions have schema 23. An upgrade that changes the schema is covered by the upgrade journeys, without systemd.",
+  "Native Linux CI has not run this."
+ ]
+}

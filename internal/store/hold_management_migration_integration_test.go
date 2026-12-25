@@ -57,7 +57,7 @@ func testHoldUpgradePreservesReceiptsAndJournal(t *testing.T, baseline int) {
 	if _, e = tx.Exec(ctx, "INSERT INTO cratectl.artifact_lifecycle(tenant,repository,path,digest,revision,hold_reason,reason,actor,changed_at,change_sequence) VALUES($1,'held',$2,$3,1,$4,$4,$5,$6,1)", i.Tenant, path, digest, snapshot.Reason, i.Actor, now); e != nil {
 		t.Fatal(e)
 	}
-	if e = appendEventIntent(ctx, tx, i, "artifact.lifecycle.changed", ArtifactStatePreview{Current: snapshot, Action: "hold", RetainedBytes: true}, false); e != nil {
+	if _, _, e = appendRecord(ctx, tx, i, "artifact.lifecycle.changed", artifactStateRecord{"held", path, digest, ArtifactStatePreview{Current: snapshot, Action: "hold", RetainedBytes: true}}); e != nil {
 		t.Fatal(e)
 	}
 	if e = tx.Commit(ctx); e != nil {

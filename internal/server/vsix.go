@@ -147,7 +147,7 @@ func (s *Server) inspectVSIX(ctx context.Context, i store.Identity, obj blob.Obj
 	if err != nil {
 		return nil, err
 	}
-	return json.Marshal(store.VSIXVersion{Extension: p, Validated: true})
+	return json.Marshal(store.VSIXVersion{Extension: p, Validated: true}, json.Deterministic(true))
 }
 
 func (s *Server) replicationDeriveVSIX(ctx context.Context, i store.Identity, e *store.ReplicationEntry, obj blob.Object) string {

@@ -64,5 +64,6 @@ This operation does not inventory every object, remove orphan bytes, collect
 garbage, enforce retention/holds or replace backup/restore. Those workflows remain
 required before production readiness.
 
-For a stopped single-instance deployment, see
+To back up a running installation and return to a chosen moment, see
+[live recovery](live-recovery.md). For a stopped single-instance deployment, see
 [Cold physical backup pairing](cold-recovery.md).

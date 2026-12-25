@@ -61,7 +61,8 @@ network ranges. Cratectl reads the source's Composer v2 metadata at
 JSON and the Composer 2.0 delta format.
 
 This proxy profile requires the upstream metadata to include the original
-ZIP's SHA-256 in the `dist.sha256` extension. Composer's optional
+ZIP's SHA-256 in the `dist.sha256` extension, as cratectl's own hosted
+repositories do. Composer's optional
 `dist.shasum` is checked for compatibility when present. Add any separate
 archive base URL to `settings.download_sources` with its own allowed
 networks and credential reference. Package metadata cannot add a new source

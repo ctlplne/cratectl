@@ -189,12 +189,11 @@ func repositoryRecordInTx(ctx context.Context, tx pgx.Tx, i Identity, name, acti
 	if i.Role == "admin" || r.Access == "tenant" {
 		return r, nil
 	}
-	// An actor's access is its repository grant together with its path
-	// selectors: a revoked grant (both rights cleared) leaves the selectors in
+	// An actor's access is its repository grant and those of its teams,
+	// together with its path selectors: a revoked grant (both rights cleared) leaves the selectors in
 	// force, and a read grant still writes below a writable selector.
 	var read, write bool
-	e = tx.QueryRow(ctx, `SELECT can_read,can_write FROM cratectl.repository_grants WHERE repository=$1 AND actor=$2`, name, i.Actor).Scan(&read, &write)
-	if e != nil && !errors.Is(e, pgx.ErrNoRows) {
+	if e = tx.QueryRow(ctx, `SELECT COALESCE(bool_or(g.can_read),false),COALESCE(bool_or(g.can_write),false) FROM cratectl.repository_grants g WHERE g.repository=$1 AND `+granted("$2"), name, i.Actor).Scan(&read, &write); e != nil {
 		return r, e
 	}
 	if read && (action != "write" || write) {
@@ -679,16 +678,13 @@ func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) 
 }
 
 func (s *Store) MutateRepository(ctx context.Context, i Identity, repo, key, fingerprint, kind string, fn func(pgx.Tx) (any, int, error)) (Result, error) {
-	return s.Mutate(ctx, i, key, fingerprint, kind, func(tx pgx.Tx) (any, int, error) {
+	return s.mutateIntentChecked(ctx, i, key, fingerprint, kind, true, func(tx pgx.Tx) error {
 		r, e := repositoryInTx(ctx, tx, i, repo, "write")
-		if e != nil {
-			return nil, 0, e
+		if e == nil && r.Mode != "hosted" {
+			e = ErrDenied
 		}
-		if r.Mode != "hosted" {
-			return nil, 0, ErrDenied
-		}
-		return fn(tx)
-	})
+		return e
+	}, fn)
 }
 
 // ProvenancePolicy names the Sigstore trusted root (a trusted_root.json, as

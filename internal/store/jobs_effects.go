@@ -67,8 +67,15 @@ func (s *Store) JobEvent(ctx context.Context, i WorkerIdentity, j Job, limit int
 		if json.Unmarshal([]byte(raw), &envelope) != nil || envelope.Tenant != i.Tenant || envelope.Sequence != j.Sequence || envelope.Kind != j.Kind {
 			return ErrConflict
 		}
-		var coordinate struct{ Repository, Path, Digest string }
-		json.Unmarshal(envelope.Data, &coordinate)
+		type about struct{ Repository, Path, Digest string }
+		var coordinate about
+		if json.Unmarshal(envelope.Data, &coordinate) != nil {
+			// A publication records its artifacts. One of them is what it is about.
+			var artifacts []about
+			if json.Unmarshal(envelope.Data, &artifacts) == nil && len(artifacts) == 1 {
+				coordinate = artifacts[0]
+			}
+		}
 		if len(coordinate.Repository) > 63 || len(coordinate.Path) > 2048 || len(coordinate.Digest) > 128 {
 			return ErrMetadataLimit
 		}
@@ -138,7 +145,7 @@ func (s *Store) finishJob(ctx context.Context, i WorkerIdentity, j Job, apply fu
 			return e
 		}
 		j.State = outcome
-		return jobAudit(ctx, tx, i, event, j)
+		return jobAudit(ctx, tx, i, event, "", j)
 	})
 	return outcome, e
 }

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -177,8 +178,42 @@ func TestJournalPageDecoderBoundsArraysAndRejectsAmbiguousWireFields(t *testing.
 	if _, err := DecodeJournalPage(raw); !errors.Is(err, ErrJournalLimit) {
 		t.Fatal("unbounded event array allocated", err)
 	}
-	if _, err := DecodeJournalPage(bytes.Repeat([]byte{' '}, MaxJournalPageBytes)); !errors.Is(err, ErrJournalLimit) {
+	if _, err := DecodeJournalPage(bytes.Repeat([]byte{' '}, MaxJournalLargePageBytes)); !errors.Is(err, ErrJournalLimit) {
 		t.Fatal(err)
+	}
+}
+
+// A record that does not fit a usual page has one of its own, up to the size
+// that every record must have. Several records never exceed the usual page.
+func TestJournalPageOfOneLargeRecord(t *testing.T) {
+	start := JournalAnchor{Tenant: "journal-team"}
+	page := func(quotes ...int) (JournalPage, JournalAnchor) {
+		out := JournalPage{Version: 1, Tenant: start.Tenant, Items: []JournalEvent{}}
+		previous := ""
+		for n, size := range quotes {
+			payload := `{"tenant":"journal-team","sequence":` + strconv.Itoa(n+1) + `,"data":"`
+			filler := `\"`
+			if size > MaxJournalPayload {
+				filler = "xx"
+			}
+			payload += strings.Repeat(filler, (size-len(payload)-2)/2) + `"}`
+			out.Items = append(out.Items, JournalEvent{int64(n + 1), payload, previous, Digest([]byte(previous + "\n" + payload))})
+			previous = out.Items[n].Hash
+		}
+		head := JournalAnchor{Tenant: start.Tenant, Sequence: int64(len(quotes)), Hash: previous}
+		out.Through, out.ThroughHash, out.NextAfter, out.NextHash = head.Sequence, head.Hash, head.Sequence, head.Hash
+		return out, head
+	}
+	for _, c := range []struct {
+		sizes []int
+		want  error
+	}{{[]int{MaxJournalPayload}, nil}, {[]int{MaxJournalPayload + 2}, ErrJournalLimit}, {[]int{300 << 10, 300 << 10}, nil}, {[]int{600 << 10, 600 << 10}, ErrJournalLimit}} {
+		p, head := page(c.sizes...)
+		raw := journalBytes(t, []JournalPage{p})
+		receipt, err := VerifyJournalExport(t.Context(), bytes.NewReader(raw), start, head, int64(len(raw)))
+		if !errors.Is(err, c.want) || err == nil && receipt.Events != int64(len(c.sizes)) {
+			t.Error("export of", c.sizes, err)
+		}
 	}
 }
 

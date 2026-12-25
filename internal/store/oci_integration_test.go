@@ -33,7 +33,7 @@ func ociStoreFixture(t *testing.T) (*Store, context.Context, Identity, string, A
 }
 func publishOCIFixture(s *Store, ctx context.Context, i Identity, repo string, a Artifact, m OCIManifestMetadata) error {
 	_, e := s.MutateRepository(ctx, i, repo, "", "", "oci.manifest.published", func(tx pgx.Tx) (any, int, error) {
-		return map[string]string{"path": a.Path}, 201, PublishOCI(ctx, tx, i, repo, "app", "latest", a, m)
+		return map[string]string{"repository": repo, "path": a.Path}, 201, PublishOCI(ctx, tx, i, repo, "app", "latest", a, m)
 	})
 	return e
 }

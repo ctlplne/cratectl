@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: BUSL-1.1
+[Unit]
+Description=cratectl registry
+Documentation=https://github.com/ctlplne/cratectl/blob/main/docs/operator/systemd.md
+Wants=network-online.target
+After=network-online.target postgresql.service
+# The database may come later than this service.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=cratectl
+Group=cratectl
+# CRATECTL_SERVE_FLAGS holds more flags of "cratectld serve".
+Environment=CRATECTL_SERVE_FLAGS=
+EnvironmentFile=-/etc/cratectl/serve.env
+ExecStart=/usr/local/lib/cratectl/current/cratectld serve --config /var/lib/cratectl/installation/runtime.json $CRATECTL_SERVE_FLAGS
+Restart=always
+RestartSec=1
+# The server stops taking requests and ends within 10 seconds.
+TimeoutStopSec=30
+LimitNOFILE=65536
+StateDirectory=cratectl
+StateDirectoryMode=0700
+UMask=0077
+
+# The server needs its state, the network and nothing else. For a port below
+# 1024 add a drop-in with AmbientCapabilities=CAP_NET_BIND_SERVICE and the same
+# CapabilityBoundingSet.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+PrivateUsers=yes
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

@@ -27,6 +27,19 @@ cookbook "app", "1.2.0"
 Berkshelf prints source URLs, including that token, in its output; treat its
 logs as secret. Denied, unreviewed or deleted versions are not offered.
 
+`knife supermarket search`, `list`, `show`, `download` and `install` read hosted
+repositories, groups and proxies ([ADR 0259](../adr/0259-supermarket-answers-for-knife.md)).
+Name the repository in knife's configuration:
+
+```ruby
+knife[:supermarket_site] = "https://token:#{ENV.fetch('CRATECTL_TOKEN')}@cratectl.example.test/chef/supermarket"
+ssl_ca_file "/path/ca.crt"
+```
+
+`knife supermarket share` signs with the key of a Chef user and is not supported.
+Publish with curl as above. The community build of these tools, Cinc Workstation,
+runs without accepting a licence.
+
 ## Groups and replicas
 
 A `group` serves several repositories under one Berksfile source (ADR

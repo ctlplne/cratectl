@@ -1,0 +1,26 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "topology": "Two serving nodes and one worker, each with a network of its own (a proxy of the test that can refuse connections, fall silent or lose one answer) to a primary and a synchronous standby of PostgreSQL 16.15 and to one bucket of Versity Gateway 1.12.0. All on one machine.",
+ "before": "A publication through a node whose bucket had fallen silent got no answer within 90 s; the only bound was two hours. The driver had no bound for connections to a silent database unless the DSN set connect_timeout.",
+ "tests": {
+  "TestClusterOutlivesPartitionsAndDatabaseFailovers": "Passed. A node without its database, and one without its bucket, answered 503 and took nothing while the other node published; both agreed after the network returned, without a restart. A change whose answer was lost after its commit happened once, and its repetition through either node got the first answer. The primary was killed during publications through both nodes and an integrity sweep; its standby took over, and the dead server, rewound, took over again when the other was killed. Every acknowledged publication was read back through both nodes after each failover, the sweep finished, the journal verified as one chain, and a last sweep verified every file.",
+  "TestConnectionsEndWhenTheDatabaseFallsSilent, TestOpenGivesUpOnSilentServers": "Passed with the race detector.",
+  "TestSilentObjectStoresEndRequests": "Passed three times with the race detector: a store that gives no answer, half of one, or takes no bytes ends the request; a slow answer, a slow upload, a slow reader and a store that needs time to join parts do not."
+ },
+ "measured": {
+  "node without its database, refused": "503 after 1 ms",
+  "node without its database, silent": "503 after 13.0 s",
+  "node without its bucket, refused": "503 after 71 ms",
+  "node without its bucket, silent": "503 after 30.1 s",
+  "publications resumed after the network returned": "0.1 to 0.5 s",
+  "failover": "promotion 0.15 s, first new publication 0.66 s after the kill, 88 acknowledged publications, 0 lost",
+  "failback": "promotion 0.22 s, first new publication 1.23 s after the kill, 161 acknowledged publications, 0 lost"
+ },
+ "limits": [
+  "One machine. Independent hosts are not covered.",
+  "The test promotes the standby at once. In production the time to detect the loss comes on top.",
+  "Native Linux CI has not run this."
+ ]
+}

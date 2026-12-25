@@ -38,15 +38,23 @@ expiry and revocation after acquiring the database lock. To rotate, provision a
 replacement, update the private configuration and restart the worker. Revoking
 one tenant's credential stops its effects while other configured tenants proceed.
 
-The worker implements three lanes:
+The worker implements five lanes. Each has its own slots, so work of one lane
+does not wait for another. When a worker serves several tenants, the last free
+slot of a lane goes only to a tenant that holds none of its slots.
 
-| Lane / handler | Observed effect |
-| --- | --- |
-| `events` / `event.project` | Verify a source journal event and publish its activity index entry |
-| `integrity` / `storage.integrity` | Hash a publication repository/digest/size binding and retain an attempt observation |
-| `integrity` / `storage.sweep` | Inspect every target of an admitted referenced-storage snapshot, with durable coverage and per-pass receipts |
-| `integrity` / `storage.inventory` | Walk tenant filesystem entries, check observed CAS bytes and a reference snapshot, retaining per-pass findings |
-| `maintenance` / `leases.reconcile` | Recover bounded pages of expired retrieval/upload lease metadata, retaining bytes and offsets |
+| Lane, slots | Queue / handler | Observed effect |
+| --- | --- | --- |
+| Projections, `--event-concurrency` (1) | `events` / `event.project` | Verify a source journal event and publish its activity index entry |
+| Deliveries, `--delivery-concurrency` (2) | `events` / `notification.deliver` | Post a change to a tenant's [webhook](notifications.md) |
+| Verification, `--integrity-concurrency` (1) | `integrity` / `storage.integrity` | Hash a publication repository/digest/size binding and retain an attempt observation |
+| Storage, `--storage-concurrency` (1) | `integrity` / `storage.sweep` | Inspect every target of an admitted referenced-storage snapshot, with durable coverage and per-pass receipts |
+| | `integrity` / `storage.inventory` | Walk tenant filesystem entries, check observed CAS bytes and a reference snapshot, retaining per-pass findings |
+| | `integrity` / `storage.repair`, `storage.cas_reclaim`, `storage.staging_reclaim` | [Repair](byte-repair.md) bytes, and remove [unused files](storage-inventory.md) |
+| Maintenance, `--maintenance-concurrency` (1) | `maintenance` / `leases.reconcile` | Recover bounded pages of expired retrieval/upload lease metadata, retaining bytes and offsets |
+| | `maintenance` / `repository.retention`, `hold.matter.operation` | Retire content under a [policy](retention.md), and place or release [holds](holds.md) |
+
+A migration can publish faster than its content is verified. The checks then
+form a long backlog in the verification lane, and everything else gets on.
 
 An event job's `kind` names its source event; `handler` names the effect actually
 performed. A successful hash means the observed stored bytes matched their
@@ -80,7 +88,8 @@ last item's `position`, not its source `sequence`, as `after`. This preserves
 late completions from slower workers. Full audit remains `/api/v1/audit`.
 
 Queue policies default to capacity 100000, running limit 2, five attempts and
-exponential retry from five to 300 seconds. Administrators can change each lane's
+exponential retry from five to 300 seconds. The running limit of a queue applies to
+each of its lanes. Administrators can change each queue's
 resource budgets with an idempotent PUT to `/api/v1/jobs/queues/QUEUE`. Send only
 configuration fields:
 

@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -34,16 +35,17 @@ func (s *Server) sbomManagement(w http.ResponseWriter, r *http.Request, i store.
 			fail(w, 413, "sbom_too_large", "Send an SBOM of at most 16 MiB.")
 			return true
 		}
-		sbom, err := s.DB.AttachSBOM(r.Context(), i, repo, path, raw)
+		err = s.changed(w, r, func(ctx context.Context) error {
+			_, err := s.DB.AttachSBOM(ctx, i, repo, path, raw)
+			return err
+		})
 		if err == store.ErrSBOM {
 			fail(w, 400, "invalid_sbom", "Send an SPDX 2.x JSON, SPDX 3.0 JSON-LD or CycloneDX 1.x JSON SBOM with at most 20000 components.")
 			return true
 		}
 		if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		writeJSON(w, 201, map[string]any{"repository": repo, "path": path, "artifact_digest": sbom.ArtifactDigest, "format": sbom.Format, "spec_version": sbom.SpecVersion, "document_sha256": sbom.DocumentSHA256, "components": len(sbom.Components)})
 	case http.MethodGet:
 		format := query.Get("format")
 		if format != "spdx" && format != "cyclonedx" {

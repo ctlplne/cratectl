@@ -67,7 +67,7 @@ func (s *Store) RepositoryPage(ctx context.Context, i Identity, req ListRequest)
 		compare, order = "<", "DESC"
 	}
 	e := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		rows, e := tx.Query(ctx, `SELECT r.name,r.format,r.mode,r.require_review,r.access,CASE WHEN $1 THEN r.settings ELSE '{}'::jsonb END,r.source_revision FROM cratectl.repositories r WHERE ($1 OR r.access='tenant' OR EXISTS(SELECT 1 FROM cratectl.repository_grants g WHERE (g.tenant,g.repository,g.actor)=(r.tenant,r.name,$2) AND g.can_read)) AND r.name COLLATE "C" `+compare+` $3 COLLATE "C" AND (r.name||' '||r.format||' '||r.mode) COLLATE "C" ~ $4
+		rows, e := tx.Query(ctx, `SELECT r.name,r.format,r.mode,r.require_review,r.access,CASE WHEN $1 THEN r.settings ELSE '{}'::jsonb END,r.source_revision FROM cratectl.repositories r WHERE ($1 OR r.access='tenant' OR `+readableBy("$2")+`) AND r.name COLLATE "C" `+compare+` $3 COLLATE "C" AND (r.name||' '||r.format||' '||r.mode) COLLATE "C" ~ $4
  AND ($6='' OR EXISTS(SELECT 1 FROM cratectl.repository_labels l WHERE (l.tenant,l.repository)=(r.tenant,r.name) AND l.key=$6 AND l.value=$7))
  ORDER BY r.name COLLATE "C" `+order+` LIMIT $5`, i.Role == "admin", i.Actor, req.Key, literalSearch(req.Query), req.Limit+1, req.LabelKey, req.LabelValue)
 		if e != nil {

@@ -44,10 +44,9 @@ func (s *Store) OCIRepositoryCatalog(ctx context.Context, i Identity, after stri
 		rows, err := tx.Query(ctx, `WITH readable AS (
  SELECT r.tenant,r.name,r.mode,r.require_review,r.settings,r.source_revision
  FROM cratectl.repositories r
- LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(r.tenant,r.name,$2)
  LEFT JOIN cratectl.repository_lifecycle rl ON (rl.tenant,rl.repository)=(r.tenant,r.name)
  WHERE r.tenant=$1 AND r.format='oci' AND COALESCE(rl.state,'active')='active'
-   AND ($3::boolean OR r.access='tenant' OR g.can_read) AND octet_length(r.name)<=63
+   AND ($3::boolean OR r.access='tenant' OR `+readableBy("$2")+`) AND octet_length(r.name)<=63
 ), routes AS (
  SELECT name AS endpoint,name AS member FROM readable WHERE mode<>'group'
  UNION ALL

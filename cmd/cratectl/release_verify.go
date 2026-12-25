@@ -205,6 +205,7 @@ func runReleaseVerify(args []string, out io.Writer) error {
 		"journal":         receipt,
 		"checkpoint":      signature,
 		"builds_included": len(evidence.Builds),
+		"builds_omitted":  evidence.BuildsOmitted,
 		"assessments":     len(evidence.Assessments),
 		"attestations":    len(evidence.Attestations),
 		"trust":           strings.TrimSpace("The journal events match a hash chain ending at a checkpoint whose signature verifies under the supplied public key, and they record this manifest, its approvals and promotions, and each included scan, SBOM and VEX document of its artifacts. A scan's decision is as evaluated at export; later re-evaluation may have changed it. Trust rests on that key; this does not prove that deployed copies are still running or that unobserved external effects happened."),

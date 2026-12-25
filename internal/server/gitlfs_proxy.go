@@ -146,7 +146,7 @@ func (t gitLFSRemote) destination(raw string) *upstream.Endpoint {
 // and have the requested size.
 func (t gitLFSRemote) object(ctx context.Context, oid string, size int64) store.RetrievalResult {
 	request, err := json.Marshal(map[string]any{"operation": "download", "transfers": []string{"basic"},
-		"objects": []gitLFSObject{{OID: oid, Size: size}}, "hash_algo": "sha256"})
+		"objects": []gitLFSObject{{OID: oid, Size: size}}, "hash_algo": "sha256"}, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}

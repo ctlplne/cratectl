@@ -46,8 +46,7 @@ func groupArtifactPage(ctx context.Context, tx pgx.Tx, i Identity, group Reposit
 		compare, order = "<", "DESC"
 	}
 	rows, e := tx.Query(ctx, `SELECT DISTINCT a.path COLLATE "C" AS path FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
- LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(a.tenant,a.repository,$3)
- WHERE a.repository=ANY($1::text[]) AND r.format=$2 AND r.mode IN ('hosted','proxy') AND ($4::boolean OR r.access='tenant' OR g.can_read)
+ WHERE a.repository=ANY($1::text[]) AND r.format=$2 AND r.mode IN ('hosted','proxy') AND ($4::boolean OR r.access='tenant' OR `+readableBy("$3")+`)
  AND starts_with(a.path,$5) AND a.path COLLATE "C" `+compare+` $6 COLLATE "C" AND octet_length(a.path)<=2048
  ORDER BY path `+order+` LIMIT $7`, group.Settings.Members, group.Format, i.Actor, i.Role == "admin", prefix, req.Key, scanLimit+1)
 	if e != nil {

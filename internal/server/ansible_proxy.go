@@ -342,7 +342,7 @@ func (s *Server) fetchAnsibleProxyCatalog(ctx context.Context, i store.Identity,
 }
 
 func (s *Server) stageAnsibleProxyMetadata(ctx context.Context, i store.Identity, media string, value any, result *store.RetrievalResult) string {
-	metadata, err := json.Marshal(value)
+	metadata, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil || len(metadata) > 1<<20 {
 		return "upstream_metadata_budget"
 	}
@@ -407,7 +407,7 @@ func (s *Server) stageAnsibleProxyArchive(ctx context.Context, i store.Identity,
 	if err != nil {
 		return "upstream_archive_invalid"
 	}
-	encoded, err := json.Marshal(store.AnsibleCollection{Collection: collection, Validated: true})
+	encoded, err := json.Marshal(store.AnsibleCollection{Collection: collection, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}

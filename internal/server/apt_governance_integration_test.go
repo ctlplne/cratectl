@@ -92,17 +92,26 @@ type aptClient struct {
 // container stops when the test ends.
 func startAPTClient(t *testing.T, docker string, p *replicationPair) (*aptClient, string) {
 	t.Helper()
+	return startAPTClientAt(t, docker, strings.Replace(p.base, "127.0.0.1", "example.com", 1), p.caFile)
+}
+
+// startAPTClientAt does the same for a server at baseURL, whose certificate
+// caFile vouches for unless it is empty.
+func startAPTClientAt(t *testing.T, docker, baseURL, caFile string) (*aptClient, string) {
+	t.Helper()
 	token, err := crypt.Token()
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &aptClient{t: t, docker: docker, name: "cratectl-apt-" + strings.ToLower(token[:10]), private: t.TempDir(), baseURL: strings.Replace(p.base, "127.0.0.1", "example.com", 1), issued: map[string]time.Time{}}
+	c := &aptClient{t: t, docker: docker, name: "cratectl-apt-" + strings.ToLower(token[:10]), private: t.TempDir(), baseURL: baseURL, issued: map[string]time.Time{}}
 	if strings.TrimSpace(c.docker2(true, "images", "-q", aptClientImage)) == "" {
 		c.docker2(true, "pull", aptClientImage)
 	}
 	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", aptClientImage, "sleep", "1800")
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
-	c.docker2(true, "cp", p.caFile, c.name+":/opt/ca.pem")
+	if caFile != "" {
+		c.docker2(true, "cp", caFile, c.name+":/opt/ca.pem")
+	}
 	// Package mirrors fail transiently; retry and require the tool.
 	out, err := c.exec("for attempt in 1 2 3; do apt-get -q update >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get -y -q install gnupg >/dev/null 2>&1; command -v gpg >/dev/null && break; sleep 5; done; command -v gpg >/dev/null && " + aptFixtures)
 	if err != nil {
@@ -118,6 +127,15 @@ func startAPTClient(t *testing.T, docker string, p *replicationPair) (*aptClient
 // the named key inside the container and publish the InRelease. Each
 // replacement is issued after the one it replaces.
 func (c *aptClient) sign(p *replicationPair, repo, key string) int {
+	c.t.Helper()
+	return c.signWith(repo, key, func(method, path string, body []byte) (int, []byte) {
+		w := mavenHTTP(c.t, p.s, p.sourceOwner, method, path, string(body))
+		return w.Code, w.Body.Bytes()
+	})
+}
+
+// signWith does the same through any way to reach the server.
+func (c *aptClient) signWith(repo, key string, send func(method, path string, body []byte) (int, []byte)) int {
 	t := c.t
 	t.Helper()
 	var release strings.Builder
@@ -129,11 +147,11 @@ func (c *aptClient) sign(p *replicationPair, repo, key string) int {
 	c.issued[repo] = date
 	release.WriteString("Origin: cratectl\nLabel: " + repo + "\nDate: " + date.Format(time.RFC1123) + "\nValid-Until: " + now.Add(time.Hour).Format(time.RFC1123) + "\nSHA256:\n")
 	for _, name := range []string{"Packages", "Packages.gz"} {
-		w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/apt/"+repo+"/"+name, "")
-		if w.Code != 200 {
-			t.Fatal("index", repo, name, w.Code, w.Body.String())
+		code, index := send("GET", "/apt/"+repo+"/"+name, nil)
+		if code != 200 {
+			t.Fatal("index", repo, name, code, string(index))
 		}
-		release.WriteString(" " + crypt.Digest(w.Body.Bytes()) + " " + strconv.Itoa(w.Body.Len()) + " " + name + "\n")
+		release.WriteString(" " + crypt.Digest(index) + " " + strconv.Itoa(len(index)) + " " + name + "\n")
 	}
 	local := filepath.Join(c.private, "Release")
 	os.WriteFile(local, []byte(release.String()), 0600)
@@ -143,7 +161,8 @@ func (c *aptClient) sign(p *replicationPair, repo, key string) int {
 	}
 	c.docker2(true, "cp", c.name+":/tmp/InRelease", filepath.Join(c.private, "InRelease"))
 	signed, _ := os.ReadFile(filepath.Join(c.private, "InRelease"))
-	return mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apt/"+repo+"/InRelease", string(signed)).Code
+	code, _ := send("PUT", "/apt/"+repo+"/InRelease", signed)
+	return code
 }
 
 func (c *aptClient) docker2(want bool, args ...string) string {
@@ -181,12 +200,17 @@ func (c *aptClient) configure(token string, repos ...string) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
+	// apt gives a credential to a plain HTTP server only if its entry says so.
+	machine := u.Host
+	if u.Scheme == "http" {
+		machine = "http://" + u.Host
+	}
 	var sources strings.Builder
 	for _, repo := range repos {
 		sources.WriteString("deb [signed-by=/opt/signer.gpg] " + c.baseURL + "/apt/" + repo + "/ ./\n")
 	}
 	files := map[string]string{"/etc/apt/sources.list.d/cratectl.list": sources.String(),
-		"/etc/apt/auth.conf.d/cratectl.conf": "machine " + u.Host + " login token password " + token + "\n",
+		"/etc/apt/auth.conf.d/cratectl.conf": "machine " + machine + " login token password " + token + "\n",
 		"/etc/apt/apt.conf.d/99cratectl":     "Acquire::https::CaInfo \"/opt/ca.pem\";\n"}
 	for target, content := range files {
 		local := filepath.Join(c.private, filepath.Base(target))

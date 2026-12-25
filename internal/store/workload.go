@@ -160,8 +160,8 @@ func (s *Store) SetWorkloadPolicy(ctx context.Context, i Identity, p WorkloadPol
 			return nil, 0, err
 		}
 		// The journal records the policy without its keys' PEM text.
-		return map[string]any{"name": p.Name, "issuer": p.Issuer, "audience": p.Audience, "claims": p.Claims, "actor": p.Actor, "role": p.Role,
-			"max_ttl_seconds": p.MaxTTLSeconds, "enabled": p.Enabled, "revision": p.Revision, "keys": len(p.PublicKeys), "discover_keys": p.DiscoverKeys, "networks": p.Networks}, 200, nil
+		// The journal keeps the whole policy, with its public keys.
+		return p, 200, nil
 	})
 	return p, err
 }

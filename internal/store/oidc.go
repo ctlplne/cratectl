@@ -94,7 +94,9 @@ ON CONFLICT(tenant) DO UPDATE SET config=excluded.config,enabled=excluded.enable
 RETURNING revision`, i.Tenant, raw, o.Enabled, o.MaxSessionSeconds, o.allowedRoles()).Scan(&o.Revision); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"issuer": o.Issuer, "client_id": o.ClientID, "enabled": o.Enabled, "revision": o.Revision}, 200, nil
+		// The journal keeps the whole configuration, with the roles that groups
+		// get. The client secret is only named in it.
+		return o, 200, nil
 	})
 	return o, err
 }

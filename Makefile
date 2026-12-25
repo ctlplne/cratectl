@@ -35,7 +35,7 @@ race:
 	$(GO) test -race ./...
 lint:
 	$(GO) vet ./...
-	@unformatted="$$("$$($(GO) env GOROOT)/bin/gofmt" -l cmd internal)"; if test -n "$$unformatted"; then printf 'gofmt required:\n%s\n' "$$unformatted"; exit 1; fi
+	@unformatted="$$("$$($(GO) env GOROOT)/bin/gofmt" -l cmd internal api)"; if test -n "$$unformatted"; then printf 'gofmt required:\n%s\n' "$$unformatted"; exit 1; fi
 	python3 scripts/check_architecture.py
 	python3 scripts/test_architecture.py
 	python3 scripts/security_tests.py check
@@ -123,10 +123,11 @@ integration-race: build build-mcp-qualification-race
 	@mkdir -p .cache
 	$(GO) test -p=1 -race -count=1 -timeout=180m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
 # The editor and agent plugin journeys drive stock clients found through
-# CRATECTL_CODIUM, CRATECTL_VSCE, CRATECTL_IDEA_HOME and CRATECTL_JFROG, each an
-# absolute path. scripts/ci/editor_clients.sh installs pinned ones on a runner.
+# CRATECTL_CODIUM, CRATECTL_VSCE, CRATECTL_IDEA_HOME, CRATECTL_JFROG and
+# CRATECTL_CODEX, each an absolute path. scripts/ci/editor_clients.sh installs
+# pinned ones on a runner.
 .PHONY: editor-clients editor-clients-race
-editor_clients = -tags='integration vsce jetbrains_ide jf_agent' -run '^(TestVSCE|TestVSCodium|TestJetBrainsIDE|TestJFPlugin)' ./internal/server
+editor_clients = -tags='integration vsce jetbrains_ide jf_agent' -run '^(TestVSCE|TestVSCodium|TestJetBrainsIDE|TestJF)' ./internal/server
 editor-clients: build
 	@mkdir -p .cache
 	$(GO) test -p=1 -count=1 -timeout=20m -json $(editor_clients) > .cache/editor-clients-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/editor-clients-tests.json && exit $$status

@@ -326,7 +326,7 @@ func TestSecretAndMaliciousPackagePolicyWithStockScanners(t *testing.T) {
 	}
 	var stored []store.NotificationEndpoint
 	if json.Unmarshal([]byte(seen.Stored), &stored) != nil || len(stored) != 2 || stored[0].Name != "audit-hook" || stored[0].Upstream.URL != "https://hooks.example.test/cratectl" ||
-		!slices.Equal(stored[0].Upstream.Networks, []string{"203.0.113.0/24"}) || !slices.Equal(stored[0].Events, []string{"identity.emergency_access"}) {
+		!slices.Equal(stored[0].Upstream.Networks, []string{"203.0.113.0/24"}) || !slices.Equal(stored[0].Events, []string{"release.*", "identity.emergency_access", "npm.tag.changed", "*.deleted"}) || !slices.Equal(stored[0].Repositories, []string{"apps"}) {
 		t.Fatal("endpoint added in the console", seen.Stored)
 	}
 	if len(seen.Added) != 3 || !strings.Contains(seen.Reader, "Administrator access required") {
@@ -384,6 +384,9 @@ try {
   await dialog.getByLabel('Allowed networks, one CIDR per line').fill('203.0.113.0/24');
   await dialog.getByLabel('Quarantined content: a scan evaluation denied it').uncheck();
   await dialog.getByLabel('Emergency access granted to provider staff').check();
+  await dialog.getByLabel('Releases: recorded, decided, promoted, rolled back or distributed').check();
+  await dialog.getByLabel('Other events, one per line (optional)').fill('npm.tag.changed\n*.deleted\n');
+  await dialog.getByLabel('Only about these repositories, one per line (optional)').fill('apps');
   await axe('adding an endpoint');
   await dialog.getByRole('button', {name: 'Add endpoint'}).click();
   await dialog.waitFor({state: 'detached'});

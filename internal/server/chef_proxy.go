@@ -55,6 +55,9 @@ func (s *Server) chefProxy(w http.ResponseWriter, r *http.Request, i store.Ident
 		writeJSON(w, http.StatusOK, out)
 		return
 	}
+	if s.chefSupermarket(w, r, i, repo, p) {
+		return
+	}
 	parts := strings.Split(p, "/")
 	if len(parts) < 6 || parts[0] != "api" || parts[1] != "v1" || parts[2] != "cookbooks" || parts[4] != "versions" || len(parts) > 7 || len(parts) == 7 && parts[6] != "download" {
 		respondErr(w, store.ErrNotFound)
@@ -74,8 +77,11 @@ func (s *Server) chefProxyVersion(w http.ResponseWriter, r *http.Request, i stor
 		return
 	}
 	if !download {
-		writeJSON(w, http.StatusOK, map[string]any{"version": c.Version, "cookbook": "cookbooks/" + c.Name,
-			"file": "cookbooks/" + c.Name + "/versions/" + strings.ReplaceAll(c.Version, ".", "_") + "/download", "average_rating": nil, "license": ""})
+		named := repo
+		if group != nil {
+			named = *group
+		}
+		s.chefVersion(w, i, named, c)
 		return
 	}
 	source := entry.DownloadURL

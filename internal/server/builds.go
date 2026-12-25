@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -28,12 +29,10 @@ func (s *Server) builds(w http.ResponseWriter, r *http.Request, i store.Identity
 			fail(w, 400, "invalid_build_info", "Send build-info JSON: name, number, started, vcs, agent, properties and modules with artifacts and dependencies (sha256) in at most 4 MiB.")
 			return true
 		}
-		build, err := s.DB.RecordBuild(r.Context(), i, info)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 201, build)
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.RecordBuild(ctx, i, info)
+			return err
+		})
 	case p == "builds" && r.Method == http.MethodGet:
 		build, err := s.DB.BuildByNumber(r.Context(), i, query.Get("name"), query.Get("number"))
 		if err != nil {

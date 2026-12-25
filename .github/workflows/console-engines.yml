@@ -1,0 +1,89 @@
+name: Console in other browser engines
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/console-engines.yml'
+      - 'scripts/ci/bootstrap_linux.sh'
+      - 'scripts/conformance_console.py'
+      - 'internal/consoleui/**'
+      - 'web/**'
+
+permissions:
+  contents: read
+
+jobs:
+  engines:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
+    name: Console in other browser engines with real PostgreSQL (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    concurrency:
+      group: cratectl-console-engines-${{ github.ref }}-${{ matrix.arch }}-${{ github.sha }}
+      cancel-in-progress: false
+    env:
+      CRATECTL_CI_CLIENT_SET: identity
+      PLAYWRIGHT_BROWSERS_PATH: .cache/playwright-browsers
+      CRATECTL_CONFORMANCE_DATABASE_FILE: .private/ci-db.json
+      CRATECTL_DEV_DATABASE: native
+      CRATECTL_QUALIFICATION_BIN_DIR: .cache/ci-build
+      NPM_CONFIG_USERCONFIG: /dev/null
+    services:
+      cratectl-postgres:
+        image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        env:
+          POSTGRES_USER: cratectl_owner
+          POSTGRES_DB: cratectl
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --publish 127.0.0.1:35432:5432
+          --health-cmd "pg_isready -U cratectl_owner -d cratectl"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Prepare isolated PostgreSQL and the clean candidate
+        env:
+          CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
+        run: bash scripts/ci/bootstrap_linux.sh
+      - name: Prepare the stock engines
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          web/node_modules/.bin/playwright install --with-deps firefox webkit ${{ matrix.arch == 'arm64' && 'chromium' || '' }}
+      - name: Console workflows and accessibility in Firefox
+        run: python scripts/conformance_console.py --require-clean-build --browser firefox
+      - name: Console workflows and accessibility in WebKit
+        # Each engine runs after a failure of another, for its own evidence; the job still fails.
+        if: ${{ !cancelled() }}
+        run: python scripts/conformance_console.py --require-clean-build --browser webkit
+      - name: Console workflows and accessibility in Chromium
+        # On amd64 the main workflow runs this.
+        if: ${{ !cancelled() && matrix.arch == 'arm64' }}
+        run: python scripts/conformance_console.py --require-clean-build
+      - name: Safe failure locations
+        if: failure()
+        run: python3 scripts/ci/browser_failure_summary.py

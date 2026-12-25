@@ -72,7 +72,7 @@ const condaModernBucket = `},"packages.conda":{`
 func newCondaIndex(subdir, baseURL string, byteLimit int64) (*condaIndex, error) {
 	version, location := "1", ""
 	if baseURL != "" {
-		encoded, err := json.Marshal(baseURL)
+		encoded, err := json.Marshal(baseURL, json.Deterministic(true))
 		if err != nil {
 			return nil, err
 		}
@@ -92,7 +92,7 @@ func (index *condaIndex) add(a Artifact) error {
 	if err != nil {
 		return err
 	}
-	record, err := json.Marshal(condaIndexRecord{Package: metadata.Package, Size: a.Size, SHA256: a.Digest, MD5: metadata.MD5})
+	record, err := json.Marshal(condaIndexRecord{Package: metadata.Package, Size: a.Size, SHA256: a.Digest, MD5: metadata.MD5}, json.Deterministic(true))
 	if err != nil {
 		return err
 	}

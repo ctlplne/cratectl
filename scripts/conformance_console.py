@@ -6,7 +6,7 @@ from pathlib import Path
 from qualification_contract import candidate_binary_directory, candidate_artifact_names
 from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT, reviewed_check_count
 from bounded_client import run_owned_client
-parser=argparse.ArgumentParser();parser.add_argument('--require-clean-build',action='store_true');parser.add_argument('--serve',action='store_true');parser.add_argument('--binary-directory',type=Path,help='Owned candidate binary directory; defaults to bin without replacing active primary binaries');parser.add_argument('--workflow',choices=['all', *CONSOLE_FOCUSED_SPECS],default='all',help='Run the complete console or a selected real database/browser journey');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('--require-clean-build',action='store_true');parser.add_argument('--serve',action='store_true');parser.add_argument('--binary-directory',type=Path,help='Owned candidate binary directory; defaults to bin without replacing active primary binaries');parser.add_argument('--workflow',choices=['all', *CONSOLE_FOCUSED_SPECS],default='all',help='Run the complete console or a selected real database/browser journey');parser.add_argument('--browser',choices=['chromium','firefox','webkit'],default='chromium',help='The engine of the browser');args=parser.parse_args()
 ROOT=Path(__file__).resolve().parents[1];os.chdir(ROOT);RUN=uuid.uuid4().hex[:10];PRIVATE=ROOT/'.private/console-conformance'/RUN;PRIVATE.mkdir(parents=True,mode=0o700);PRIVATE.chmod(0o700)
 BIN=candidate_binary_directory(args.binary_directory)
 ARTIFACTS=[str((BIN/name).relative_to(ROOT))for name in ['cratectld','cratectl']]
@@ -23,6 +23,7 @@ scope=['cmd','internal','scripts','web','api','go.mod','go.sum','Makefile']
 result={'run':RUN,'candidate':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'source_scope':scope,'source_dirty':bool(subprocess.check_output(['git','status','--porcelain','--',*scope],text=True).strip()),'artifact_digests':{n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in ARTIFACTS},'build_identity':{n:settings(n)for n in ARTIFACTS},'checks':checks,'topology':'Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.','limits':['This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.','Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.','Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.']}
 result['build_source_matches_candidate']=all(s.get('vcs.modified')=='false'and s.get('vcs.revision')==result['candidate']for s in result['build_identity'].values())
 result['workflow']=args.workflow
+if args.browser!='chromium':result['browser_engine']=args.browser
 if args.workflow != 'all':
     result['limits'].append(f'This run selected only {args.workflow}. The complete console suite contains {CONSOLE_TEST_COUNT} tests.')
 if args.workflow=='all':result['limits'].append('The Go export rendering, journal export and two checksum inspection/recovery workflows use owned management response stand-ins. The separate retired Go export journey uses the real registry. They verify rendering, explicit review, replay, privacy, pagination and precision behavior only. Actual database authorization, migration, durable fork/review state and exact evidence downloads have separate Go integration tests.')
@@ -162,7 +163,7 @@ try:
         print('Owned console fixture ready: '+str(fixture_path),flush=True)
         while all(p.poll()is None for p in processes.values()):worker_control();time.sleep(.05)
         raise AssertionError('owned process exited during UI review')
-    browser_env=dict(runtime_env,CRATECTL_CONSOLE_FIXTURE_JSON=str(fixture_path),PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'.cache/playwright-browsers'),PLAYWRIGHT_JSON_OUTPUT_NAME=str(PRIVATE/'browser-results.json'))
+    browser_env=dict(runtime_env,CRATECTL_CONSOLE_FIXTURE_JSON=str(fixture_path),PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'.cache/playwright-browsers'),CRATECTL_CONSOLE_BROWSER=args.browser,PLAYWRIGHT_JSON_OUTPUT_NAME=str(PRIVATE/'browser-results.json'))
     # The reclamation journeys inventory everything earlier workflows stored, so
     # the full suite runs them as a second batch within the owned client bound.
     reclaim = [CONSOLE_FOCUSED_SPECS[key] for key in ('staging-reclaim', 'cas-reclaim')]
@@ -230,5 +231,5 @@ finally:
                 result['browser_stats']=dict(totals)
         except(ValueError,OSError):pass
     target=ROOT/'evidence'/datetime.datetime.now(datetime.timezone.utc).date().isoformat();target.mkdir(parents=True,exist_ok=True);path=target/('console-'+RUN+'.json');path.write_text(json.dumps(result,indent=2)+'\n')
-    print(result['status'].upper()+': '+str(len(checks))+' assertions; real operator console; '+str(path))
+    print(result['status'].upper()+': '+str(len(checks))+' assertions; real operator console'+(''if args.browser=='chromium'else' in '+args.browser)+'; '+str(path))
 if result['status']=='failed':raise SystemExit(result.get('failure','browser workflow failed'))

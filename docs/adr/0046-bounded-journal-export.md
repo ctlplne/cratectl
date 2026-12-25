@@ -44,6 +44,8 @@ memory. Select no unbounded text from damaged rows. Events that exceed the
 supported single-event budget produce an explicit limit error. A subsequent
 streaming/large-event path and large-history qualification remain required;
 unsupported old history cannot be silently skipped or called clean.
+(ADR 0255 gives large records a page of their own and bounds them when they are
+written.)
 
 The existing list should gain equivalent byte bounds without changing its
 original payload bytes. Each change needs meaningful real-PostgreSQL coverage:

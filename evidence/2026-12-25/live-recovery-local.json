@@ -1,0 +1,19 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "before": "Backup and restore had journeys for a stopped installation. None covered a running one.",
+ "tests": {
+  "TestLiveBackupRestoresToAChosenMoment": "Passed. A base backup, the archived log and copies of the objects were taken while a client published. After a file was deleted and others published, the installation was restored to the moment before from both copies: 34 files with their exact bytes and nothing later. The restore was interrupted once in the database and once among the objects. The journal had the checkpoint of that moment, verified as a whole and went on. With an older copy of the objects the integrity sweep named the missing files, reading them gave 503, and completing the copy repaired them.",
+  "TestDatabaseLossKeepsEveryAcknowledgedPublication": "Passed. The database was killed while three clients published and its log went to a second place synchronously. After the restore all 135 acknowledged publications were there."
+ },
+ "measured": {
+  "restore to a chosen moment, with two interruptions": "15.3 s for 34 files",
+  "first read after the loss of the database": "10.8 s after the restore began",
+  "machine": "load average above 70 from other work"
+ },
+ "limits": [
+  "Small installations. The time of a restore grows with the size of the log and the objects.",
+  "Native Linux CI has not run this."
+ ]
+}

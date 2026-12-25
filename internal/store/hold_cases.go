@@ -46,6 +46,13 @@ type HoldCasePreview struct {
 	DryRun        bool          `json:"dry_run"`
 }
 
+type holdCaseRecord struct {
+	Repository string `json:"repository"`
+	Path       string `json:"path"`
+	Digest     string `json:"digest"`
+	HoldCasePreview
+}
+
 func validCaseID(id string) bool { return Name.MatchString(id) && id != "legacy" }
 
 const holdCaseColumns = `c.repository,c.path,c.digest,c.case_id,c.revision,
@@ -178,6 +185,6 @@ func (s *Store) ChangeHoldCase(ctx context.Context, i Identity, repo, id, key, f
 			return nil, 0, e
 		}
 		out.Current, e = artifactStateInTx(ctx, tx, repo, input.Path)
-		return out, 200, e
+		return answered{holdCaseRecord{repo, input.Path, input.Digest, out}, out}, 200, e
 	})
 }

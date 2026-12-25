@@ -85,6 +85,10 @@ func (s *Server) casReclaimScheduleManagement(w http.ResponseWriter, r *http.Req
 		}
 		writeJSON(w, 200, schedule)
 	case http.MethodPut:
+		if i.Role != "admin" {
+			respondErr(w, store.ErrDenied)
+			return
+		}
 		data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 16<<10))
 		if e != nil {
 			fail(w, 413, "request_limit", "Limit schedule JSON to 16 KiB.")
@@ -101,13 +105,7 @@ func (s *Server) casReclaimScheduleManagement(w http.ResponseWriter, r *http.Req
 			return
 		}
 		fp := crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), data...))
-		prior, found, e := s.DB.ReplayMutation(r.Context(), i, key, fp)
-		if e != nil {
-			respondErr(w, e)
-			return
-		}
-		if found {
-			writeLifecycleResult(w, prior)
+		if s.replayed(w, r, i, key, fp) {
 			return
 		}
 		result, e := s.DB.SetCASReclaimSchedule(r.Context(), i, key, fp, input, s.InventoryLimits, s.SweepTargetBudget)

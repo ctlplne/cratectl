@@ -118,10 +118,9 @@ func composerCachedDiscovery(ctx context.Context, tx pgx.Tx, i Identity, endpoin
  COALESCE(left(a.metadata#>>'{package,description}',513),'') AS description,a.created_at
  FROM cratectl.artifacts a
  JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
- LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(a.tenant,a.repository,$3)
  LEFT JOIN cratectl.retrievals c ON (c.tenant,c.repository,c.path,c.source_revision)=(a.tenant,a.repository,a.path,r.source_revision)
  `+decisionJoin+nativeLifecycleJoin+`
- WHERE a.tenant=$1 AND a.repository=ANY($2::text[]) AND ($4 OR r.access='tenant' OR g.can_read)
+ WHERE a.tenant=$1 AND a.repository=ANY($2::text[]) AND ($4 OR r.access='tenant' OR `+readableBy("$3")+`)
  AND a.media_type=$5 AND a.metadata->>'archive_validated'='true' AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT (r.require_review OR $6) OR COALESCE(d.decision,a.decision)='allowed')
  AND ((r.mode='hosted' AND starts_with(a.path,'dist/')) OR

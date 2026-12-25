@@ -97,7 +97,7 @@ func TestHoldCaseScopesRetainedRecoveryAndCurrentAuthority(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &back) != nil || len(back.Items) != 1 || back.Items[0].CaseID != first.Items[0].CaseID {
 		t.Fatal("reverse case page", w.Code, w.Body.String())
 	}
-	for _, query := range []string{"state=active&cursor=" + url.QueryEscape(first.Next), "state=all&case_id=a&cursor=" + url.QueryEscape(first.Next), "state=all&repository=case-holds&cursor=" + url.QueryEscape(first.Next), "state=all&q=Review&cursor=" + url.QueryEscape(first.Next), "limit=101", "limit=0", "limit=oops", "limit=1&limit=2", "q=%ff", "path=bad", "state=unknown", "case_id=legacy", "unknown=x"} {
+	for _, query := range []string{"state=active&cursor=" + url.QueryEscape(first.Next), "state=all&case_id=a&cursor=" + url.QueryEscape(first.Next), "state=all&repository=case-holds&cursor=" + url.QueryEscape(first.Next), "state=all&q=Review&cursor=" + url.QueryEscape(first.Next), "limit=101", "limit=0", "limit=oops", "limit=1&limit=2", "q=%ff", "path=..%2Fbad", "state=unknown", "case_id=legacy", "unknown=x"} {
 		if w := api("GET", "/api/v1/hold-cases?"+query, nil, ""); w.Code != 400 {
 			t.Fatal("invalid case query", query, w.Code)
 		}

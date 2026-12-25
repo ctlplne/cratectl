@@ -123,6 +123,11 @@ type RepositoryStatePreview struct {
 	DryRun        bool            `json:"dry_run"`
 }
 
+type repositoryStateRecord struct {
+	Repository string `json:"repository"`
+	RepositoryStatePreview
+}
+
 func repositoryStatePreview(ctx context.Context, tx pgx.Tx, i Identity, repo string, input RepositoryStateRequest, budget int) (RepositoryStatePreview, []string, []string, error) {
 	out := RepositoryStatePreview{Groups: []string{}, RetainedBytes: true, DryRun: input.DryRun}
 	if i.Role != "admin" {
@@ -252,7 +257,7 @@ func (s *Store) ChangeRepositoryState(ctx context.Context, i Identity, repo, key
 			return nil, 0, e
 		}
 		if out.Current.State == out.Desired {
-			return out, 200, nil
+			return answered{repositoryStateRecord{repo, out}, out}, 200, nil
 		}
 		sequence, e := nextEventSequence(ctx, tx, i)
 		if e != nil {
@@ -275,7 +280,7 @@ func (s *Store) ChangeRepositoryState(ctx context.Context, i Identity, repo, key
 			}
 		}
 		out.Current, e = repositoryStateInTx(ctx, tx, repo)
-		return out, 200, e
+		return answered{repositoryStateRecord{repo, out}, out}, 200, e
 	})
 }
 

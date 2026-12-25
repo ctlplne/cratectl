@@ -101,17 +101,21 @@ func TestRepeatedChangesHappenOnceAcrossDaemonsAndRestarts(t *testing.T) {
 		{"decide on content", "PUT", "/api/v1/repositories/files/decisions", `{"path":"a.txt","digest":"` + digest + `","decision":"denied"}`, `{"path":"a.txt","digest":"` + digest + `","decision":"allowed"}`},
 		{"issue a credential", "POST", "/api/v1/credentials", `{"actor":"robot","role":"reader","expires_at":"` + expires + `","description":"build"}`, `{"actor":"robot","role":"writer","expires_at":"` + expires + `","description":"build"}`},
 		{"end sessions", "POST", "/api/v1/credentials/sessions/revoke", `{}`, `{"source":"oidc"}`},
+		{"label a repository", "PUT", "/api/v1/repositories/files/labels", `{"labels":{"team":"words"}}`, `{"labels":{"team":"other"}}`},
+		{"record a release", "POST", "/api/v1/releases", `{"name":"app","version":"1.0","artifacts":[{"repository":"files","path":"b.txt"}]}`, `{"name":"app","version":"1.1","artifacts":[{"repository":"files","path":"b.txt"}]}`},
 	}
 	answers := make([]string, len(changes))
 	for n, change := range changes {
 		if change.name == "decide on content" {
-			request, _ := http.NewRequest("PUT", f.url()+"/r/files/a.txt", strings.NewReader("content"))
-			request.Header.Set("Authorization", "Bearer "+f.admin)
-			response, err := client.Do(request)
-			if err != nil || response.StatusCode != 201 {
-				t.Fatal("publish", err)
+			for file, content := range map[string]string{"a.txt": "content", "b.txt": "released"} {
+				request, _ := http.NewRequest("PUT", f.url()+"/r/files/"+file, strings.NewReader(content))
+				request.Header.Set("Authorization", "Bearer "+f.admin)
+				response, err := client.Do(request)
+				if err != nil || response.StatusCode != 201 {
+					t.Fatal("publish", err)
+				}
+				response.Body.Close()
 			}
-			response.Body.Close()
 		}
 		key, before := fmt.Sprintf("repeated-change-%d", n), journaled(tenant)
 		var codes [6]int

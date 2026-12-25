@@ -281,11 +281,7 @@ func (s *Server) signatureManagement(w http.ResponseWriter, r *http.Request, i s
 			fail(w, 400, "invalid_signature_policy", "Send {\"policy\": {\"public_keys\": [PEM], \"required_predicates\": [...]}} for OCI, {\"policy\": {\"swift_certificates\": [PEM], \"require_signed\": true}} for Swift, {\"policy\": {\"rubygems_certificates\": [PEM], \"require_signed\": true}} for RubyGems, or {\"policy\": null}.")
 			return true
 		}
-		if err := s.DB.SetSignaturePolicy(r.Context(), i, name, body.Policy); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"repository": name, "enforced": body.Policy != nil})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.SetSignaturePolicy(ctx, i, name, body.Policy) })
 	case action == "signatures" && r.Method == http.MethodGet:
 		query := r.URL.Query()
 		image, digest := query.Get("image"), query.Get("digest")

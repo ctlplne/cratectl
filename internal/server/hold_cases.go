@@ -81,7 +81,7 @@ func (s *Server) holdCaseManagement(w http.ResponseWriter, r *http.Request, i st
 		return true
 	}
 	if history && (!ValidPath(req.Path) || len(req.Path) > 2048) {
-		fail(w, 400, "invalid_hold_query", "Supply one canonical OCI digest path.")
+		fail(w, 400, "invalid_hold_query", "Supply the path of one stored file.")
 		return true
 	}
 	kind := "hold-case-inventory-v1"

@@ -133,6 +133,22 @@ sign.
 Promotion records bytes; it does not delete what an earlier promotion wrote,
 and rollback changes which version the stage reports as current.
 
+## Files that a release needs
+
+A release can be promoted, distributed or rolled back to only while its files
+are served ([ADR 0257](../adr/0257-releases-keep-their-files.md)):
+
+- A [retention policy](retention.md) does not retire a file that a release
+  names, or the rest of its version. Its status is `referenced`. In the
+  repository of a stage, the same holds for the release that the stage serves
+  now. Copies of earlier releases follow the policy.
+- A [purge](storage-inventory.md) never takes such a file, nor a copy that any
+  promotion made. It counts them as `referenced`.
+- A person can still delete one. The preview says how many releases need it,
+  and `GET /api/v1/releases/NAME/stages/STAGE` reports `at_risk` with the file.
+- Restore the file to use the release again. A rollback names the files that are
+  missing.
+
 ## OCI images
 
 A release names an image manifest in a hosted OCI repository as
@@ -201,8 +217,9 @@ Evidence is checked when a release is promoted.
   its artifacts.
 
 Release and assessment events are found through indexes rather than by
-reading the whole journal. A bundle holds at most 1,000 events and
-48 MiB. To verify it offline:
+reading the whole journal. A bundle holds the newest 256 builds and counts the
+others in `builds_omitted`. It holds at most 5,000 events and 48 MiB; a larger
+release must be split. To verify it offline:
 
 1. Export the journal with `cratectl journal-export` through a checkpoint.
 2. Sign the checkpoint statement outside cratectl (for example with OpenSSL

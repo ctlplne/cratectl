@@ -48,7 +48,12 @@ also found by reading the whole journal, which grows without bound.
    both queries plan as scans of those indexes.
 5. **Bounds.** A bundle holds at most 1,000 events and 48 MiB, below the
    64 MiB that `release-verify` reads. Each artifact's event search reads
-   at most 64 events.
+   at most 64 events. (Changed on 2026-12-25: 64 later scans of a path hid
+   the event that had recorded its SBOM, and the bundle was refused. The
+   search now looks for each item by what the event recorded, without that
+   bound. A bundle carries the newest 256 builds and counts the others in
+   `builds_omitted`. It holds 5,000 events, so that the largest release fits
+   with a scan, two SBOMs and a VEX document of every file.)
 
 ## Consequences
 

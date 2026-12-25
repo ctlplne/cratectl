@@ -63,7 +63,7 @@ Add `"require_versioning": true` to require bucket versioning, or `"retention": 
 
 ## Storage tiers
 
-Set `"storage_class": "STANDARD_IA"` (or another class your provider offers) to write bucket copies in that class. Move older local copies to the object-store tier (ADR 0136):
+Set `"storage_class": "STANDARD_IA"` (or another class your provider offers) to write bucket copies in that class. The choice holds for copies that are written afterwards; use the provider's lifecycle rules to move earlier ones. Choose a class that answers at once. cratectl does not ask a provider to restore an archived object. Move older local copies to the object-store tier (ADR 0136):
 
 ```bash
 curl --fail --header @/private/path/admin.header -H 'Content-Type: application/json' \

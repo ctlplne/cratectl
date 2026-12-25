@@ -18,6 +18,13 @@ import (
 
 const nugetPublishEndpoint = "api/v2/package"
 
+// nugetVersionedRegistrations names the registrations a second time, as nuget.org
+// does. Chocolatey does not know the name 3.6.0, which says that they hold SemVer
+// 2.0.0 packages, and installs nothing from a feed without this one.
+func nugetVersionedRegistrations(root string) map[string]any {
+	return map[string]any{"@id": root + "registration/", "@type": "RegistrationsBaseUrl/Versioned", "clientVersion": "4.3.0-alpha"}
+}
+
 func nugetListingCoordinate(p string) (string, string, bool) {
 	prefix := nugetPublishEndpoint + "/"
 	if !strings.HasPrefix(p, prefix) {
@@ -169,6 +176,9 @@ func (s *Server) nuget(w http.ResponseWriter, r *http.Request, i store.Identity,
 				if nugetServesSearch(repo) {
 					resources = append(resources, map[string]any{"@id": root + "query", "@type": []string{"SearchQueryService", "SearchQueryService/3.0.0-beta", "SearchQueryService/3.0.0-rc"}})
 				}
+				if nugetServesRegistrations(repo) {
+					resources = append(resources, nugetVersionedRegistrations(root))
+				}
 				s.nugetJSON(w, r, map[string]any{"version": "3.0.0", "resources": resources})
 			case strings.HasPrefix(p, "registration/"):
 				s.nugetRemoteRegistration(w, r, i, repo, p, root)
@@ -192,6 +202,7 @@ func (s *Server) nuget(w http.ResponseWriter, r *http.Request, i store.Identity,
 			{"@id": root + nugetPublishEndpoint, "@type": "PackagePublish/2.0.0"},
 			{"@id": root + "registration/", "@type": "RegistrationsBaseUrl/3.6.0"},
 			{"@id": root + "query", "@type": []string{"SearchQueryService", "SearchQueryService/3.0.0-beta", "SearchQueryService/3.0.0-rc"}},
+			nugetVersionedRegistrations(root),
 		}})
 		return
 	}

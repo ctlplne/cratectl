@@ -1,0 +1,69 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16, on a workstation with many other projects running",
+ "control": {
+  "candidate": "The same source with the former shared lanes in the worker",
+  "found": [
+   "TestASilentWebhookHoldsUpNothingElse failed: after 30 seconds the activity of both tenants was not indexed, because a receiver that did not answer held the only event slot.",
+   "TestKindsOfWorkDoNotWaitForEachOther failed: an inventory of storage had not begun after 45 seconds beside a migration's checks. With lanes it began after 0.5 seconds beside 284 waiting checks."
+  ]
+ },
+ "tests": {
+  "TestWebhooksReceiveTheChangesTheySelect": [
+   "Selections by kind, family, ending and repository. Each change arrived once, refused and repeated requests announced nothing, and a record above 64 KiB came without its data and said so. 13 selections that no event can meet were refused."
+  ],
+  "TestASilentWebhookHoldsUpNothingElse": [
+   "The projections of two tenants and the other tenant's five messages were done after 8 seconds. The silent receiver got its 20 messages when it answered again."
+  ],
+  "TestKindsOfWorkDoNotWaitForEachOther": [
+   "Beside a migration that went on publishing: 20 publications and downloads took at most 0.5 seconds each; webhooks, the activity index, an inventory, a reconciliation of leases and a security analysis finished or got on."
+  ],
+  "TestALongBacklogCostsNeitherClaimsNorPublications": [
+   "With 30,000 finished and 10,000 waiting jobs in each queue, a claim read at most five and the capacity check only what waits, by the plans that PostgreSQL reported."
+  ],
+  "TestEventKindsNameEveryJournaledChange": [
+   "Every kind of record that the source writes can be selected."
+  ],
+  "TestSecretAndMaliciousPackagePolicyWithStockScanners": [
+   "The console adds an endpoint with other events and repositories."
+  ]
+ },
+ "timings": {
+  "data": "500,000 finished and 100,000 waiting jobs of one tenant, after VACUUM ANALYZE, three runs each",
+  "claim_ms": {
+   "before": [
+    547,
+    1047,
+    611
+   ],
+   "after": [
+    0.12,
+    0.13,
+    0.12
+   ]
+  },
+  "capacity_check_ms": {
+   "before": [
+    105,
+    106,
+    171
+   ],
+   "after": [
+    32,
+    22,
+    17
+   ]
+  },
+  "idle_claim_of_the_storage_lane_ms": [
+   30,
+   41,
+   30
+  ]
+ },
+ "limits": [
+  "Native Linux CI has not run this.",
+  "The workstation was busy, so the timings show proportions and not a budget.",
+  "A claim happens inside the tenant's write lock, so the old cost held up publications too. That effect was not measured apart."
+ ]
+}

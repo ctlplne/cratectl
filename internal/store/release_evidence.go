@@ -203,68 +203,49 @@ func releaseEventsInTx(ctx context.Context, tx pgx.Tx, release Release, assessme
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	type recorded struct {
-		Digest          string `json:"artifact_digest"`
-		Feed            string `json:"feed"`
-		SnapshotVersion int64  `json:"snapshot_version"`
-		Scanner         string `json:"scanner"`
-		Status          string `json:"status"`
-		Format          string `json:"format"`
-		DocumentSHA256  string `json:"document_sha256"`
+	// The latest event that recorded each item is found by what it recorded,
+	// however many scans of the path followed it.
+	type item struct {
+		Kind string         `json:"kind"`
+		Data map[string]any `json:"data"`
 	}
 	for _, a := range assessments {
-		rows, err := tx.Query(ctx, `SELECT sequence,payload,previous_hash,hash FROM cratectl.events
- WHERE (payload::jsonb->>'kind') IN `+assessmentEventKinds+`
- AND ((payload::jsonb->'data')->>'repository')=$1 AND ((payload::jsonb->'data')->>'path')=$2 ORDER BY sequence DESC LIMIT 64`, a.Repository, a.Path)
+		items := []item{}
+		if a.Scan != nil {
+			items = append(items, item{"artifact.scanned", map[string]any{"artifact_digest": a.Digest, "feed": a.Scan.Feed, "snapshot_version": a.Scan.SnapshotVersion, "scanner": a.Scan.Scanner, "status": a.Scan.Status}})
+		}
+		for _, d := range a.SBOMs {
+			items = append(items, item{"artifact.sbom.attached", map[string]any{"artifact_digest": a.Digest, "format": d.Format, "document_sha256": d.DocumentSHA256}})
+		}
+		if a.VEX != nil {
+			items = append(items, item{"artifact.vex.attached", map[string]any{"artifact_digest": a.Digest, "document_sha256": a.VEX.DocumentSHA256}})
+		}
+		if len(items) == 0 {
+			continue
+		}
+		wanted, err := json.Marshal(items)
 		if err != nil {
 			return nil, err
 		}
-		wanted := map[string]bool{}
-		if a.Scan != nil {
-			wanted["scan"] = true
-		}
-		for _, d := range a.SBOMs {
-			wanted["sbom\x00"+d.Format+"\x00"+d.DocumentSHA256] = true
-		}
-		if a.VEX != nil {
-			wanted["vex\x00"+a.VEX.DocumentSHA256] = true
-		}
-		for rows.Next() {
-			var e crypt.JournalEvent
-			if err := rows.Scan(&e.Sequence, &e.Payload, &e.PreviousHash, &e.Hash); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			var p struct {
-				Kind string   `json:"kind"`
-				Data recorded `json:"data"`
-			}
-			if json.Unmarshal([]byte(e.Payload), &p) != nil || p.Data.Digest != a.Digest {
-				continue
-			}
-			key := ""
-			switch p.Kind {
-			case "artifact.scanned":
-				if a.Scan != nil && p.Data.Feed == a.Scan.Feed && p.Data.SnapshotVersion == a.Scan.SnapshotVersion && p.Data.Scanner == a.Scan.Scanner && p.Data.Status == a.Scan.Status {
-					key = "scan"
-				}
-			case "artifact.sbom.attached":
-				key = "sbom\x00" + p.Data.Format + "\x00" + p.Data.DocumentSHA256
-			case "artifact.vex.attached":
-				key = "vex\x00" + p.Data.DocumentSHA256
-			}
-			if !wanted[key] {
-				continue
-			}
-			delete(wanted, key)
-			if err := add(e); err != nil {
-				rows.Close()
-				return nil, err
-			}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
+		rows, err := tx.Query(ctx, `SELECT DISTINCT ON (w.n) sequence,payload,previous_hash,hash FROM cratectl.events, jsonb_array_elements($3::jsonb) WITH ORDINALITY w(item,n)
+ WHERE (payload::jsonb->>'kind') IN `+assessmentEventKinds+`
+ AND ((payload::jsonb->'data')->>'repository')=$1 AND ((payload::jsonb->'data')->>'path')=$2
+ AND (payload::jsonb->>'kind')=w.item->>'kind' AND (payload::jsonb->'data') @> (w.item->'data') ORDER BY w.n,sequence DESC`, a.Repository, a.Path, string(wanted))
+		if err != nil {
 			return nil, err
+		}
+		events, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (crypt.JournalEvent, error) {
+			var e crypt.JournalEvent
+			err := row.Scan(&e.Sequence, &e.Payload, &e.PreviousHash, &e.Hash)
+			return e, err
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range events {
+			if err := add(e); err != nil {
+				return nil, err
+			}
 		}
 	}
 	slices.SortFunc(out, func(x, y crypt.JournalEvent) int { return cmp.Compare(x.Sequence, y.Sequence) })

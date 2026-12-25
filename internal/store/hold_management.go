@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -55,9 +53,7 @@ func (req HoldListRequest) Validate() error {
 	}
 	return nil
 }
-func validHoldPath(path string) bool {
-	return len(path) > 0 && len(path) <= 2048 && utf8.ValidString(path) && strings.IndexFunc(path, unicode.IsControl) < 0 && lifecycleOCIPath(path)
-}
+func validHoldPath(path string) bool          { return materializedLifecyclePath(path) }
 func holdPosition(state ArtifactState) string { return state.Repository + "\n" + state.Path }
 
 const holdEventPredicate = `(e.payload::jsonb->>'kind')='artifact.lifecycle.changed' AND (e.payload::jsonb#>>'{data,action}') IN ('hold','release_hold')`

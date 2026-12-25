@@ -20,10 +20,15 @@ type Notice struct {
 	State      string `json:"state"`
 }
 type Options struct {
-	Name                                          string
-	Identities                                    []store.WorkerIdentity
-	EventConcurrency, IntegrityConcurrency        int
-	MaintenanceConcurrency                        int
+	Name                                   string
+	Identities                             []store.WorkerIdentity
+	EventConcurrency, IntegrityConcurrency int
+	MaintenanceConcurrency                 int
+	// StorageConcurrency bounds the sweeps, inventories, repairs and
+	// reclamations of storage, and DeliveryConcurrency the notifications in
+	// delivery; 0 means 1.
+	StorageConcurrency                            int
+	DeliveryConcurrency                           int
 	Lease, Poll, Timeout                          time.Duration
 	MaxObjectBytes, MaxEventBytes, BytesPerSecond int64
 	Notice                                        func(Notice)
@@ -37,7 +42,7 @@ type Options struct {
 }
 
 func (o Options) Validate() error {
-	if o.MaintenanceConcurrency < 1 || o.MaintenanceConcurrency > 256 {
+	if o.MaintenanceConcurrency < 1 || o.MaintenanceConcurrency > 256 || o.DeliveryConcurrency < 0 || o.DeliveryConcurrency > 256 || o.StorageConcurrency < 0 || o.StorageConcurrency > 256 {
 		return store.ErrConflict
 	}
 	if !store.Name.MatchString(o.Name) || len(o.Identities) == 0 || o.EventConcurrency < 1 || o.EventConcurrency > 256 || o.IntegrityConcurrency < 1 || o.IntegrityConcurrency > 256 || o.Lease < time.Second || o.Lease > 5*time.Minute || o.Poll < 10*time.Millisecond || o.Poll > time.Minute || o.Timeout < time.Second || o.Timeout > 24*time.Hour || o.MaxObjectBytes < 1 || o.MaxObjectBytes >= 1<<62 || o.MaxEventBytes < 1 || o.MaxEventBytes > 1<<30 || o.BytesPerSecond < 0 {
@@ -53,10 +58,43 @@ func (o Options) Validate() error {
 	return nil
 }
 
+// A lane is a group of slots that take jobs of one kind of work, one tenant
+// after the other. When a worker serves several tenants, the last free slot of
+// a lane goes only to a tenant that holds none of the lane's slots, so one
+// tenant's slow jobs do not keep the others waiting.
 type lane struct {
-	mu     sync.Mutex
-	next   int
+	mu      sync.Mutex
+	next    int
+	slots   int
+	idle    time.Duration
+	running map[string]int
+	// asked holds when a tenant that had no job may be asked again, so more
+	// slots do not ask more often.
+	asked  map[string]time.Time
 	errors map[string]string
+}
+
+// take returns the next tenant that may use a slot, and holds one for it.
+func (l *lane) take(identities []store.WorkerIdentity) (store.WorkerIdentity, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	i := identities[l.next]
+	l.next = (l.next + 1) % len(identities)
+	if len(identities) > 1 && l.slots > 1 && l.running[i.Tenant] >= l.slots-1 || time.Now().Before(l.asked[i.Tenant]) {
+		return i, false
+	}
+	l.running[i.Tenant]++
+	return i, true
+}
+
+// leave gives the tenant's slot back. empty tells that it had no job.
+func (l *lane) leave(tenant string, empty bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.running[tenant]--
+	if empty {
+		l.asked[tenant] = time.Now().Add(l.idle)
+	}
 }
 
 func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) error {
@@ -95,21 +133,33 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 	go func() { defer all.Done(); runCASReclaimSchedules(ctx, db, objects, o, emit) }()
 	all.Add(1)
 	go func() { defer all.Done(); runTierSchedules(ctx, db, objects, o, emit) }()
-	for queue, count := range map[string]int{"events": o.EventConcurrency, "integrity": o.IntegrityConcurrency, "maintenance": o.MaintenanceConcurrency} {
-		lane := &lane{errors: map[string]string{}}
-		for n := 0; n < count; n++ {
+	lanes := []struct {
+		name  string
+		slots int
+		idle  time.Duration
+	}{
+		{store.ProjectionLane, o.EventConcurrency, o.Poll},
+		{store.DeliveryLane, max(1, o.DeliveryConcurrency), max(o.Poll, time.Second)},
+		{store.VerificationLane, o.IntegrityConcurrency, o.Poll},
+		{store.StorageLane, max(1, o.StorageConcurrency), max(o.Poll, time.Second)},
+		{"maintenance", o.MaintenanceConcurrency, o.Poll},
+	}
+	for _, l := range lanes {
+		lane := &lane{slots: l.slots, idle: l.idle, running: map[string]int{}, asked: map[string]time.Time{}, errors: map[string]string{}}
+		for range l.slots {
 			all.Add(1)
-			go func(queue string) {
+			go func() {
 				defer all.Done()
 				for ctx.Err() == nil {
 					claimed := false
 					for attempt := 0; attempt < len(o.Identities) && ctx.Err() == nil; attempt++ {
-						lane.mu.Lock()
-						i := o.Identities[lane.next]
-						lane.next = (lane.next + 1) % len(o.Identities)
-						lane.mu.Unlock()
-						job, e := db.ClaimJob(ctx, i, queue, o.Name, o.Lease)
+						i, free := lane.take(o.Identities)
+						if !free {
+							continue
+						}
+						job, e := db.ClaimJob(ctx, i, l.name, o.Name, o.Lease)
 						if e != nil {
+							lane.leave(i.Tenant, true)
 							if !errors.Is(e, store.ErrNotFound) && !errors.Is(e, store.ErrBusy) && ctx.Err() == nil {
 								code := "queue_unavailable"
 								if errors.Is(e, store.ErrUnauthenticated) {
@@ -120,7 +170,7 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 								lane.errors[i.Tenant] = code
 								lane.mu.Unlock()
 								if changed {
-									emit(Notice{Tenant: i.Tenant, Queue: queue, State: code})
+									emit(Notice{Tenant: i.Tenant, Queue: l.name, State: code})
 								}
 							}
 							continue
@@ -129,19 +179,20 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 						delete(lane.errors, i.Tenant)
 						lane.mu.Unlock()
 						claimed = true
-						emit(Notice{i.Tenant, queue, job.ID(), job.Generation, "running"})
+						emit(Notice{i.Tenant, job.Queue, job.ID(), job.Generation, "running"})
 						state := execute(ctx, db, objects, o, i, job)
 						if state == "abandoned" {
 							state = release(ctx, db, i, job)
 						}
-						if queue == "events" {
+						lane.leave(i.Tenant, false)
+						if l.name == store.ProjectionLane {
 							checkpoints.nudge(i.Tenant)
 						}
-						emit(Notice{i.Tenant, queue, job.ID(), job.Generation, state})
+						emit(Notice{i.Tenant, job.Queue, job.ID(), job.Generation, state})
 						break
 					}
 					if !claimed {
-						timer := time.NewTimer(o.Poll)
+						timer := time.NewTimer(l.idle)
 						select {
 						case <-ctx.Done():
 							timer.Stop()
@@ -149,7 +200,7 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 						}
 					}
 				}
-			}(queue)
+			}()
 		}
 	}
 	all.Wait()

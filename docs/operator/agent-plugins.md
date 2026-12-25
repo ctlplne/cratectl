@@ -81,6 +81,24 @@ jf rt dl "plugins/notes/1.10.0/notes-1.10.0.zip" ./ --flat=true --fail-no-op --s
 shasum -a 256 notes-1.10.0.zip
 ```
 
+`jf agent plugins search TEXT --repo=plugins` finds plugins by name, and
+`jf agent plugins list --repo=plugins` lists them all. Both show the newest version
+that the reader may download. Without `--repo`, a search covers all plugin
+repositories that the reader may read, up to 50.
+
+Install a plugin into an agent on the same machine, and update it later:
+
+```sh
+jf agent plugins install notes --repo=plugins --harness=codex --server-id=plugins-read
+jf agent plugins update --slug=notes --repo=plugins --harness=codex --server-id=plugins-read
+```
+
+JF CLI looks for evidence that JFrog's own service signs, which cratectl does not
+serve. It asks the person at the terminal whether to continue. In CI it refuses.
+`JFROG_AGENT_PLUGINS_DISABLE_QUIET_FAILURE=true` tells it to install with a warning.
+Set that only where the repository requires review, so that somebody approved the
+digest that is installed.
+
 Read the ZIP path and `sha256` from the chosen entry's `source.url`
 and compare the downloaded file's digest before use. An authenticated
 GET of that complete URL checks the pin at the registry. A stale pin
@@ -145,9 +163,10 @@ pinned link is read again. A proxy cannot be a member of a group.
 
 The authenticated system version endpoint identifies cratectl. The
 lookup endpoint handles only the single-file projections used for these
-downloads and digest checks. General AQL and the JFrog OneModel
-evidence service are outside the implemented protocol. JF CLI 2.121.0
-in CI mode refuses installation of this unsigned fixture after download.
-Keep that check enabled. Use the download commands for inspection.
-Successful signed installation, updates and native agent registration
-still need qualification.
+downloads and digest checks, and the property search only the name of a plugin.
+General AQL and the JFrog OneModel evidence service are outside the implemented
+protocol, so an installation is never attested. `jf agent plugins delete` is
+refused; retire a version through its [lifecycle](native-lifecycle.md) instead.
+Stock JF CLI 2.121.0 installs into and updates stock Codex 0.180.0. It writes the
+files for Claude Code, Cursor and VS Code in the same way, but those agents have
+not been run with them.

@@ -219,6 +219,19 @@ if test "$client_set" = all; then
   find .cache/cratectl-versitygw-download -name versitygw -type f -exec mv {} .cache/cratectl-versitygw-1.12.0/versitygw \;
   chmod 755 .cache/cratectl-versitygw-1.12.0/versitygw
   rm -r .cache/cratectl-versitygw-download
+  # Stock SeaweedFS, a second and independent S3-compatible server.
+  case "$architecture" in
+    amd64) weed_sha=6d4d63ecde9772b34aea4a23d159179dab050ad5d0163d2718d619c88728d8ab ;;
+    arm64) weed_sha=671fec214cf7ffcd92be414524790d726f77676e874d12f7d0f58d504456bf08 ;;
+  esac
+  mkdir -p .cache/cratectl-seaweedfs-4.59
+  curl --disable --retry 5 --retry-all-errors --retry-delay 15 --fail --silent --show-error --location --max-time 300 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-seaweedfs-4.59/weed.tar.gz \
+    "https://github.com/seaweedfs/seaweedfs/releases/download/4.59/linux_$architecture.tar.gz"
+  printf '%s  %s\n' "$weed_sha" .cache/cratectl-seaweedfs-4.59/weed.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-seaweedfs-4.59/weed.tar.gz -C .cache/cratectl-seaweedfs-4.59 --no-same-owner weed
+  chmod 755 .cache/cratectl-seaweedfs-4.59/weed
+  rm .cache/cratectl-seaweedfs-4.59/weed.tar.gz
   # The KMS key journey wraps keys with stock AWS CLI 1.46.3 against stock
   # local-kms, which it runs from a pinned image on a loopback port.
   python -m venv "$root/.cache/cratectl-awscli-1.46.3"
@@ -388,6 +401,15 @@ if test "$client_set" = all; then
   tar -xzf .cache/cratectl-powershell-dl/powershell.tar.gz -C .cache/cratectl-powershell-7.7.1
   chmod 755 .cache/cratectl-powershell-7.7.1/pwsh
   rm -r .cache/cratectl-powershell-dl
+  # Stock nuget.exe 7.9.1 from its package on nuget.org. The journey runs it
+  # and Chocolatey with Mono in a container.
+  mkdir -p .cache/cratectl-nuget-exe-7.9.1
+  curl --disable --retry 5 --retry-all-errors --retry-delay 15 --fail --silent --show-error --location --max-time 300 --max-filesize 40000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-nuget-exe-7.9.1/package.zip \
+    https://api.nuget.org/v3-flatcontainer/nuget.commandline/7.9.1/nuget.commandline.7.9.1.nupkg
+  printf '%s  %s\n' c1cc93ff106938f640977a065bd60eb34ad4ddd6a4b63840470ba947b51ad8ae .cache/cratectl-nuget-exe-7.9.1/package.zip | sha256sum --check --status
+  unzip -q -j .cache/cratectl-nuget-exe-7.9.1/package.zip tools/NuGet.exe -d .cache/cratectl-nuget-exe-7.9.1
+  rm .cache/cratectl-nuget-exe-7.9.1/package.zip
   # The Harbor 2.16.0 online installer for the Harbor migration journey
   # (ADR 0150); its images are pulled by digest during the test.
   case "$architecture" in

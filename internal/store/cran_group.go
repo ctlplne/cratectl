@@ -72,7 +72,7 @@ ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, hostedMembers(group.Settings.M
 			if err != nil {
 				return err
 			}
-			entry := metadata.indexEntry(a.Digest)
+			entry := metadata.indexEntry(a.Digest, true)
 			if int64(body.Len()+len(entry)) > byteLimit {
 				return ErrMetadataLimit
 			}

@@ -175,7 +175,7 @@ func ParsePubspec(data []byte) (Pubspec, error) {
 	if !ValidName(name) || !ValidVersion(version) || publishToSet && (target == "" || target == "none") {
 		return Pubspec{}, ErrPackage
 	}
-	encoded, err := json.Marshal(value)
+	encoded, err := json.Marshal(value, json.Deterministic(true))
 	if err != nil {
 		return Pubspec{}, ErrPackage
 	}

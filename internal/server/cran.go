@@ -321,7 +321,7 @@ func (s *Server) publishCRAN(w http.ResponseWriter, r *http.Request, i store.Ide
 		respondErr(w, err)
 		return
 	}
-	encoded, err := json.Marshal(store.CRANPackage{Description: metadata, MD5: hex.EncodeToString(checksum.Sum(nil)), Validated: true, Built: built})
+	encoded, err := json.Marshal(store.CRANPackage{Description: metadata, MD5: hex.EncodeToString(checksum.Sum(nil)), Validated: true, Built: built}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

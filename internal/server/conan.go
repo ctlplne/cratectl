@@ -694,7 +694,7 @@ func (s *Server) conanUpload(w http.ResponseWriter, r *http.Request, i store.Ide
 			}
 		}
 	}
-	data, err := json.Marshal(metadata)
+	data, err := json.Marshal(metadata, json.Deterministic(true))
 	if err == nil {
 		err = s.DB.PublishConanFile(ctx, i, repo.Name, store.Artifact{Path: conanFilePath(l), Digest: object.Digest, Size: object.Size, MediaType: store.ConanMedia(l.File), Metadata: data})
 	}

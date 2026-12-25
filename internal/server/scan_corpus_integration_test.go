@@ -106,3 +106,70 @@ func TestScanCorpusMeasuresStockScanners(t *testing.T) {
 		t.Fatal("the report echoed a generated credential")
 	}
 }
+
+// The two labeled corpora, whose labels come from GitHub's reviewed advisories,
+// are measured against the advisories that osv.dev publishes today. Every
+// ecosystem of the corpora is covered and no scan fails. At least 95 of 100
+// reports are right and at least 95 of 100 vulnerable versions are found; a few
+// may differ, because the two curations are independent and both go on changing.
+// The secret detector finds every secret. Its one false alarm is the example of a
+// webhook in Slack's documentation, which has the form of a real one.
+func TestLabeledCorporaWithCurrentAdvisories(t *testing.T) {
+	scanner, gitleaks, curl := osvScannerTool(t), gitleaksTool(t), stockTool(t, "curl")
+	root, _ := filepath.Abs("../..")
+	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+	if binaries == "" {
+		t.Fatal("actual candidate CLI directory required")
+	}
+	if !filepath.IsAbs(binaries) {
+		binaries = filepath.Join(root, binaries)
+	}
+	private := t.TempDir()
+	run := func(program string, args ...string) []byte {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		cmd := exec.CommandContext(t.Context(), program, args...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + private}, &out, &errOut
+		if err := cmd.Run(); err != nil {
+			t.Fatal(filepath.Base(program), err, errOut.String())
+		}
+		return out.Bytes()
+	}
+	db := filepath.Join(private, "db")
+	for _, ecosystem := range []string{"Go", "Maven", "NuGet", "Packagist", "PyPI", "RubyGems", "crates.io", "npm"} {
+		run(curl, "--silent", "--show-error", "--fail", "--location", "--proto", "=https", "--retry", "4", "--max-time", "900", "--max-filesize", "536870912", "--create-dirs",
+			"--output", filepath.Join(db, "osv-scalibr", ecosystem, "all.zip"), "https://osv-vulnerabilities.storage.googleapis.com/"+ecosystem+"/all.zip")
+	}
+	tools := []string{"--osv-db", db}
+	for flag, tool := range map[string]string{"osv-scanner": scanner, "gitleaks": gitleaks} {
+		raw, err := os.ReadFile(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tools = append(tools, "--"+flag, tool, "--"+flag+"-sha256", crypt.Digest(raw))
+	}
+	for half, secrets := range map[string]int{"h1": 31, "h2": 0} {
+		file := filepath.Join(root, "docs/qualification/scan-corpus/github-advisories-2025-"+half+".json")
+		var corpus struct{ Cases, Secrets []struct{ Ecosystem string } }
+		if raw, err := os.ReadFile(file); err != nil || json.Unmarshal(raw, &corpus) != nil || len(corpus.Cases) < 100 {
+			t.Fatal("corpus", half, err, len(corpus.Cases))
+		}
+		raw := run(filepath.Join(binaries, "cratectl"), append([]string{"scan-corpus", "--corpus", file}, tools...)...)
+		var report struct {
+			Vulnerabilities struct{ Total map[string]float64 }
+			Secrets         map[string]float64
+			Outcomes        []map[string]string
+		}
+		if err := json.Unmarshal(raw, &report); err != nil {
+			t.Fatal(err, string(raw))
+		}
+		total := report.Vulnerabilities.Total
+		t.Log(half, total, "secrets", report.Secrets, "wrong", report.Outcomes)
+		if total["cases"] != float64(len(corpus.Cases)) || total["uncovered"] != 0 || total["failed"] != 0 || total["precision"] < 0.95 || total["recall"] < 0.95 {
+			t.Error("the vulnerabilities of", half, total)
+		}
+		if s := report.Secrets; len(corpus.Secrets) != secrets || s["cases"] != float64(secrets) || s["false_negative"]+s["failed"]+s["uncovered"] != 0 || s["false_positive"] > 1 {
+			t.Error("the secrets of", half, len(corpus.Secrets), s)
+		}
+	}
+}

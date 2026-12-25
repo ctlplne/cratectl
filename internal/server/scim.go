@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/scim"
 	"ctlplne.dev/cratectl/internal/store"
 )
@@ -392,23 +392,12 @@ func (s *Server) scimRoleManagement(w http.ResponseWriter, r *http.Request, i st
 			fail(w, 400, "invalid_scim_roles", "Send {\"mappings\":{\"GROUP NAME\":\"reader|writer|admin\"}} with at most 1000 groups.")
 			return true
 		}
-		key := r.Header.Get("Idempotency-Key")
-		if len(key) > 128 || strings.ContainsAny(key, "\r\n\x00") {
-			fail(w, 400, "idempotency_key_required", "Supply at most a 128 character Idempotency-Key.")
-			return true
-		}
-		res, err := s.DB.SetSCIMRoleMappings(r.Context(), i, key, crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), raw...)), body.Mappings)
-		if err != nil {
-			if errors.Is(err, store.ErrConflict) {
-				fail(w, 400, "invalid_scim_roles", "Send {\"mappings\":{\"GROUP NAME\":\"reader|writer|admin\"}} with at most 1000 groups.")
-				return true
-			}
+		err = s.changed(w, r, func(ctx context.Context) error { return s.DB.SetSCIMRoleMappings(ctx, i, body.Mappings) })
+		if errors.Is(err, store.ErrConflict) {
+			fail(w, 400, "invalid_scim_roles", "Send {\"mappings\":{\"GROUP NAME\":\"reader|writer|admin\"}} with at most 1000 groups.")
+		} else if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(res.Status)
-		w.Write(res.Body)
 	default:
 		fail(w, 405, "method_not_allowed", "Read SCIM role mappings with GET; replace them with PUT.")
 	}

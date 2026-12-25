@@ -57,19 +57,24 @@ func (s *Store) RegisterPasskey(ctx context.Context, i Identity, p Passkey, key 
 		if err := tx.QueryRow(ctx, `SELECT created_at FROM cratectl.passkeys WHERE id=$1`, p.ID).Scan(&p.CreatedAt); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"id": p.ID, "actor": p.Actor, "role": p.Role, "label": p.Label}, 201, nil
+		return answered{map[string]any{"id": p.ID, "actor": p.Actor, "role": p.Role, "label": p.Label}, p}, 201, nil
 	})
 	return p, err
 }
 
-// Passkeys lists the caller's passkeys, or every actor's for administrators.
-func (s *Store) Passkeys(ctx context.Context, i Identity) ([]Passkey, error) {
+// Passkeys lists the caller's passkeys, or every actor's for administrators,
+// that follow after, and whether more do.
+func (s *Store) Passkeys(ctx context.Context, i Identity, after Passkey, limit int) ([]Passkey, bool, error) {
 	out := []Passkey{}
 	if i.Role != "reader" && i.Role != "writer" && i.Role != "admin" {
-		return out, ErrDenied
+		return out, false, ErrDenied
+	}
+	if limit < 1 || limit > 1000 {
+		return out, false, ErrConflict
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id,actor,role,label,algorithm,max_session_seconds,created_at,last_used_at FROM cratectl.passkeys WHERE $1 OR actor=$2 ORDER BY actor,created_at LIMIT 1000`, i.Role == "admin", i.Actor)
+		rows, err := tx.Query(ctx, `SELECT id,actor,role,label,algorithm,max_session_seconds,created_at,last_used_at FROM cratectl.passkeys WHERE ($1 OR actor=$2) AND ($3='' OR (actor,created_at,id)>($3,$4,$5)) ORDER BY actor,created_at,id LIMIT $6`,
+			i.Role == "admin", i.Actor, after.Actor, after.CreatedAt, after.ID, limit+1)
 		if err != nil {
 			return err
 		}
@@ -83,7 +88,10 @@ func (s *Store) Passkeys(ctx context.Context, i Identity) ([]Passkey, error) {
 		}
 		return rows.Err()
 	})
-	return out, err
+	if len(out) > limit {
+		return out[:limit], true, err
+	}
+	return out, false, err
 }
 
 // DeletePasskey removes one of the caller's passkeys; administrators may
@@ -100,7 +108,7 @@ func (s *Store) DeletePasskey(ctx context.Context, i Identity, id string) error 
 		if tag.RowsAffected() != 1 {
 			return nil, 0, ErrNotFound
 		}
-		return map[string]any{"id": id}, 200, nil
+		return answered{map[string]any{"id": id}, map[string]any{"id": id, "removed": true}}, 200, nil
 	})
 	return err
 }

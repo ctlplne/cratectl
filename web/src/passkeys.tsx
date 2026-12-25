@@ -29,7 +29,8 @@ export async function passkeySignIn(tenant:string):Promise<string>{
 }
 
 export function Passkeys(p:Common){
-  const data=useResource<{passkeys:Passkey[]}>(p.client,'/api/v1/passkeys',p.revision);
+  const [cursor,setCursor]=useState('');
+  const data=useResource<{passkeys:Passkey[];next:string}>(p.client,'/api/v1/passkeys?limit=100'+(cursor?'&cursor='+encodeURIComponent(cursor):''),p.revision);
   const [label,setLabel]=useState('');const [busy,setBusy]=useState(false);const [error,setError]=useState('');
   async function register(){
     setBusy(true);setError('');
@@ -49,7 +50,7 @@ export function Passkeys(p:Common){
     <div className="view-toolbar"><Freshness at={data.at}loading={data.loading}/></div>
     {!passkeysAvailable()&&<p role="status"className="message">This browser or address does not support passkeys. Use the installation’s https address.</p>}
     <Panel title="Register a passkey"><form onSubmit={e=>{e.preventDefault();register()}}><label htmlFor="passkey-label">Passkey name</label><input id="passkey-label"maxLength={128}value={label}disabled={busy}placeholder="Work laptop"onChange={e=>setLabel(e.target.value)}/>{error&&<p role="alert"className="message error">{error}</p>}<button className="primary"type="submit"disabled={busy||!passkeysAvailable()}>{busy?'Waiting for your device…':'Register a passkey'}</button></form></Panel>
-    {data.error?<ErrorBox error={data.error}retry={data.refresh}/>:items.length===0?<Empty title="No passkeys">Register a passkey to sign in without pasting a credential.</Empty>:
-    <Panel title="Registered passkeys"><table><thead><tr><th>Name</th><th>Account</th><th>Role</th><th>Key</th><th>Last used</th><th><span className="visually-hidden">Actions</span></th></tr></thead><tbody>{items.map(k=><tr key={k.id}><td>{k.label}</td><td>{k.actor}</td><td>{k.role}</td><td>{algorithm(k.algorithm)}</td><td>{k.last_used_at?new Date(k.last_used_at).toLocaleString():'Never'}</td><td><button onClick={()=>p.run('Remove passkey',`Remove the passkey “${k.label}” for ${k.actor}. Credentials it already issued stay valid until they expire or are revoked.`,{method:'DELETE',path:'/api/v1/passkeys/'+k.id,body:null})}>Remove</button></td></tr>)}</tbody></table></Panel>}
+    {data.error?<ErrorBox error={data.error}retry={data.refresh}/>:items.length===0&&!cursor?<Empty title="No passkeys">Register a passkey to sign in without pasting a credential.</Empty>:
+    <Panel title="Registered passkeys"><table><thead><tr><th>Name</th><th>Account</th><th>Role</th><th>Key</th><th>Last used</th><th><span className="visually-hidden">Actions</span></th></tr></thead><tbody>{items.map(k=><tr key={k.id}><td>{k.label}</td><td>{k.actor}</td><td>{k.role}</td><td>{algorithm(k.algorithm)}</td><td>{k.last_used_at?new Date(k.last_used_at).toLocaleString():'Never'}</td><td><button onClick={()=>p.run('Remove passkey',`Remove the passkey “${k.label}” for ${k.actor}. Credentials it already issued stay valid until they expire or are revoked.`,{method:'DELETE',path:'/api/v1/passkeys/'+k.id,body:null})}>Remove</button></td></tr>)}</tbody></table>{(cursor||data.data?.next)&&<div className="view-toolbar">{cursor&&<button onClick={()=>setCursor('')}>First page</button>}{data.data?.next&&<button onClick={()=>setCursor(data.data!.next)}>Next page</button>}</div>}</Panel>}
   </>;
 }

@@ -492,7 +492,7 @@ func (s *Server) luaRocksPublish(w http.ResponseWriter, r *http.Request, i store
 		}
 		var metadata []byte
 		if err == nil {
-			metadata, err = json.Marshal(store.LuaRockSignature{Package: spec.Package, Version: spec.Version, Arch: arch, Signs: object.Digest, KeyID: keyID, Validated: true})
+			metadata, err = json.Marshal(store.LuaRockSignature{Package: spec.Package, Version: spec.Version, Arch: arch, Signs: object.Digest, KeyID: keyID, Validated: true}, json.Deterministic(true))
 		}
 		if err != nil {
 			respondErr(w, err)
@@ -500,7 +500,7 @@ func (s *Server) luaRocksPublish(w http.ResponseWriter, r *http.Request, i store
 		}
 		signed = &store.Artifact{Path: file + store.LuaRockSignatureSuffix, Digest: stored.Digest, Size: stored.Size, MediaType: store.LuaRockSignatureMedia, Metadata: metadata}
 	}
-	metadata, err := json.Marshal(store.LuaRock{Package: spec.Package, Version: spec.Version, Arch: arch, Validated: true})
+	metadata, err := json.Marshal(store.LuaRock{Package: spec.Package, Version: spec.Version, Arch: arch, Validated: true}, json.Deterministic(true))
 	if err == nil {
 		media := store.LuaSourceRockMedia
 		if arch == luarock.ArchRockspec {

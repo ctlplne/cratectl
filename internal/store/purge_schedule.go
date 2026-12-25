@@ -239,7 +239,7 @@ next_due_at=CASE WHEN $4::boolean THEN clock_timestamp() ELSE clock_timestamp()+
 			out.Repository, plan.Purged, float64(schedule.IntervalSeconds), plan.More && plan.Purged > 0); err != nil {
 			return err
 		}
-		return appendEventIntent(ctx, tx, requester, "repository.purge.applied", map[string]any{"plan": plan, "schedule_revision": schedule.Revision, "worker": wi.Actor}, true)
+		return appendEventIntent(ctx, tx, requester, "repository.purge.applied", map[string]any{"repository": out.Repository, "reason": schedule.Reason, "plan": plan, "schedule_revision": schedule.Revision, "worker": wi.Actor}, true)
 	})
 	return out, err
 }

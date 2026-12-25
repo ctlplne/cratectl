@@ -141,6 +141,15 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 	if status == "eligible" && held {
 		status = "held"
 	}
+	if status == "eligible" {
+		released, e := versionReleasedInTx(ctx, tx, p.Policy.Repository, units, key, version, p.EvaluatedAt)
+		if e != nil {
+			return "", 0, e
+		}
+		if released {
+			status = "referenced"
+		}
+	}
 	if status == "eligible" && format == NixFormat {
 		referenced, e := nixReferencedInTx(ctx, tx, p.Policy.Repository, item.Path)
 		if e != nil {
@@ -154,13 +163,9 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 		return status, state.Revision, nil
 	}
 	input.Action = "delete"
-	value, _, e := changeArtifactState(ctx, tx, i, p.Policy.Repository, input, 128, nil)
+	result, e := changeArtifactState(ctx, tx, i, p.Policy.Repository, input, 128, nil)
 	if e != nil {
 		return "", 0, e
-	}
-	result, ok := value.(ArtifactStatePreview)
-	if !ok {
-		return "", 0, ErrRetentionInput
 	}
 	return "retired", result.Current.Revision, nil
 }
@@ -226,7 +231,7 @@ func (s *Store) StepRetention(ctx context.Context, i WorkerIdentity, j Job) (str
 			return ErrJobLeaseLost
 		}
 		j.State = outcome
-		if e = jobAudit(ctx, tx, i, "repository.retention."+outcome, j); e != nil {
+		if e = jobAudit(ctx, tx, i, "repository.retention."+outcome, p.Policy.Repository, j); e != nil {
 			return e
 		}
 		var live bool

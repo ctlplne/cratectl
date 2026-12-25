@@ -96,7 +96,7 @@ func (s *Store) Queues(ctx context.Context, i Identity) ([]QueueStatus, error) {
 			if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 				return e
 			}
-			if e = tx.QueryRow(ctx, `SELECT count(*) FILTER(WHERE state NOT IN ('succeeded','failed','cancelled')),count(*) FILTER(WHERE state IN ('running','cancel_requested') AND lease_until>clock_timestamp()) FROM cratectl.jobs WHERE queue=$1`, queue).Scan(&p.Outstanding, &p.Running); e != nil {
+			if e = tx.QueryRow(ctx, `SELECT count(*),count(*) FILTER(WHERE state IN ('running','cancel_requested') AND lease_until>clock_timestamp()) FROM cratectl.jobs WHERE queue=$1 AND `+outstandingJob, queue).Scan(&p.Outstanding, &p.Running); e != nil {
 				return e
 			}
 			out = append(out, p)

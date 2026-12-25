@@ -124,7 +124,8 @@ Give each record `SHA256sum` and `MD5sum` fields computed from the original
 tarball. Put the source dependency fields in the record so cratectl can
 check them against the exact downloaded archive. The `SHA256sum` field is a
 mirror requirement for this mode. Plain CRAN indexes that only carry MD5
-need a separately qualified trust path.
+need a separately qualified trust path. A hosted CRAN repository of cratectl states
+both, so it can be the source of a proxy in another installation.
 
 The proxy's regenerated `PACKAGES` and `PACKAGES.gz` advertise local
 digest-bound paths. If the repository requires review, an authorized

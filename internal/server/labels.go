@@ -2,23 +2,29 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"ctlplne.dev/cratectl/internal/store"
 )
 
-// labelManagement serves repository labels (GET and PUT .../labels) and
-// artifact properties (GET .../properties?path= and PUT .../properties).
+// labelManagement serves repository labels (GET and PUT .../labels), artifact
+// properties (GET .../properties?path= and PUT .../properties), owners, grants
+// (GET only) and path selectors.
 func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
 	rest, ok := strings.CutPrefix(p, "repositories/")
 	if !ok {
 		return false
 	}
 	repo, action, ok := strings.Cut(rest, "/")
-	if !ok || action != "labels" && action != "properties" && action != "owners" && action != "selectors" || !store.Name.MatchString(repo) {
+	grants := action == "grants" && r.Method == http.MethodGet
+	if !ok || !grants && action != "labels" && action != "properties" && action != "owners" && action != "selectors" || !store.Name.MatchString(repo) {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -44,11 +50,7 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			fail(w, 400, "invalid_labels", "Send {\"labels\": {\"key\": \"value\"}} with at most 64 lowercase keys.")
 			return true
 		}
-		if err := s.DB.SetRepositoryLabels(r.Context(), i, repo, body.Labels); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "labels": body.Labels})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.SetRepositoryLabels(ctx, i, repo, body.Labels) })
 	case action == "properties" && r.Method == http.MethodGet:
 		path := r.URL.Query().Get("path")
 		if !ValidPath(path) {
@@ -74,11 +76,9 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			respondErr(w, store.ErrDenied)
 			return true
 		}
-		if err := s.DB.SetArtifactProperties(r.Context(), i, repo, body.Path, body.Properties); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "path": body.Path, "properties": body.Properties})
+		s.change(w, r, func(ctx context.Context) error {
+			return s.DB.SetArtifactProperties(ctx, i, repo, body.Path, body.Properties)
+		})
 	case action == "owners" && r.Method == http.MethodGet:
 		owners, err := s.DB.RepositoryOwners(r.Context(), i, repo)
 		if err != nil {
@@ -101,16 +101,39 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			fail(w, 400, "invalid_owners", "Send {\"owners\": [\"actor\"], \"teams\": [\"SCIM group\"]} with at most 32 of each.")
 			return true
 		}
-		if err := s.DB.SetRepositoryOwners(r.Context(), i, repo, body.Owners, body.Teams); err != nil {
-			respondErr(w, err)
+		s.change(w, r, func(ctx context.Context) error {
+			return s.DB.SetRepositoryOwners(ctx, i, repo, body.Owners, body.Teams)
+		})
+	case grants:
+		values, err := url.ParseQuery(r.URL.RawQuery)
+		for key, value := range values {
+			if len(value) != 1 || key != "cursor" && key != "limit" {
+				err = store.ErrConflict
+			}
+		}
+		limit := 100
+		if raw := values.Get("limit"); err == nil && raw != "" {
+			limit, err = strconv.Atoi(raw)
+		}
+		items, next := []store.Grant{}, ""
+		if err == nil {
+			items, next, err = s.DB.RepositoryGrants(r.Context(), i, repo, values.Get("cursor"), limit)
+		} else {
+			err = store.ErrConflict
+		}
+		if errors.Is(err, store.ErrConflict) {
+			fail(w, 400, "invalid_query", "Send a limit from 1 to 1000 and, as cursor, the next of the page before.")
 			return true
 		}
-		teams, err := s.DB.RepositoryOwnerTeams(r.Context(), i, repo)
 		if err != nil {
 			respondErr(w, err)
 			return true
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": body.Owners, "teams": teams})
+		writeJSON(w, http.StatusOK, struct {
+			Repository string        `json:"repository"`
+			Items      []store.Grant `json:"items"`
+			Next       string        `json:"next,omitempty"`
+		}{repo, items, next})
 	case action == "selectors" && r.Method == http.MethodGet:
 		actor := r.URL.Query().Get("actor")
 		if !store.Name.MatchString(actor) {
@@ -132,11 +155,7 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			fail(w, 400, "invalid_selectors", "Send {\"actor\": ..., \"selectors\": [{\"selector\": \"dir/\", \"write\": false}]} with at most 32 relative selectors.")
 			return true
 		}
-		if err := s.DB.SetPathGrants(r.Context(), i, repo, body.Actor, body.Selectors); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "actor": body.Actor, "selectors": body.Selectors})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.SetPathGrants(ctx, i, repo, body.Actor, body.Selectors) })
 	default:
 		fail(w, 405, "method_not_allowed", "Read with GET; replace with PUT.")
 	}

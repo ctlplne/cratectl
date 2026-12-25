@@ -187,7 +187,7 @@ var casReferenceFilter = map[string]string{
 // CAS reclamation could observe objects while this one removes them.
 func casReclaimBusy(ctx context.Context, tx pgx.Tx, except Job) error {
 	var busy bool
-	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.jobs WHERE kind IN ('storage.inventory','storage.sweep','storage.integrity','storage.cas_reclaim') AND state NOT IN ('succeeded','failed','cancelled','uncertain') AND NOT (sequence=$1 AND task=$2))`, except.Sequence, except.Task).Scan(&busy); e != nil {
+	if e := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.jobs WHERE kind IN ('storage.inventory','storage.sweep','storage.integrity','storage.cas_reclaim') AND `+outstandingJob+` AND NOT (sequence=$1 AND task=$2))`, except.Sequence, except.Task).Scan(&busy); e != nil {
 		return e
 	}
 	if busy {
@@ -359,7 +359,7 @@ func (s *Store) StartCASReclaim(ctx context.Context, i Identity, key, fp, root s
 		if _, e = tx.Exec(ctx, `INSERT INTO cratectl.jobs(tenant,sequence,task,queue,kind,payload)VALUES($1,$2,$3,'integrity','storage.cas_reclaim',$4)`, i.Tenant, sequence, task, raw); e != nil {
 			return nil, 0, e
 		}
-		return map[string]any{"job": (Job{Sequence: sequence, Task: task}).ID(), "state": "queued", "inventory": plan.Inventory, "storage_identity": plan.Root, "entries": len(plan.Entries), "preview_digest": plan.Digest, "more": plan.More, "security_approval": false}, 202, nil
+		return map[string]any{"job": (Job{Sequence: sequence, Task: task}).ID(), "state": "queued", "reason": input.Reason, "inventory": plan.Inventory, "storage_identity": plan.Root, "entries": len(plan.Entries), "preview_digest": plan.Digest, "more": plan.More, "security_approval": false}, 202, nil
 	})
 }
 

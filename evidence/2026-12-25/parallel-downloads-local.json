@@ -1,0 +1,14 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "before": "Run against c74a4184, the test failed for four of eight formats. Conda and Helm: downloads side by side through a cold proxy of a source that forbids caching ended with 503 source_configuration_changed, 502 upstream_unavailable or 409 conda_snapshot_changed. CRAN and Composer: the hosted indexes stated no SHA-256, so that a proxy could not read them. Pub, RubyGems, Ansible and NuGet passed. Stock conda had shown the first failure: conda create with one dependency failed through a proxy.",
+ "tests": {
+  "TestProxiesServeManyPackagesAtTheFirstRequest": "Passed. Eight packages each of Conda, CRAN, Composer, Helm, Pub, RubyGems, Ansible and NuGet were requested at once through a cold proxy, a group with a proxy, and the first proxy again. The source was a hosted repository of cratectl, which forbids resting on earlier answers. Every download gave the published bytes at the first request. The address of a package stayed the same while the source said the same.",
+  "scripts/test_architecture.py": "Passed. JSON written without a fixed order is refused."
+ },
+ "limits": [
+  "The requests are the test's own. Stock conda covers a proxy and a group in TestCondaChannelsWithStockConda.",
+  "Native Linux CI has not run this."
+ ]
+}

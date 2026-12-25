@@ -132,6 +132,10 @@ func (s *Server) objectStoreManagement(w http.ResponseWriter, r *http.Request, i
 		fail(w, 400, "idempotency_key_required", "Apply a repair with an 8-128 character Idempotency-Key.")
 		return true
 	}
+	fp := crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), raw...))
+	if !body.DryRun && s.replayed(w, r, i, key, fp) {
+		return true
+	}
 	sizes, err := s.DB.ReferencedObjectSizes(ctx, i, body.Digests)
 	if err != nil {
 		respondErr(w, err)
@@ -159,13 +163,11 @@ func (s *Server) objectStoreManagement(w http.ResponseWriter, r *http.Request, i
 		writeJSON(w, 200, map[string]any{"objects": results, "counts": counts})
 		return true
 	}
-	res, err := s.DB.RecordBucketRepair(ctx, i, key, crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), raw...)), map[string]any{"objects": results, "counts": counts})
+	res, err := s.DB.RecordBucketRepair(ctx, i, key, fp, map[string]any{"objects": results, "counts": counts})
 	if err != nil {
 		respondErr(w, err)
 		return true
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(res.Status)
-	w.Write(res.Body)
+	writeLifecycleResult(w, res)
 	return true
 }

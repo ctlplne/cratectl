@@ -95,7 +95,7 @@ func TestSBOMsFromStockSyftAttachToArtifacts(t *testing.T) {
 		t.Helper()
 		calls++
 		header := filepath.Join(private, "h"+strconv.Itoa(calls))
-		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: sbom-"+strconv.Itoa(calls)+"\n"), 0600); err != nil {
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: attach-sbom-"+strconv.Itoa(calls)+"\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
 		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}

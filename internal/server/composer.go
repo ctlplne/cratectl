@@ -29,6 +29,8 @@ type composerDist struct {
 	URL       string `json:"url"`
 	Reference string `json:"reference"`
 	SHA1      string `json:"shasum"`
+	// Composer ignores this one. A proxy that reads the repository needs it.
+	SHA256 string `json:"sha256,omitempty"`
 }
 
 // composerRequestPath is the path selectors match for a request that names one
@@ -146,7 +148,7 @@ func (s *Server) composer(w http.ResponseWriter, r *http.Request, i store.Identi
 			}
 			coordinate := composer.Coordinate{Name: p.Name, Version: p.Version}
 			rows = append(rows, composerVersion{Package: p, Normalized: coordinate.NormalizedVersion(), Dist: composerDist{
-				Type: "zip", URL: url, Reference: version.Digest, SHA1: version.Metadata.SHA1,
+				Type: "zip", URL: url, Reference: version.Digest, SHA1: version.Metadata.SHA1, SHA256: version.Digest,
 			}})
 		}
 		response.Packages[name] = rows

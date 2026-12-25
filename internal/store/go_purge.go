@@ -11,10 +11,11 @@ import (
 // versions cannot keep later eligible versions out of every preview.
 // The SQL result contains three counts and at most 334 version prefixes.
 func selectGoPurge(ctx context.Context, tx pgx.Tx, r PurgeRequest, out *PurgePlan) error {
-	const query = `WITH versions AS (
+	query := `WITH ` + releasedEver + `,versions AS (
  SELECT regexp_replace(l.path,'[.](info|mod|zip)$','') AS prefix, count(*) AS paths,
  CASE WHEN count(*)<>3 THEN 'incomplete'
       WHEN bool_or((` + legacyHoldActive + `) OR ` + caseHoldActive + ` OR ` + matterHoldActive + `) THEN 'held'
+      WHEN bool_or(` + releasedFile("l") + `) THEN 'referenced'
       WHEN max(l.changed_at)>statement_timestamp()-make_interval(secs=>$2) THEN 'recent'
       ELSE 'eligible' END AS reason
  FROM cratectl.artifact_lifecycle l
@@ -24,15 +25,16 @@ func selectGoPurge(ctx context.Context, tx pgx.Tx, r PurgeRequest, out *PurgePla
 SELECT ARRAY(SELECT prefix FROM versions WHERE reason='eligible' ORDER BY prefix COLLATE "C" LIMIT $3),
  COALESCE(sum(paths) FILTER(WHERE reason='incomplete'),0)::bigint,
  COALESCE(sum(paths) FILTER(WHERE reason='held'),0)::bigint,
+ COALESCE(sum(paths) FILTER(WHERE reason='referenced'),0)::bigint,
  COALESCE(sum(paths) FILTER(WHERE reason='recent'),0)::bigint
 FROM versions`
 	limit := r.MaxTargets / 3
 	var prefixes []string
-	var incomplete, held, recent int
-	if err := tx.QueryRow(ctx, query, out.Repository, float64(r.RetiredSeconds), limit+1).Scan(&prefixes, &incomplete, &held, &recent); err != nil {
+	var incomplete, held, referenced, recent int
+	if err := tx.QueryRow(ctx, query, out.Repository, float64(r.RetiredSeconds), limit+1).Scan(&prefixes, &incomplete, &held, &referenced, &recent); err != nil {
 		return err
 	}
-	for reason, n := range map[string]int{"incomplete": incomplete, "held": held, "recent": recent} {
+	for reason, n := range map[string]int{"incomplete": incomplete, "held": held, "referenced": referenced, "recent": recent} {
 		if n > 0 {
 			out.Skipped[reason] = n
 		}

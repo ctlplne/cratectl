@@ -233,7 +233,7 @@ func (s *Server) stagePubProxyCatalog(ctx context.Context, i store.Identity, rep
 			catalog[v.Version] = entry
 		}
 	}
-	metadata, err := json.Marshal(catalog)
+	metadata, err := json.Marshal(catalog, json.Deterministic(true))
 	if err != nil || int64(len(metadata)) > 16<<20 {
 		return "upstream_metadata_budget"
 	}
@@ -267,7 +267,7 @@ func (s *Server) stagePubProxyArchive(ctx context.Context, i store.Identity, ent
 	if err != nil {
 		return "upstream_archive_invalid"
 	}
-	encoded, err := json.Marshal(store.PubVersion{Name: spec.Name, Version: spec.Version, Pubspec: spec.Document, Validated: true})
+	encoded, err := json.Marshal(store.PubVersion{Name: spec.Name, Version: spec.Version, Pubspec: spec.Document, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}

@@ -269,8 +269,7 @@ func checkCondaProxyGeneration(ctx context.Context, tx pgx.Tx, repo Repository, 
 	if err != nil {
 		return err
 	}
-	if state.State != "ready" || state.SourceRevision != repo.SourceRevision ||
-		(!state.Fresh() && !nativeGenerationAdmitted(state, admissions, false)) {
+	if state.SourceRevision != repo.SourceRevision || !confirmedDuringRequest(state, admissions) {
 		return ErrSourceChanged
 	}
 	return nil
@@ -390,7 +389,7 @@ func condaProxyIndexArtifact(entry conda.ProxyCatalogRecord) (Artifact, error) {
 	if !ok {
 		return Artifact{}, ErrConflict
 	}
-	metadata, err := json.Marshal(CondaPackage{Package: entry.Package, MD5: entry.MD5, Validated: true})
+	metadata, err := json.Marshal(CondaPackage{Package: entry.Package, MD5: entry.MD5, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return Artifact{}, err
 	}

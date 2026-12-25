@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -115,11 +116,26 @@ func TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL(t *testing.T) {
 	vex := `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://acme.example.test/vex/2","author":"acme security","timestamp":"2026-12-18T00:00:00Z","version":1,` +
 		`"statements":[{"vulnerability":{"name":"CVE-2099-0007"},"products":[{"@id":"pkg:npm/left-pad@1.3.0"}],"status":"not_affected","justification":"vulnerable_code_not_present"}]}`
 	expect(201, builder, "PUT", "/api/v1/repositories/builds/sbom?path=app/2.0/app.tar", sbom)
+	// Later statements about the archive, and nightly builds of the same bytes,
+	// do not push the evidence out.
+	for n := range 70 {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/builds/vex?path=app/2.0/app.tar", strings.Replace(vex, "2026-12-18T00:00:00Z", fmt.Sprintf("2026-12-17T00:%02d:%02dZ", n/60, n%60), 1)); w.Code != 200 {
+			t.Fatal("an earlier statement", w.Code, w.Body.String())
+		}
+	}
+	for n := range store.MaxReleaseEvidenceBuilds + 10 {
+		if w := mavenHTTP(t, p.s, builder, "PUT", "/api/v1/builds", `{"name": "app-nightly", "number": "`+strconv.Itoa(n)+`", "modules": [{"id": "app:2.0", "artifacts": [{"name": "app.tar", "sha256": "`+crypt.Digest([]byte(files["app/2.0/app.tar"]))+`"}]}]}`); w.Code != 201 {
+			t.Fatal("a nightly build", w.Code, w.Body.String())
+		}
+	}
 	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/builds/vex?path=app/2.0/app.tar", vex)
 	evidence := expect(200, qa, "GET", "/api/v1/releases/app/2.0/evidence", "")
 	var exported store.ReleaseEvidence
 	if json.Unmarshal([]byte(evidence), &exported) != nil || len(exported.Assessments) != 2 || len(exported.Attestations) != 0 {
 		t.Fatal("evidence assessments", evidence)
+	}
+	if len(exported.Builds) != store.MaxReleaseEvidenceBuilds || exported.BuildsOmitted != 11 || exported.Builds[0].Number != strconv.Itoa(store.MaxReleaseEvidenceBuilds+9) {
+		t.Fatal("the newest builds", len(exported.Builds), exported.BuildsOmitted, exported.Builds[0].Number)
 	}
 	for _, a := range exported.Assessments {
 		if a.Path != "app/2.0/app.tar" {
@@ -131,6 +147,20 @@ func TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL(t *testing.T) {
 		}
 	}
 	evidencePath := write("evidence.json", []byte(evidence))
+	// A release of 130 files with an SBOM and a VEX document each.
+	parts := []string{}
+	for n := range 130 {
+		path := fmt.Sprintf("many/1.0/part-%03d.bin", n)
+		mavenPut(t, p.s, builder, "builds", path, "part "+strconv.Itoa(n))
+		parts = append(parts, `{"repository": "builds", "path": "`+path+`"}`)
+		for kind, document := range map[string]string{"sbom": sbom, "vex": vex} {
+			if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/builds/"+kind+"?path="+path, document); w.Code >= 300 {
+				t.Fatal(kind, path, w.Code, w.Body.String())
+			}
+		}
+	}
+	expect(201, builder, "POST", "/api/v1/releases", `{"name": "many", "version": "1.0", "artifacts": [`+strings.Join(parts, ",")+`]}`)
+	manyPath := write("many.json", []byte(expect(200, qa, "GET", "/api/v1/releases/many/1.0/evidence", "")))
 	for path := range files {
 		code, body := call(qa, "GET", "/r/prod-repo/"+path, "")
 		if code != 200 {
@@ -196,9 +226,12 @@ func TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL(t *testing.T) {
 		}
 		return run(want, cli, append(args, extra...)...)
 	}
+	if many := verify(true, manyPath, public); !strings.Contains(many, `"journal_events":261,`) {
+		t.Fatal("the evidence of many files", many)
+	}
 	receipt := verify(true, evidencePath, public, "--artifacts", filepath.Join(private, "artifacts"))
 	var result map[string]any
-	if json.Unmarshal([]byte(receipt), &result) != nil || result["verified"] != true || result["checked_files"] != float64(2) || result["approvals"] != float64(1) || result["builds_included"] != float64(1) ||
+	if json.Unmarshal([]byte(receipt), &result) != nil || result["verified"] != true || result["checked_files"] != float64(2) || result["approvals"] != float64(1) || result["builds_included"] != float64(store.MaxReleaseEvidenceBuilds) || result["builds_omitted"] != float64(11) ||
 		result["assessments"] != float64(2) || !strings.Contains(receipt, `"promoted_stages":["prod"]`) {
 		t.Fatal("offline release verification", receipt)
 	}

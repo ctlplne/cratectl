@@ -19,3 +19,8 @@ cratectl edge-sync --source-config /private/source.json --config /private/edge.j
 It downloads open bundles (resuming interrupted transfers), imports them
 only under the trusted key, acknowledges each release to the source and
 retires withdrawn releases from the edge.
+
+The credential in `--source-config` must be able to read every repository of
+the releases. A release that it may not read stays `pending` at the source. The
+report counts such releases as `hidden` and does not name them; the others are
+still synchronized. Give the credential a read grant and run the command again.

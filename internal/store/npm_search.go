@@ -135,9 +135,8 @@ func npmCachedSearch(ctx context.Context, tx pgx.Tx, i Identity, endpoint Reposi
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT left(a.metadata->>'name',215) AS name
 FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
-LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(a.tenant,a.repository,$3)
 WHERE a.tenant=$1 AND a.repository=ANY($2::text[]) AND a.metadata->>'name' IS NOT NULL
- AND ($4::boolean OR r.access='tenant' OR g.can_read)
+ AND ($4::boolean OR r.access='tenant' OR `+readableBy("$3")+`)
  AND ((r.mode='hosted' AND a.media_type='application/octet-stream') OR
       (r.mode='proxy' AND a.source_revision=r.source_revision AND a.metadata ? 'source_key'))
  AND NOT EXISTS (SELECT 1 FROM unnest($5::text[]) AS term

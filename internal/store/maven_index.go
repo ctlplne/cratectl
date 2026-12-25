@@ -90,12 +90,11 @@ ORDER BY a.path COLLATE "C" LIMIT $7`, i.Tenant, r.Name, r.RequireReview, r.Mode
 func mavenGroupIndex(ctx context.Context, tx pgx.Tx, i Identity, endpoint Repository, limit int, byteLimit int64) ([]MavenIndexFile, error) {
 	rows, err := tx.Query(ctx, `SELECT DISTINCT a.path COLLATE "C" AS path
 FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
-LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(a.tenant,a.repository,$3)
 LEFT JOIN cratectl.repository_lifecycle rl ON (rl.tenant,rl.repository)=(a.tenant,a.repository)
 `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.tenant=$1 AND a.repository=ANY($2::text[]) AND r.format='maven'
  AND (r.mode='hosted' OR (r.mode='proxy' AND a.source_revision=r.source_revision))
- AND COALESCE(rl.state,'active')='active' AND ($4::boolean OR r.access='tenant' OR g.can_read)
+ AND COALESCE(rl.state,'active')='active' AND ($4::boolean OR r.access='tenant' OR `+readableBy("$3")+`)
  AND right(a.path,4)='.jar' AND octet_length(a.path)<=2048
  AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
  AND (NOT (r.require_review OR $5::boolean) OR COALESCE(d.decision,a.decision)='allowed')

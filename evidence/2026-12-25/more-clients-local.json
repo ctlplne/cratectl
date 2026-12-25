@@ -1,0 +1,36 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "clients": {
+  "nuget.exe": "7.9.1 on Mono, in mono@sha256:34d816779b1248b5cfd095770b64ecbaf1798e2aca693a91c11a018dce9c7ad5",
+  "Chocolatey": "chocolatey/choco@sha256:387969cdf71f529f943880b72318e8275ad1b7f48d419315255ceb3f7c7109cd",
+  "knife": "19.3.4 of Cinc Workstation, cincproject/workstation@sha256:61d32defaf2324cebe5d1eadf5fde54ec753774911b528a09d244e7602daf283",
+  "conda and mamba": "26.9.4 and 2, condaforge/miniforge3@sha256:006e761a6dcdb6e19e885c54616cad054c960a1191ce92fdf6fbbb9b34e9a279",
+  "Codex": "0.180.0",
+  "JFrog CLI": "2.121.0",
+  "dotnet": "the version of global.json"
+ },
+ "before": {
+  "Chocolatey": "choco install found no package: it looks for the resource RegistrationsBaseUrl/Versioned, which the service index did not name.",
+  "knife": "knife supermarket search was refused with 400, list with 404, and downloads with 401, because knife sends no credential to the addresses in an answer.",
+  "JFrog CLI": "Uploads below /artifactory/ did not exist. At /r/ the request that offers a file by its checksum alone was stored as an empty file.",
+  "workflow nuget-public": "Failed at c74a4184: it expected the client to miss the whole package after a denial, and the client now misses only the denied version."
+ },
+ "tests": {
+  "TestNuGetRepositoriesWithStockNuGetExeAndChocolatey": "Passed. Both pack, publish, search, install and update packages with a dependency in a hosted repository, a proxy and a group, over HTTPS. Grants, denials, unlisted and retired versions and tenants hold.",
+  "TestChefRepositoriesWithStockKnife": "Passed. knife searches, lists, shows, downloads and installs cookbooks from a hosted repository, a group and a proxy, with a dependency.",
+  "TestChefSupermarketAnswersAreBounded": "Passed.",
+  "TestCondaChannelsWithStockConda": "Passed. conda searches, creates and updates environments from a hosted channel, a proxy and a group, and mamba from a hosted one.",
+  "TestJFPluginInstallsIntoCodexAndUpdates": "Passed. The JFrog CLI installs a plugin with two skills into Codex, which lists it, and updates it.",
+  "TestJFBuildInformationOfTwoJobs": "Passed. Two CI jobs upload, download and publish their builds with the JFrog CLI. The library's digest leads to both builds, credentials are left out of the record, the same build again is accepted and another one under its number refused.",
+  "TestArtifactoryAddressesOfFilesAndBuilds": "Passed. Files keep the rules of writers, grants, selectors, denials and tenants at their second address. A build that names a file which nobody can find, or which fits two files, is refused.",
+  "scripts/conformance_nuget_public.py": "20 checks passed against NuGet.org."
+ },
+ "limits": [
+  "Chocolatey ran on Linux, where it installs only packages of templates. Windows is not covered.",
+  "knife supermarket share is not supported.",
+  "The JFrog CLI searches one exact file and offers no patterns, deletion or copying here.",
+  "Native Linux CI has not run this."
+ ]
+}

@@ -538,7 +538,7 @@ func TestReleaseDistributionCarriesVCSTagsWithStockGit(t *testing.T) {
 	// Importing again changes nothing; the source accepts the receipt.
 	d.importBundle(true, bundle, "site-vcs", d.path("receipt-again.json"), mapping)
 	receipt, _ := os.ReadFile(d.path("receipt.json"))
-	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/project/1.0.0/distributions/site-vcs/acknowledgment", string(receipt), "Idempotency-Key", "ack-vcs"); w.Code != 200 {
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/project/1.0.0/distributions/site-vcs/acknowledgment", string(receipt), "Idempotency-Key", "acknowledge-vcs"); w.Code != 200 {
 		t.Fatal("acknowledge", w.Code, w.Body.String())
 	}
 }

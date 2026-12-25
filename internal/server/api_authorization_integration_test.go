@@ -136,6 +136,9 @@ func apiOperations(t *testing.T, known map[string]string) []apiOperation {
 				switch {
 				case p["in"] == "path":
 					o.path = strings.ReplaceAll(o.path, "{"+name+"}", url.PathEscape(value))
+				case p["in"] == "header" && name == "Idempotency-Key":
+					// Each operation has its own key, whether it needs one or not.
+					o.headers[name] = fmt.Sprintf("%s-%d", known[name], len(out))
 				case p["required"] != true:
 				case p["in"] == "query":
 					o.query.Set(name, value)
@@ -202,6 +205,8 @@ func apiRequests(repository, object, digest string) (bodies, queries map[string]
 		"PUT " + repo + "signature-policy":                                `{"policy":null}`,
 		"POST " + repo + "scans":                                          `{"path":"words.txt"}`,
 		"POST " + repo + "scans/results":                                  `{"path":"words.txt","artifact_digest":"` + digest + `","snapshot_version":1,"scanner":"words","status":"complete","error":"","isolation":"none","findings":[]}`,
+		"PUT " + repo + "state":                                           `{"action":"archive","expected_revision":0,"reason":"words"}`,
+		"PUT " + repo + "sbom":                                            `{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"components":[]}`,
 		"PUT " + repo + "vex":                                             `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://example.test/vex","author":"words","timestamp":"2026-12-24T00:00:00Z","version":1,"statements":[]}`,
 		"PUT " + repo + "waivers/" + object:                               `{"vulnerability":"CVE-2026-0001","purl_prefix":"","reason":"words","expires_at":"` + time.Now().AddDate(0, 1, 0).UTC().Format(time.RFC3339) + `"}`,
 		"PUT " + repo + "replication/conflicts":                           `{"path":"words.txt","local_digest":"` + digest + `","source_digest":"` + digest + `","resolution":"keep","reason":"words"}`,
@@ -215,21 +220,24 @@ func apiRequests(repository, object, digest string) (bodies, queries map[string]
 }
 
 // memberOperations may be used by every credential of a tenant. They show what
-// the credential may see and nothing else.
-var memberOperations = map[string]bool{
-	"GET /api/v1/session": true, "GET /api/v1/repositories": true, "GET /api/v1/search": true, "GET /api/v1/impact": true, "GET /api/v1/graph": true,
-	"GET /api/v1/builds": true, "GET /api/v1/release-stages": true, "GET /api/v1/distributions": true, "GET /api/v1/intelligence/feeds/{feed}": true,
+// the credential may see and nothing else. The value is what an operation may
+// name: the stages of releases are the tenant's own.
+var memberOperations = map[string]string{
+	"GET /api/v1/session": "", "GET /api/v1/repositories": "", "GET /api/v1/search": "", "GET /api/v1/impact": "", "GET /api/v1/graph": "",
+	"GET /api/v1/builds": "", "GET /api/v1/release-stages": `"name":"canary-object"`, "GET /api/v1/distributions": "", "GET /api/v1/intelligence/feeds/{feed}": "",
+	"GET /api/v1/openapi.yaml": "",
 	// A person's own passkeys.
-	"GET /api/v1/passkeys": true, "POST /api/v1/passkeys": true, "POST /api/v1/passkeys/registration": true, "DELETE /api/v1/passkeys/{id}": true,
+	"GET /api/v1/passkeys": "", "POST /api/v1/passkeys": "", "POST /api/v1/passkeys/registration": "", "DELETE /api/v1/passkeys/{id}": "",
 }
 
-// Every operation that api/openapi.yaml documents, 191 when this was written,
+// Every operation that api/openapi.yaml documents, 207 when this was written,
 // is tried by callers who must not succeed, with a request that names real
 // objects of a tenant. No credential and a wrong one get 401. The administrator
 // of another tenant gets exactly the answers that a third tenant gets for names
 // that exist nowhere, so the answers do not even tell that the objects exist. A
-// reader of the same tenant without a grant is refused everything but the
-// operations for all members, and those do not name the private repository.
+// reader and a writer of the same tenant without a grant are refused everything
+// but the operations for all members, and those name neither the private
+// repository nor the release, the build and the other objects that hold it.
 // Nothing of the tenant's state changes, and its own administrator is never
 // refused the same requests.
 func TestEveryDocumentedOperationRefusesOutsiders(t *testing.T) {
@@ -261,7 +269,7 @@ func TestEveryDocumentedOperationRefusesOutsiders(t *testing.T) {
 		return out
 	}
 	real := operations(repository, object, "outsiders-key-1")
-	if len(real) < 191 {
+	if len(real) < 210 {
 		t.Fatal("only", len(real), "operations found")
 	}
 
@@ -313,6 +321,7 @@ func TestEveryDocumentedOperationRefusesOutsiders(t *testing.T) {
 	other := grantActor(t, d.OwnerDSN, "another-tenant", "admin-elsewhere", "admin")
 	third := grantActor(t, d.OwnerDSN, "third-tenant", "admin-elsewhere", "admin")
 	reader := grantActor(t, d.OwnerDSN, "schema-http", "outsider", "reader")
+	writer := grantActor(t, d.OwnerDSN, "schema-http", "unrelated", "writer")
 	before := state()
 
 	absent := operations("absent-private", "absent-object", "outsiders-key-1")
@@ -332,21 +341,25 @@ func TestEveryDocumentedOperationRefusesOutsiders(t *testing.T) {
 		if theirs.Code != nobodys.Code || normal(theirs) != normal(nobodys) {
 			t.Errorf("%s tells another tenant that the object exists: %d %.300s, for a name that does not: %d %.300s", request, theirs.Code, theirs.Body.String(), nobodys.Code, nobodys.Body.String())
 		}
-		w := o.send(s, reader)
-		switch {
-		case o.open:
-		case memberOperations[o.method+" "+o.template]:
-			members++
-			if strings.Contains(w.Body.String(), repository) || w.Code >= 500 {
-				t.Errorf("%s shows a reader without a grant the private repository: %d %s", request, w.Code, w.Body.String())
+		for role, token := range map[string]string{"reader": reader, "writer": writer} {
+			w := o.send(s, token)
+			switch names, member := memberOperations[o.method+" "+o.template]; {
+			case o.open:
+			case member:
+				members++
+				if shown := strings.ReplaceAll(w.Body.String(), names, ""); strings.Contains(shown, "canary-") || w.Code >= 500 {
+					t.Errorf("%s shows a %s without a grant private names: %d %s", request, role, w.Code, w.Body.String())
+				}
+			case role == "writer" && request == "PUT /api/v1/builds" && w.Code == 409:
+				// Writers share the tenant's build numbers and cannot take one twice.
+			case w.Code != 403 && w.Code != 404:
+				t.Errorf("%s by a %s without a grant: %d %s", request, role, w.Code, w.Body.String())
+			default:
+				refused++
 			}
-		case w.Code != 403 && w.Code != 404:
-			t.Errorf("%s by a reader without a grant: %d %s", request, w.Code, w.Body.String())
-		default:
-			refused++
 		}
 	}
-	if members != len(memberOperations) {
+	if members != 2*len(memberOperations) {
 		t.Error("operations for all members that are not documented", members, len(memberOperations))
 	}
 	for table, sum := range state() {
@@ -359,9 +372,9 @@ func TestEveryDocumentedOperationRefusesOutsiders(t *testing.T) {
 			t.Errorf("%s %s by the administrator: %d %s", o.method, o.path, w.Code, w.Body.String())
 		}
 	}
-	t.Log(len(real), "operations;", refused, "refused to the reader")
+	t.Log(len(real), "operations;", refused, "refusals to members without a grant")
 }
 
 // apiVolatile matches what differs between two equal answers: times, digests
 // and random identifiers.
-var apiVolatile = regexp.MustCompile(`\d{4}-\d\d-\d\dT[0-9:.]+(?:Z|[+-]\d\d:\d\d)|[0-9a-f]{32,64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}`)
+var apiVolatile = regexp.MustCompile(`"oldest_pending_seconds":\d+|\d{4}-\d\d-\d\dT[0-9:.]+(?:Z|[+-]\d\d:\d\d)|[0-9a-f]{32,64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{22}`)

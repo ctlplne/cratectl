@@ -159,12 +159,10 @@ func (s *Server) workloadPolicies(w http.ResponseWriter, r *http.Request, i stor
 			return true
 		}
 		policy.Name = name
-		stored, err := s.DB.SetWorkloadPolicy(r.Context(), i, policy)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, stored)
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.SetWorkloadPolicy(ctx, i, policy)
+			return err
+		})
 	default:
 		fail(w, 405, "method_not_allowed", "List with GET; replace one policy with PUT.")
 	}

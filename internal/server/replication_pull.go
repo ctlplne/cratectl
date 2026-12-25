@@ -40,13 +40,12 @@ import (
 // Bounds of one replication run (ADR 0109). A run that reaches them returns
 // its progress; the next run resumes from the committed cursor.
 const (
-	replicationRunPages     = 20
-	replicationRunBytes     = 1 << 30
-	replicationPageBytes    = 8 << 20
-	replicationEntryBytes   = 4 << 30
-	replicationLease        = 2 * time.Minute
-	replicationStaleBatch   = 200
-	replicationConflictList = 100
+	replicationRunPages   = 20
+	replicationRunBytes   = 1 << 30
+	replicationPageBytes  = 8 << 20
+	replicationEntryBytes = 4 << 30
+	replicationLease      = 2 * time.Minute
+	replicationStaleBatch = 200
 )
 
 var replicationDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -64,7 +63,7 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 	w.Header().Set("Cache-Control", "no-store")
 	switch {
 	case action == "status" && r.Method == http.MethodGet:
-		status, conflicts, err := s.DB.ReplicationState(r.Context(), i, repo, replicationConflictList)
+		status, conflicts, err := s.DB.ReplicationState(r.Context(), i, repo, store.ReplicationConflictList)
 		if err != nil {
 			respondErr(w, err)
 			return true
@@ -91,16 +90,7 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 			respondErr(w, store.ErrDenied)
 			return true
 		}
-		if err := s.DB.SetReplicationSchedule(r.Context(), i, repo, *body.Enabled); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		status, conflicts, err := s.DB.ReplicationState(r.Context(), i, repo, replicationConflictList)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"status": status, "conflicts": conflicts})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.SetReplicationSchedule(ctx, i, repo, *body.Enabled) })
 	case action == "conflicts" && r.Method == http.MethodPut:
 		var body store.ReplicationConflictResolution
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8192))
@@ -110,16 +100,7 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 			fail(w, 400, "invalid_replication_resolution", "Send the conflict's path, local_digest and source_digest, a resolution of keep, adopt or \"\" and a reason.")
 			return true
 		}
-		if err := s.DB.ResolveReplicationConflict(r.Context(), i, repo, body); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		status, conflicts, err := s.DB.ReplicationState(r.Context(), i, repo, replicationConflictList)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"status": status, "conflicts": conflicts})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.ResolveReplicationConflict(ctx, i, repo, body) })
 	default:
 		fail(w, 405, "method_not_allowed", "Read replication status with GET, run a pass with POST and set its schedule with PUT.")
 	}
@@ -161,30 +142,31 @@ func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.
 		fail(w, 400, "invalid_replication_run", "Use pages of 1 to 20 and page_size of 1 to 500, or omit them.")
 		return
 	}
-	token, err := crypt.Token()
-	if err != nil {
-		respondErr(w, err)
-		return
-	}
-	ctx := r.Context()
-	pass, err := s.DB.AcquireReplicationPass(ctx, i, repo, token, replicationLease)
+	err = s.changed(w, r, func(answering context.Context) error {
+		if made, err := s.DB.Repeated(answering, i); made || err != nil {
+			return err
+		}
+		token, err := crypt.Token()
+		if err != nil {
+			return err
+		}
+		// The run makes many changes of its own. Its summary is the answer.
+		ctx := r.Context()
+		pass, err := s.DB.AcquireReplicationPass(ctx, i, repo, token, replicationLease)
+		if err != nil {
+			return err
+		}
+		result := s.replicatePass(ctx, i, &pass, pages, size)
+		release, stop := context.WithTimeout(context.WithoutCancel(answering), 3*time.Second)
+		defer stop()
+		return s.DB.AnswerReplicationRun(release, i, pass, result.Failure, result)
+	})
 	if errors.Is(err, store.ErrBusy) {
 		w.Header().Set("Retry-After", "5")
 		fail(w, 409, "replication_running", "Another replication run holds this replica; retry after it ends.")
-		return
-	}
-	if err != nil {
+	} else if err != nil {
 		respondErr(w, err)
-		return
 	}
-	result := s.replicatePass(ctx, i, &pass, pages, size)
-	release, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
-	defer stop()
-	if err := s.DB.ReleaseReplicationPass(release, i, pass, result.Failure); err != nil {
-		respondErr(w, err)
-		return
-	}
-	writeJSON(w, 200, result)
 }
 
 // RunScheduledReplication runs one bounded pass of a due replica as the
@@ -192,7 +174,7 @@ func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.
 // failure code, or complete or partial.
 func (s *Server) RunScheduledReplication(ctx context.Context, i store.Identity, repo string) (string, error) {
 	if current, err := s.DB.Repository(ctx, i, repo); err == nil && current.Settings.ReplicationPush != nil {
-		outcome, _, err := s.pushReplication(ctx, i, repo)
+		outcome, err := s.pushReplication(ctx, ctx, i, repo)
 		return outcome, err
 	}
 	token, err := crypt.Token()

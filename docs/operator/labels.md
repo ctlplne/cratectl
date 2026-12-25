@@ -28,7 +28,8 @@ labels per repository and 64 properties per artifact are kept; keys are
 lowercase letters, digits, `.`, `-` and `_`.
 
 Generic and Maven deploys can set properties the way Artifactory clients
-do, with matrix parameters on the `/r/` URL. A parameter is `;key=value`
+do, with matrix parameters on the `/r/` URL or, for JFrog's own client, on the
+`/artifactory/` URL ([builds](builds.md)). A parameter is `;key=value`
 after any path segment, and values are URL-escaped:
 
 ```sh
@@ -45,6 +46,32 @@ matrix parameters is served only if the artifact has those properties, and
 otherwise answers 404. An invalid key, a repeated key or more than 64
 properties is refused with `400 invalid_properties`. Because `;` starts
 parameters, generic paths cannot contain a literal `;`.
+
+## Access
+
+Everybody in a tenant can read a repository with `"access": "tenant"`, and everybody with
+the role `writer` can write to it. A repository with `"access": "restricted"` is open to
+administrators and to those who have a grant:
+
+```sh
+curl --header @/private/admin.header --request PUT --header 'Idempotency-Key: grant-0001' \
+  --data '{"actor": "ci-release", "read": true, "write": true}' \
+  https://cratectl.example.test/api/v1/repositories/web/grants
+curl --header @/private/admin.header --request PUT --header 'Idempotency-Key: grant-0002' \
+  --data '{"team": "Data Platform", "read": true, "write": false}' \
+  https://cratectl.example.test/api/v1/repositories/web/grants
+```
+
+An actor is the name that a credential was issued for. A team is a group that your
+identity provider keeps through [SCIM](scim.md), named by its display name in any case.
+Its active members have the access for as long as they are in the group. Whoever leaves it
+loses the access with the next request ([ADR 0263](../adr/0263-grants-for-teams.md)). Somebody with
+several grants has the rights of all of them. Writing also needs a credential with the role
+`writer`.
+
+`GET .../grants` lists who has access. `"read": false, "write": false` takes a grant away.
+The console shows both under Settings. Groups that a person brings to a sign-in through OIDC,
+SAML or LDAP decide [roles](sso.md), not grants.
 
 ## Owners
 
@@ -224,7 +251,7 @@ for `"access": "restricted"` definitions:
 Each repository then starts with those grants and owners, set in the same
 transaction that creates it. The creation response, and its journal entry,
 include them as `template_access`. Every grant needs `read`; `write` also
-needs `read`. A template holds up to 64 grants, each to a distinct actor,
-and up to 32 distinct owners. Owners manage the repository's grants, review
+needs `read`. A grant can name a `team` instead of an `actor`. A template holds up
+to 64 grants, each to a distinct actor or team, and up to 32 distinct owners. Owners manage the repository's grants, review
 policy and labels without content access, as for owners set directly. An
 invalid template is refused with `400 invalid_template`.

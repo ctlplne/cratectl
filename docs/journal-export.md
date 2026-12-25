@@ -211,7 +211,7 @@ private tenant payloads and must remain protected.
 The verifier reads the entire range once, including every later page and EOF.
 Truncation, corruption, trailing records or exhausted budgets return no selected
 events or success receipt, even when every requested event appeared earlier.
-At most256events may be selected. `--selection-bytes` bounds retained original
+At most 256 events may be selected. `--selection-bytes` bounds retained original
 payload bytes, defaults to4MiB and accepts1–64MiB; parser/page/input/time budgets
 still apply separately. This identifies historic original bytes. It does not
 establish package approval, current permission or complete dependency/provenance
@@ -219,9 +219,19 @@ closure, and does not itself create a multi-artifact export bundle.
 
 ## Bounds and failure handling
 
-- API pages contain at most 1,000 events and 2 MiB including framing. Original
-  event payloads may contain at most 256 KiB. PostgreSQL first returns bounded
-  size/hash metadata; only selected payloads cross the database connection.
+- API pages contain at most 1,000 events and 2 MiB including framing. PostgreSQL
+  first returns bounded size/hash metadata; only selected payloads cross the
+  database connection.
+- An original event payload may contain at most 8 MiB. One that does not fit a
+  page with others has a page of its own, of at most 16 MiB and 4 KiB. The record
+  of a release names every file, so it can be this large.
+- A change whose record would be larger is refused with 413
+  `journal_record_limit`, and nothing changes. The export therefore never meets a
+  record that it cannot carry. Until 2026-12-25 the export refused payloads above
+  256 KiB, and so did not get past a release of 1,000 files with
+  long paths (ADR 0255).
+- The live list `/api/v1/audit` and the console leave out payloads above 1 MiB.
+  They show the record's size, actor, kind and time.
 - The API may shorten a page before reaching its event-count limit. Follow
   `more`, `next_after` and `next_hash`, rather than inferring completion from a
   short page. The older `/api/v1/audit` list now also returns `more/next_after`
@@ -236,8 +246,8 @@ closure, and does not itself create a multi-artifact export bundle.
   evidence; a newly fetched hash cannot authorize replacement trust.
 - `journal_evidence_limit` or `journal_evidence_unavailable` (503) means this
   retained range exceeds the supported profile or fails original integrity
-  checks. Unsupported large events are not skipped or called clean. A
-  separately qualified large-event recovery path remains required.
+  checks. Unsupported large events, which only a version before the bound can
+  have written, are not skipped or called clean.
 
 In the console, **Audit → Complete journal export** explains unsigned trust and
 provides commands that require separate checkpoint variables. Values outside

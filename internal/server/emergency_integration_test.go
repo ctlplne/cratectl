@@ -175,7 +175,7 @@ func TestEmergencyAccessNotifiesTenantEndpoints(t *testing.T) {
 	}
 	reader := provisionReader(t, p, "notify-reader")
 	put(403, reader, "security", endpoint(receiver.URL), "notify-reader-put")
-	put(409, p.sourceOwner, "security", `{"upstream": {"url": "`+receiver.URL+`/hooks", "networks": ["127.0.0.1/32"]}, "events": ["artifact.published"]}`, "notify-bad-event")
+	put(409, p.sourceOwner, "security", `{"upstream": {"url": "`+receiver.URL+`/hooks", "networks": ["127.0.0.1/32"]}, "events": ["artifact.publish"]}`, "notify-bad-event")
 	put(409, p.sourceOwner, "security", `{"upstream": {"url": "http://example.com/hooks", "networks": ["0.0.0.0/0"]}, "events": ["identity.emergency_access"]}`, "notify-plain-http")
 	put(200, p.sourceOwner, "security", endpoint(receiver.URL), "notify-security")
 	put(200, p.sourceOwner, "security", endpoint(receiver.URL), "notify-security")

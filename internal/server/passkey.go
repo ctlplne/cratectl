@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -97,7 +98,7 @@ func (s *Server) passkeyManagement(w http.ResponseWriter, r *http.Request, i sto
 			respondErr(w, store.ErrDenied)
 			return true
 		}
-		existing, err := s.DB.Passkeys(r.Context(), store.Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "reader"})
+		existing, _, err := s.DB.Passkeys(r.Context(), store.Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "reader"}, store.Passkey{}, 100)
 		if err != nil {
 			respondErr(w, err)
 			return true
@@ -135,6 +136,10 @@ func (s *Server) passkeyManagement(w http.ResponseWriter, r *http.Request, i sto
 			fail(w, 400, "invalid_passkey", "Send state, label and the browser's credential from navigator.credentials.create.")
 			return true
 		}
+		// The first request used the registration up.
+		if s.repeated(w, r, i) {
+			return true
+		}
 		st, err := s.openPasskeyState(r.Context(), body.State, "register", i.Tenant)
 		if err != nil || st.Actor != i.Actor {
 			fail(w, 400, "invalid_passkey", "The registration is invalid, expired or already used; start again.")
@@ -156,34 +161,57 @@ func (s *Server) passkeyManagement(w http.ResponseWriter, r *http.Request, i sto
 			fail(w, 400, "invalid_passkey", message)
 			return true
 		}
-		stored, err := s.DB.RegisterPasskey(r.Context(), i, store.Passkey{ID: id, Label: body.Label, Algorithm: data.Key.Alg, MaxSessionSeconds: body.MaxSessionSeconds}, data.KeyBytes, data.SignCount)
+		err = s.changed(w, r, func(ctx context.Context) error {
+			_, err := s.DB.RegisterPasskey(ctx, i, store.Passkey{ID: id, Label: body.Label, Algorithm: data.Key.Alg, MaxSessionSeconds: body.MaxSessionSeconds}, data.KeyBytes, data.SignCount)
+			return err
+		})
 		if errors.Is(err, store.ErrConflict) {
 			fail(w, 409, "passkey_conflict", "Use a label of at most 128 characters, 300-43200 max_session_seconds and at most 16 passkeys per account.")
 			return true
 		}
 		if err != nil {
 			respondErr(w, err)
+		}
+	case p == "passkeys" && r.Method == http.MethodGet:
+		values, err := url.ParseQuery(r.URL.RawQuery)
+		for key, value := range values {
+			if len(value) != 1 || key != "limit" && key != "cursor" {
+				err = store.ErrConflict
+			}
+		}
+		limit, after, scope := 100, store.Passkey{}, "passkeys\n"+i.Tenant+"\n"+i.CredentialHash
+		if raw := values.Get("limit"); err == nil && raw != "" {
+			limit, err = strconv.Atoi(raw)
+		}
+		if cursor := values.Get("cursor"); err == nil && cursor != "" {
+			var position string
+			if position, _, err = s.PaginationKey.Open(scope, cursor); err == nil {
+				err = json.Unmarshal([]byte(position), &after)
+			}
+		}
+		if err != nil || limit < 1 || limit > 1000 {
+			fail(w, 400, "invalid_query", "Use a limit from 1 to 1000 and the cursor of the page before.")
 			return true
 		}
-		writeJSON(w, 201, stored)
-	case p == "passkeys" && r.Method == http.MethodGet:
-		list, err := s.DB.Passkeys(r.Context(), i)
+		list, more, err := s.DB.Passkeys(r.Context(), i, after, limit)
+		next := ""
+		if err == nil && more {
+			last := list[len(list)-1]
+			position, _ := json.Marshal(store.Passkey{ID: last.ID, Actor: last.Actor, CreatedAt: last.CreatedAt})
+			next, err = s.PaginationKey.Seal(scope, string(position), false)
+		}
 		if err != nil {
 			respondErr(w, err)
 			return true
 		}
-		writeJSON(w, 200, map[string]any{"passkeys": list})
+		writeJSON(w, 200, map[string]any{"passkeys": list, "next": next})
 	case strings.HasPrefix(p, "passkeys/") && r.Method == http.MethodDelete:
 		id, err := webauthn.CredentialID(strings.TrimPrefix(p, "passkeys/"))
 		if err != nil {
 			fail(w, 404, "not_found", "No such passkey.")
 			return true
 		}
-		if err := s.DB.DeletePasskey(r.Context(), i, id); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"id": id, "removed": true})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.DeletePasskey(ctx, i, id) })
 	default:
 		fail(w, 405, "method_not_allowed", "Register with POST passkeys/registration then POST passkeys; list with GET; remove with DELETE passkeys/{id}.")
 	}

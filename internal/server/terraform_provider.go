@@ -244,7 +244,7 @@ func (s *Server) publishTerraformProvider(w http.ResponseWriter, r *http.Request
 				return
 			}
 		}
-		encoded, err := json.Marshal(file)
+		encoded, err := json.Marshal(file, json.Deterministic(true))
 		if err != nil {
 			respondErr(w, err)
 			return

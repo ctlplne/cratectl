@@ -126,9 +126,8 @@ func pythonCachedSearch(ctx context.Context, tx pgx.Tx, i Identity, endpoint Rep
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT left(a.metadata->>'name',201) AS name
 FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
-LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(a.tenant,a.repository,$3)
 WHERE a.tenant=$1 AND a.repository=ANY($2::text[]) AND a.metadata->>'name' IS NOT NULL
- AND ($4::boolean OR r.access='tenant' OR g.can_read)
+ AND ($4::boolean OR r.access='tenant' OR `+readableBy("$3")+`)
  AND a.metadata->'archive_validated'='true'::jsonb AND (r.mode='hosted' OR a.source_revision=r.source_revision)
 ORDER BY name LIMIT $5`, i.Tenant, members, i.Actor, i.Role == "admin", maxNames+1)
 	if err != nil {

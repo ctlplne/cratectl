@@ -55,6 +55,11 @@ func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i sto
 		fail(w, 400, "idempotency_key_required", "Apply tiering with an 8-128 character Idempotency-Key.")
 		return true
 	}
+	// A repeated request moves nothing: other files may have aged since.
+	fp := crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), raw...))
+	if !body.DryRun && s.replayed(w, r, i, key, fp) {
+		return true
+	}
 	cutoff := time.Now().AddDate(0, 0, -body.OlderThanDays)
 	var candidates []blob.TierCandidate
 	if body.Repository == "" {
@@ -106,14 +111,12 @@ func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i sto
 	if body.Repository != "" {
 		summary["repository"] = body.Repository
 	}
-	res, err := s.DB.RecordTiering(r.Context(), i, key, crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), raw...)), summary)
+	res, err := s.DB.RecordTiering(r.Context(), i, key, fp, summary)
 	if err != nil {
 		respondErr(w, err)
 		return true
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(res.Status)
-	w.Write(res.Body)
+	writeLifecycleResult(w, res)
 	return true
 }
 
@@ -158,6 +161,10 @@ func (s *Server) tierScheduleManagement(w http.ResponseWriter, r *http.Request, 
 		}
 		writeJSON(w, 200, schedule)
 	case http.MethodPut:
+		if i.Role != "admin" {
+			respondErr(w, store.ErrDenied)
+			return
+		}
 		data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
 		if e != nil {
 			fail(w, 413, "request_limit", "Limit schedule JSON to 4 KiB.")
@@ -174,13 +181,7 @@ func (s *Server) tierScheduleManagement(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		fp := crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), data...))
-		prior, found, e := s.DB.ReplayMutation(r.Context(), i, key, fp)
-		if e != nil {
-			respondErr(w, e)
-			return
-		}
-		if found {
-			writeLifecycleResult(w, prior)
+		if s.replayed(w, r, i, key, fp) {
 			return
 		}
 		result, e := s.DB.SetTierSchedule(r.Context(), i, key, fp, input)

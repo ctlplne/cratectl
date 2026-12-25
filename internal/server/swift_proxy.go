@@ -246,7 +246,7 @@ func (t swiftRemote) releases(ctx context.Context, lease store.Retrieval, id swi
 		right, _ := semver.StrictNewVersion(b)
 		return cmp.Or(right.Compare(left), cmp.Compare(a, b))
 	})
-	metadata, err := json.Marshal(c)
+	metadata, err := json.Marshal(c, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
@@ -371,7 +371,7 @@ func (t swiftRemote) release(ctx context.Context, lease store.Retrieval, id swif
 		}
 		signature = &store.SwiftSignature{Format: swiftpkg.SignatureFormat, Archive: archiveSignature, Signer: signer.Subject, Fingerprint: signer.Fingerprint, VerifiedAt: now}
 	}
-	metadata, err := json.Marshal(store.SwiftRelease{ID: described.ID, Version: version, Manifests: manifests, Metadata: publisher, Validated: true, Signature: signature})
+	metadata, err := json.Marshal(store.SwiftRelease{ID: described.ID, Version: version, Manifests: manifests, Metadata: publisher, Validated: true, Signature: signature}, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}

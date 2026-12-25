@@ -454,7 +454,8 @@ func runGoScheduledCollection(t *testing.T, scenario string) {
 		if state.LastRunAt == nil {
 			return false
 		}
-		if state.LastPurged != 6 || state.AuthorizedActor != admin.Actor {
+		// The purge leaves the three files that the release names.
+		if state.LastPurged != 3 || state.AuthorizedActor != admin.Actor {
 			t.Fatal("scheduled version", state)
 		}
 		return true

@@ -289,16 +289,17 @@ func (s *Server) oidcManagement(w http.ResponseWriter, r *http.Request, i store.
 			fail(w, 400, "invalid_oidc", "Send issuer, client_id, client_secret_ref, scopes, actor_claim, groups_claim, role_mappings, max_session_seconds and enabled.")
 			return true
 		}
-		stored, err := s.DB.SetOIDC(r.Context(), i, o)
+		err = s.changed(w, r, func(ctx context.Context) error {
+			_, err := s.DB.SetOIDC(ctx, i, o)
+			return err
+		})
 		if errors.Is(err, store.ErrConflict) {
 			fail(w, 400, "invalid_oidc", "Use an http(s) issuer, 300-43200 max_session_seconds, valid claim names and groups mapped to reader, writer or admin.")
 			return true
 		}
 		if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		writeJSON(w, 200, stored)
 	default:
 		fail(w, 405, "method_not_allowed", "Read the identity provider with GET; replace it with PUT.")
 	}

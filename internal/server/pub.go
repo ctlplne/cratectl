@@ -101,7 +101,7 @@ func pubRead(w http.ResponseWriter, r *http.Request) bool {
 }
 
 func (s *Server) writePubJSON(w http.ResponseWriter, r *http.Request, status int, value any) {
-	body, err := json.Marshal(value)
+	body, err := json.Marshal(value, json.Deterministic(true))
 	if err == nil && int64(len(body)) > s.NativeMetadataBytes {
 		err = store.ErrMetadataLimit
 	}
@@ -295,7 +295,7 @@ func (s *Server) pubUpload(w http.ResponseWriter, r *http.Request, i store.Ident
 		fail(w, 422, "pub_publish_to", "Set publish_to in pubspec.yaml to this repository's URL, or remove it.")
 		return
 	}
-	encoded, err := json.Marshal(store.PubVersion{Name: spec.Name, Version: spec.Version, Pubspec: spec.Document, Validated: true})
+	encoded, err := json.Marshal(store.PubVersion{Name: spec.Name, Version: spec.Version, Pubspec: spec.Document, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

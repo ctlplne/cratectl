@@ -1,0 +1,16 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "before": "Composer, NuGet, CRAN, Chef and APT repositories had no journey that kills the server during uploads and lets two uploads contest one address.",
+ "tests": {
+  "TestComposerSurvivesKillsAndContestedPublicationWithStockComposer": "Passed. An upload cut off by a kill left nothing. Different files sent to one address at the same moment had one winner. The stock client installed the published bytes after every restart.",
+  "TestNuGetSurvivesKillsAndContestedPublicationWithStockDotnet": "Passed. An upload cut off by a kill left nothing. Different files sent to one address at the same moment had one winner. The stock client installed the published bytes after every restart.",
+  "TestCRANSurvivesKillsAndContestedPublicationWithStockR": "Passed. An upload cut off by a kill left nothing. Different files sent to one address at the same moment had one winner. The stock client installed the published bytes after every restart.",
+  "TestChefSurvivesKillsAndContestedPublicationWithStockBerkshelf": "Passed. An upload cut off by a kill left nothing. Different files sent to one address at the same moment had one winner. The stock client installed the published bytes after every restart.",
+  "TestAPTSurvivesKillsAndContestedPublicationWithStockAPT": "Passed. An upload cut off by a kill left nothing. Different files sent to one address at the same moment had one winner. The stock client installed the published bytes after every restart."
+ },
+ "limits": [
+  "Native Linux CI has not run this."
+ ]
+}

@@ -734,7 +734,7 @@ func (s *Server) hfBatch(w http.ResponseWriter, r *http.Request, i store.Identit
 		}
 		results = append(results, out)
 	}
-	encoded, err := json.Marshal(map[string]any{"transfer": "basic", "objects": results, "hash_algo": "sha256"})
+	encoded, err := json.Marshal(map[string]any{"transfer": "basic", "objects": results, "hash_algo": "sha256"}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

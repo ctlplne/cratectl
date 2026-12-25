@@ -225,7 +225,7 @@ func (s *Server) stageHelmProxyCatalog(ctx context.Context, i store.Identity, re
 			catalog[coordinate.Path()] = entry
 		}
 	}
-	metadata, err := json.Marshal(catalog)
+	metadata, err := json.Marshal(catalog, json.Deterministic(true))
 	if err != nil || int64(len(metadata)) > 16<<20 {
 		return "upstream_metadata_budget"
 	}
@@ -267,7 +267,7 @@ func (s *Server) stageHelmProxyProvenance(ctx context.Context, i store.Identity,
 	if err != nil {
 		return "upstream_transfer_failure"
 	}
-	encoded, err := json.Marshal(store.HelmProvenance{ChartDigest: entry.Digest, Validated: true})
+	encoded, err := json.Marshal(store.HelmProvenance{ChartDigest: entry.Digest, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}
@@ -302,7 +302,7 @@ func (s *Server) stageHelmProxyArchive(ctx context.Context, i store.Identity, pa
 	if !entry.Binds(chart) {
 		return "upstream_helm_binding_changed"
 	}
-	encoded, err := json.Marshal(store.HelmChart{Chart: chart, Validated: true})
+	encoded, err := json.Marshal(store.HelmChart{Chart: chart, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}

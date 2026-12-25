@@ -266,7 +266,7 @@ func (s *Server) writeRubyGemsDependencies(w http.ResponseWriter, r *http.Reques
 			}
 			out = append(out, map[string]any{"name": spec.Name, "number": spec.Version, "platform": spec.PlatformName(), "dependencies": dependencies})
 		}
-		body, err := json.Marshal(out)
+		body, err := json.Marshal(out, json.Deterministic(true))
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -414,7 +414,7 @@ func (s *Server) pushRubyGem(w http.ResponseWriter, r *http.Request, i store.Ide
 		respondErr(w, err)
 		return
 	}
-	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true, Signature: signature})
+	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true, Signature: signature}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -462,7 +462,7 @@ func (s *Server) yankRubyGem(w http.ResponseWriter, r *http.Request, i store.Ide
 		return
 	}
 	input := store.ArtifactStateRequest{Path: path, Digest: state.Digest, Action: "delete", ExpectedRevision: state.Revision, Reason: "gem yank"}
-	body, err := json.Marshal(input)
+	body, err := json.Marshal(input, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return

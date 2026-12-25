@@ -28,17 +28,21 @@ func validTeam(team string) bool {
 func (s *Store) RepositoryOwnerTeams(ctx context.Context, i Identity, repo string) ([]string, error) {
 	teams := []string{}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "read"); err != nil {
-			return err
+		_, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err == nil {
+			teams, err = ownerTeamsInTx(ctx, tx, repo)
 		}
-		rows, err := tx.Query(ctx, `SELECT team_key FROM cratectl.repository_owner_teams WHERE repository=$1 ORDER BY team_key`, repo)
-		if err != nil {
-			return err
-		}
-		teams, err = pgx.CollectRows(rows, pgx.RowTo[string])
 		return err
 	})
 	return teams, err
+}
+
+func ownerTeamsInTx(ctx context.Context, tx pgx.Tx, repo string) ([]string, error) {
+	rows, err := tx.Query(ctx, `SELECT team_key FROM cratectl.repository_owner_teams WHERE repository=$1 ORDER BY team_key`, repo)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
 }
 
 // RepositoryOwners lists a repository's owners for a reader of it.
@@ -118,7 +122,8 @@ func (s *Store) SetRepositoryOwners(ctx context.Context, i Identity, repo string
 				return nil, 0, err
 			}
 		}
-		return map[string]any{"repository": repo, "owners": unique}, 200, nil
+		current, err := ownerTeamsInTx(ctx, tx, repo)
+		return answered{map[string]any{"repository": repo, "owners": unique}, map[string]any{"repository": repo, "owners": unique, "teams": current}}, 200, err
 	})
 	return err
 }

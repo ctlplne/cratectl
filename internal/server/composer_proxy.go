@@ -102,7 +102,7 @@ func (s *Server) composerProxyVersions(r *http.Request, i store.Identity, repo s
 			}
 		}
 		rows = append(rows, composerVersion{Package: version.Package, Normalized: coordinate.NormalizedVersion(), Dist: composerDist{
-			Type: "zip", URL: s.PublicURL + base + coordinate.Path() + query, Reference: reference, SHA1: version.SHA1,
+			Type: "zip", URL: s.PublicURL + base + coordinate.Path() + query, Reference: reference, SHA1: version.SHA1, SHA256: version.SHA256,
 		}})
 	}
 	return rows, nil

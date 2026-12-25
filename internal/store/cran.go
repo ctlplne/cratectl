@@ -23,8 +23,8 @@ type CRANPackage struct {
 	Built       string       `json:"built,omitempty"`
 }
 
-func (p CRANPackage) indexEntry(digest string) string {
-	entry := p.Description.IndexEntry(p.MD5, digest)
+func (p CRANPackage) indexEntry(digest string, pinned bool) string {
+	entry := p.Description.IndexEntry(p.MD5, digest, pinned)
 	if p.Built != "" {
 		return "Built: " + p.Built + "\n" + entry
 	}
@@ -89,8 +89,8 @@ func (s *Store) cranPackageIndex(ctx context.Context, i Identity, repo, director
 	}
 	byteLimit = min(byteLimit, 8<<20)
 	var output strings.Builder
-	err := s.readCRANReferences(ctx, i, repo, directory, media, limit, func(metadata CRANPackage) error {
-		entry := metadata.indexEntry("")
+	err := s.readCRANReferences(ctx, i, repo, directory, media, limit, func(metadata CRANPackage, digest string) error {
+		entry := metadata.indexEntry(digest, false)
 		if int64(output.Len()+len(entry)) > byteLimit {
 			return ErrMetadataLimit
 		}
@@ -111,7 +111,7 @@ func (s *Store) CRANArchivedVersions(ctx context.Context, i Identity, repo, name
 	}
 	var versions []string
 	var newest string
-	err := s.readCRANReferences(ctx, i, repo, cran.SourceDirectory+name+"_", CRANMedia, limit, func(metadata CRANPackage) error {
+	err := s.readCRANReferences(ctx, i, repo, cran.SourceDirectory+name+"_", CRANMedia, limit, func(metadata CRANPackage, _ string) error {
 		version := metadata.Description["Version"]
 		versions = append(versions, version)
 		if newest == "" || cran.CompareVersions(version, newest) > 0 {
@@ -134,7 +134,7 @@ func (s *Store) CRANArchivedVersions(ctx context.Context, i Identity, repo, name
 	return archived, nil
 }
 
-func (s *Store) readCRANReferences(ctx context.Context, i Identity, repo, prefix, media string, limit int, consume func(CRANPackage) error) error {
+func (s *Store) readCRANReferences(ctx context.Context, i Identity, repo, prefix, media string, limit int, consume func(metadata CRANPackage, digest string) error) error {
 	if limit < 1 {
 		return ErrMetadataLimit
 	}
@@ -169,7 +169,7 @@ ORDER BY a.path COLLATE "C" LIMIT $5`, repo, prefix, media, r.RequireReview, lim
 			if err != nil {
 				return err
 			}
-			if err := consume(metadata); err != nil {
+			if err := consume(metadata, a.Digest); err != nil {
 				return err
 			}
 		}

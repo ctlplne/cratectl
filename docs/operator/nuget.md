@@ -57,6 +57,30 @@ NUGET_API_KEY="$CRATECTL_WRITER_TOKEN" dotnet nuget push PACKAGE.nupkg \
   --source cratectl --configfile /private/path/NuGet.Config --skip-duplicate
 ```
 
+nuget.exe reads the same configuration file, on Windows or with Mono:
+
+```sh
+nuget push PACKAGE.nupkg -Source cratectl -ApiKey "$CRATECTL_WRITER_TOKEN" -ConfigFile NuGet.Config
+nuget install PACKAGE -Source cratectl -ConfigFile NuGet.Config -OutputDirectory packages
+nuget restore packages.config -PackagesDirectory packages -ConfigFile NuGet.Config
+```
+
+Chocolatey keeps its own list of sources. A writer token there serves for reading
+and for the read that comes before a push:
+
+```sh
+choco source add --name=cratectl --source=https://REGISTRY/nuget/REPOSITORY/index.json --user=token --password="$TOKEN"
+choco push PACKAGE.nupkg --source=https://REGISTRY/nuget/REPOSITORY/index.json --api-key="$CRATECTL_WRITER_TOKEN"
+choco install PACKAGE --source=cratectl
+choco upgrade PACKAGE --source=cratectl
+```
+
+Chocolatey 2 does not know the resource name `RegistrationsBaseUrl/3.6.0`. The
+service index therefore also names the registrations `RegistrationsBaseUrl/Versioned`,
+as nuget.org does. Chocolatey caches the service index for 30 minutes; run
+`choco cache remove` after changing the source. Outside Windows it installs only
+packages of templates, whose names end in `.template`.
+
 Push through the configured source. `dotnet nuget push` reads the service
 index before it sends the package, and only a configured source's
 credentials reach that read. A feed URL as `--source` with no matching

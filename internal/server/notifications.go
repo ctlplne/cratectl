@@ -21,24 +21,30 @@ import (
 //	PUT    /api/v1/notifications/endpoints/NAME  {upstream: {url, networks, credential_ref}, events}
 //	DELETE /api/v1/notifications/endpoints/NAME
 //	GET    /api/v1/notifications/deliveries
+//	GET    /api/v1/notifications/events
 func (s *Server) notificationManagement(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
 	name, named := strings.CutPrefix(p, "notifications/endpoints/")
-	if p != "notifications/endpoints" && p != "notifications/deliveries" && !named {
+	if p != "notifications/endpoints" && p != "notifications/deliveries" && p != "notifications/events" && !named {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	ctx := r.Context()
 	switch {
-	case p == "notifications/deliveries" || p == "notifications/endpoints":
+	case !named:
 		if r.Method != http.MethodGet {
 			fail(w, 405, "method_not_allowed", "Read with GET; configure an endpoint with PUT /api/v1/notifications/endpoints/NAME.")
 			return true
 		}
 		var items any
 		var err error
-		if p == "notifications/deliveries" {
+		switch p {
+		case "notifications/deliveries":
 			items, err = s.DB.NotificationDeliveries(ctx, i)
-		} else {
+		case "notifications/events":
+			if items = store.EventKinds; i.Role != "admin" {
+				err = store.ErrDenied
+			}
+		default:
 			items, err = s.DB.NotificationEndpoints(ctx, i)
 		}
 		if err != nil {
@@ -69,7 +75,7 @@ func (s *Server) notificationManagement(w http.ResponseWriter, r *http.Request, 
 	} else {
 		var endpoint store.NotificationEndpoint
 		if !decodeManagement(data, &endpoint) || (endpoint.Name != "" && endpoint.Name != name) {
-			fail(w, 400, "invalid_notification_endpoint", "Send {upstream: {url, networks, credential_ref}, events: [identity.emergency_access]}.")
+			fail(w, 400, "invalid_notification_endpoint", "Send {upstream: {url, networks, credential_ref}, events: [artifact.quarantined, release.*, *.published], repositories: [apps]}. GET /api/v1/notifications/events lists the events.")
 			return true
 		}
 		endpoint.Name = name

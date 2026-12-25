@@ -9,6 +9,10 @@ import (
 	"ctlplne.dev/cratectl/internal/store"
 )
 
+// deliveryTimeout bounds one attempt. A receiver should store the message and
+// answer, and work on it afterwards.
+const deliveryTimeout = 10 * time.Second
+
 // executeNotification makes one delivery attempt of a notification job
 // (ADR 0159) through o.Deliver and records it. A worker without delivery
 // configured leaves the job to retry under the queue's policy, so the
@@ -16,7 +20,7 @@ import (
 func executeNotification(parent context.Context, db *store.Store, o Options, i store.WorkerIdentity, j store.Job) string {
 	outcome, code := "retry", "notification_worker_disabled"
 	if o.Deliver != nil {
-		ctx, cancel := context.WithTimeout(parent, min(o.Timeout, o.Lease))
+		ctx, cancel := context.WithTimeout(parent, min(o.Timeout, o.Lease, deliveryTimeout))
 		outcome, code = o.Deliver(ctx, i.Tenant, j.Target)
 		cancel()
 		if parent.Err() != nil {

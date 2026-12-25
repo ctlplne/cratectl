@@ -14,11 +14,25 @@ WORKFLOWS = {
     'debian-apt.yml': 'debian-apt', 'composer-hosted.yml': 'composer-hosted', 'conda-hosted.yml': 'conda-hosted',
     'cran-hosted.yml': 'cran-hosted', 'conda-proxy.yml': 'conda-proxy', 'cocoapods-macos.yml': 'cocoapods-macos',
     'ci-identity.yml': 'ci-identity', 'editor-clients.yml': 'editors',
-    'candidate-assurance.yml': 'assurance',
+    'candidate-assurance.yml': 'assurance', 'console-engines.yml': 'console-engines',
+    'linux-service.yml': 'linux-service',
 }
 PLATFORMS = {'amd64': ('ubuntu-24.04', 'Linux', 'X64'),
              'arm64': ('ubuntu-24.04-arm', 'Linux', 'ARM64'),
              'darwin-arm64': ('macos-15', 'macOS', 'ARM64')}
+# Journeys that kill the server while the main stock clients publish and install.
+# The macOS job runs them beside those of CocoaPods and Swift.
+MACOS_JOURNEYS = (
+    'TestCargoSurviveDaemonRestartInterruptedAndConcurrentPublish',
+    'TestGenericSurviveDaemonKillsAndInterruptedTransfersWithStockCurl',
+    'TestGoAccessRulesHoldAcrossKillsWithStockGo',
+    'TestMavenSurviveDaemonRestartAndInterruptedTransfers',
+    'TestNPMSurviveDaemonRestartAndInterruptedTransfers',
+    'TestNuGetSurvivesKillsAndContestedPublicationWithStockDotnet',
+    'TestPyPISurviveDaemonRestartAndInterruptedTransfers',
+    'TestRubyGemsSurviveDaemonRestartAndInterruptedPush',
+    'TestVCSSurviveDaemonRestartAndInterruptedPush',
+)
 VALIDATOR_FILES = ['scripts/ci/' + name + '_evidence.py' for name in
                    ['maven', 'gradle', 'ivy', 'sbt', 'go_module', 'journal', 'go_export_portability', 'go_common_export_portability', 'go_requirement_export_portability', 'windows_cli', 'compose']]
 LINUX_INSTALL_CONTRACT = {'.github/workflows/linux-install.yml', 'scripts/ci/linux_install_evidence.py'}
@@ -40,11 +54,13 @@ CONDA_PROXY_CONTRACT = {'.github/workflows/conda-proxy.yml', 'scripts/ci/conda_p
 EDITOR_CLIENTS_CONTRACT = {'.github/workflows/editor-clients.yml', 'scripts/ci/editor_clients.sh',
                            'scripts/ci/vsce/package.json', 'scripts/ci/vsce/package-lock.json'}
 ASSURANCE_CONTRACT = {'.github/workflows/candidate-assurance.yml', 'scripts/ci/candidate_assurance.sh'}
+CONSOLE_ENGINES_CONTRACT = {'.github/workflows/console-engines.yml'}
+LINUX_SERVICE_CONTRACT = {'.github/workflows/linux-service.yml'}
 OPTIONAL_CONTRACTS = (LINUX_INSTALL_CONTRACT, OFFLINE_MEDIA_CONTRACT, TERRAFORM_PROVIDER_CONTRACT,
                       CARGO_CONTRACT, CARGO_PUBLIC_CONTRACT, NPM_SEARCH_CONTRACT, PYTHON_SEARCH_CONTRACT, OCI_CATALOG_CONTRACT,
                       MAVEN_INDEX_CONTRACT, NUGET_PROXY_CONTRACT, NUGET_PUBLIC_CONTRACT, DEBIAN_APT_CONTRACT,
                       COMPOSER_HOSTED_CONTRACT, CONDA_HOSTED_CONTRACT, CRAN_HOSTED_CONTRACT, CONDA_PROXY_CONTRACT, EDITOR_CLIENTS_CONTRACT,
-                      ASSURANCE_CONTRACT)
+                      ASSURANCE_CONTRACT, CONSOLE_ENGINES_CONTRACT, LINUX_SERVICE_CONTRACT)
 OPTIONAL_FILES = set.union(*OPTIONAL_CONTRACTS)
 COMPATIBLE_FILES = ['.github/workflows/' + name for name in WORKFLOWS
                     if '.github/workflows/' + name not in OPTIONAL_FILES
@@ -193,8 +209,17 @@ def jobs(family, schema=17, requirement_portability=False):
         elif family == 'editors':
             add('Stock editor and plugin clients with real PostgreSQL (' + arch + ')', arch,
                 ['Prepare isolated PostgreSQL and the clean candidate',
-                 'Fetch pinned VSCodium, vsce, IntelliJ Community and JFrog CLI',
+                 'Fetch pinned VSCodium, vsce, IntelliJ Community, JFrog CLI and Codex',
                  'Editor and plugin journeys', 'Editor and plugin journeys with the race detector'], kind='editors')
+        elif family == 'console-engines':
+            add('Console in other browser engines with real PostgreSQL (' + arch + ')', arch,
+                ['Prepare isolated PostgreSQL and the clean candidate', 'Prepare the stock engines',
+                 'Console workflows and accessibility in Firefox', 'Console workflows and accessibility in WebKit',
+                 *(['Console workflows and accessibility in Chromium'] if arch == 'arm64' else [])], kind='console-engines')
+        elif family == 'linux-service':
+            add('Systemd services with real PostgreSQL and stock npm (' + arch + ')', arch,
+                ['Prepare isolated PostgreSQL and the clean candidate', 'Build the last accepted version',
+                 'Install, crash, upgrade and go back as systemd services'], kind='linux-service')
         elif family == 'assurance':
             add('Scan and attest Linux candidates (' + PLATFORMS[arch][0] + ')', arch,
                 ['Build, scan and attest both Linux candidates'], kind='assurance')
@@ -237,7 +262,9 @@ def jobs(family, schema=17, requirement_portability=False):
         add('Stock CocoaPods and real PostgreSQL (darwin-arm64)', 'darwin-arm64',
             ['Prepare PostgreSQL, the candidate and stock CocoaPods',
              'CocoaPods hosted, group, replica, governance and proxy journeys',
-             'Resolve Swift registry packages with SwiftPM and Xcode'], kind='cocoapods-macos')
+             'Resolve Swift registry packages with SwiftPM and Xcode',
+             'Prepare the stock clients of the installation and restart journeys',
+             'Blank installation with trusted TLS on macOS', 'Restarts and stock clients on macOS'], kind='cocoapods-macos')
     if family == 'windows':
         for arch, runner, machine in [('amd64', 'windows-2025', 'X64'), ('arm64', 'windows-11-arm', 'ARM64')]:
             result['Native Windows private configuration (' + arch + ')'] = {
@@ -246,3 +273,10 @@ def jobs(family, schema=17, requirement_portability=False):
                              'Run native private-file CLI and owned-job regressions'],
                 'artifact': 'ci-summary-windows-cli-' + arch, 'kind': 'windows'}
     return result
+
+
+if __name__ == '__main__':
+    import sys
+    if sys.argv[1:] != ['macos-journeys']:
+        raise SystemExit('usage: campaign_contract.py macos-journeys')
+    print('^(' + '|'.join(MACOS_JOURNEYS) + ')$')

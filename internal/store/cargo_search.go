@@ -107,9 +107,8 @@ func cargoCachedSearch(ctx context.Context, tx pgx.Tx, i Identity, r Repository,
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT left(lower((a.metadata->>'name') COLLATE "C"),65) AS name
 FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
-LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(a.tenant,a.repository,$3)
 WHERE a.tenant=$1 AND a.repository=ANY($2::text[]) AND a.media_type=$5
-AND ($4::boolean OR r.access='tenant' OR g.can_read)
+AND ($4::boolean OR r.access='tenant' OR `+readableBy("$3")+`)
 AND (r.mode='hosted' OR a.source_revision=r.source_revision)
 AND strpos(lower((a.metadata->>'name') COLLATE "C"),$6)>0
 ORDER BY name LIMIT $7`, i.Tenant, members, i.Actor, i.Role == "admin", cargo.MediaType, query, nameLimit+1)

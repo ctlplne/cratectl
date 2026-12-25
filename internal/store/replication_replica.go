@@ -213,7 +213,7 @@ func (s *Store) ApplyReplicationEntry(ctx context.Context, i Identity, pass Repl
 			if err != nil {
 				return nil, 0, err
 			}
-			if _, _, err := changeArtifactStateReferenced(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "delete", ExpectedRevision: state.Revision,
+			if _, err := changeArtifactStateReferenced(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "delete", ExpectedRevision: state.Revision,
 				Reason: ReplicationWithdrawReason + " " + why + "."}, replicationLifecycleBudget, nil, true); err != nil {
 				return nil, 0, err
 			}
@@ -273,7 +273,7 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET generation=excluded.generation
 			if err != nil {
 				return nil, 0, err
 			}
-			if _, _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "restore", ExpectedRevision: state.Revision,
+			if _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "restore", ExpectedRevision: state.Revision,
 				Reason: "Replication restored this path because its source presents it again."}, replicationLifecycleBudget, graph); err != nil {
 				return nil, 0, err
 			}
@@ -515,8 +515,9 @@ func (s *Store) ResolveReplicationConflict(ctx context.Context, i Identity, repo
 		if tag.RowsAffected() != 1 {
 			return nil, 0, ErrConflict
 		}
-		return map[string]any{"repository": repo, "path": r.Path, "local_digest": r.LocalDigest, "source_digest": r.SourceDigest,
-			"resolution": r.Resolution, "reason": r.Reason}, 200, nil
+		answer, err := replicationAnswerInTx(ctx, tx, i, repo)
+		return answered{map[string]any{"repository": repo, "path": r.Path, "local_digest": r.LocalDigest, "source_digest": r.SourceDigest,
+			"resolution": r.Resolution, "reason": r.Reason}, answer}, 200, err
 	})
 	return err
 }
@@ -574,57 +575,82 @@ func (s *Store) StaleReplicationPaths(ctx context.Context, i Identity, pass Repl
 
 // ReleaseReplicationPass ends the lease and records the run's failure, if any.
 func (s *Store) ReleaseReplicationPass(ctx context.Context, i Identity, pass ReplicationPass, failure string) error {
+	return s.AnswerReplicationRun(apart(ctx), i, pass, failure, nil)
+}
+
+// AnswerReplicationRun ends the lease of a run and records its answer for the
+// request that asked for it.
+func (s *Store) AnswerReplicationRun(ctx context.Context, i Identity, pass ReplicationPass, failure string, answer any) error {
 	if len(failure) > 200 {
 		failure = failure[:200]
 	}
 	return s.Tx(ctx, i, true, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET lease_token='',lease_until='epoch',last_error=CASE WHEN $3<>'' THEN $3 ELSE last_error END WHERE repository=$1 AND lease_token=$2`,
-			pass.Repository.Name, pass.Token, failure)
-		return err
+		if _, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET lease_token='',lease_until='epoch',last_error=CASE WHEN $3<>'' THEN $3 ELSE last_error END WHERE repository=$1 AND lease_token=$2`,
+			pass.Repository.Name, pass.Token, failure); err != nil {
+			return err
+		}
+		return recordAnswerInTx(ctx, tx, i, 200, answer)
 	})
+}
+
+// ReplicationConflictList is how many conflicts a status shows.
+const ReplicationConflictList = 100
+
+// replicationAnswerInTx is the status that a change of a replica answers with.
+func replicationAnswerInTx(ctx context.Context, tx pgx.Tx, i Identity, repo string) (map[string]any, error) {
+	status, conflicts, err := replicationStateInTx(ctx, tx, i, repo, ReplicationConflictList)
+	return map[string]any{"status": status, "conflicts": conflicts}, err
 }
 
 // ReplicationState reads a replica's status and up to limit conflicts.
 func (s *Store) ReplicationState(ctx context.Context, i Identity, repo string, limit int) (ReplicationStatus, []ReplicationConflict, error) {
 	var st ReplicationStatus
-	conflicts := []ReplicationConflict{}
+	var conflicts []ReplicationConflict
 	if limit < 0 || limit > 1000 {
 		return st, nil, ErrConflict
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		r, err := repositoryInTx(ctx, tx, i, repo, "read")
-		if err != nil {
-			return err
-		}
-		if r.Settings.Replication == nil && r.Settings.ReplicationPush == nil {
-			return ErrNotFound
-		}
-		err = tx.QueryRow(ctx, `SELECT generation,cursor,pass_started_at,last_complete_at,last_attempt_at,last_error,entries_copied,bytes_copied,entries_withdrawn,
+		var err error
+		st, conflicts, err = replicationStateInTx(ctx, tx, i, repo, limit)
+		return err
+	})
+	return st, conflicts, err
+}
+
+func replicationStateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo string, limit int) (ReplicationStatus, []ReplicationConflict, error) {
+	var st ReplicationStatus
+	conflicts := []ReplicationConflict{}
+	r, err := repositoryInTx(ctx, tx, i, repo, "read")
+	if err != nil {
+		return st, nil, err
+	}
+	if r.Settings.Replication == nil && r.Settings.ReplicationPush == nil {
+		return st, nil, ErrNotFound
+	}
+	err = tx.QueryRow(ctx, `SELECT generation,cursor,pass_started_at,last_complete_at,last_attempt_at,last_error,entries_copied,bytes_copied,entries_withdrawn,
  lease_token<>'' AND lease_until>clock_timestamp(),(SELECT count(*) FROM cratectl.replication_conflicts c WHERE c.repository=s.repository AND c.resolution<>'keep'),
  schedule_enabled,authorized_actor,CASE WHEN schedule_enabled THEN next_due_at END
 FROM cratectl.replication_state s WHERE repository=$1`, repo).Scan(&st.Generation, &st.Cursor, &st.PassStartedAt, &st.LastCompleteAt, &st.LastAttemptAt, &st.LastError,
-			&st.EntriesCopied, &st.BytesCopied, &st.EntriesWithdrawn, &st.Running, &st.Conflicts, &st.ScheduleEnabled, &st.AuthorizedActor, &st.NextDueAt)
-		if errors.Is(err, pgx.ErrNoRows) {
-			err = nil
+		&st.EntriesCopied, &st.BytesCopied, &st.EntriesWithdrawn, &st.Running, &st.Conflicts, &st.ScheduleEnabled, &st.AuthorizedActor, &st.NextDueAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
+	if err != nil {
+		return st, nil, err
+	}
+	rows, err := tx.Query(ctx, `SELECT path,local_digest,source_digest,generation,observed_at,resolution,resolved_by,resolution_reason,resolved_at FROM cratectl.replication_conflicts WHERE repository=$1 ORDER BY path COLLATE "C" LIMIT $2`, repo, limit)
+	if err != nil {
+		return st, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c ReplicationConflict
+		if err := rows.Scan(&c.Path, &c.LocalDigest, &c.SourceDigest, &c.Generation, &c.ObservedAt, &c.Resolution, &c.ResolvedBy, &c.ResolutionReason, &c.ResolvedAt); err != nil {
+			return st, nil, err
 		}
-		if err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `SELECT path,local_digest,source_digest,generation,observed_at,resolution,resolved_by,resolution_reason,resolved_at FROM cratectl.replication_conflicts WHERE repository=$1 ORDER BY path COLLATE "C" LIMIT $2`, repo, limit)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var c ReplicationConflict
-			if err := rows.Scan(&c.Path, &c.LocalDigest, &c.SourceDigest, &c.Generation, &c.ObservedAt, &c.Resolution, &c.ResolvedBy, &c.ResolutionReason, &c.ResolvedAt); err != nil {
-				return err
-			}
-			conflicts = append(conflicts, c)
-		}
-		return rows.Err()
-	})
-	return st, conflicts, err
+		conflicts = append(conflicts, c)
+	}
+	return st, conflicts, rows.Err()
 }
 
 // SetReplicationSchedule enables or disables a replica's scheduled passes.
@@ -645,9 +671,12 @@ func (s *Store) SetReplicationSchedule(ctx context.Context, i Identity, repo str
 		if enabled {
 			actor, hash = i.Actor, i.CredentialHash
 		}
-		_, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET schedule_enabled=$2,authorized_actor=$3,authorized_hash=$4,
- next_due_at=CASE WHEN $2 THEN clock_timestamp() ELSE 'infinity' END,last_error=CASE WHEN $2 THEN '' ELSE last_error END WHERE repository=$1`, repo, enabled, actor, hash)
-		return map[string]any{"repository": repo, "enabled": enabled, "authorized_actor": actor}, 200, err
+		if _, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET schedule_enabled=$2,authorized_actor=$3,authorized_hash=$4,
+ next_due_at=CASE WHEN $2 THEN clock_timestamp() ELSE 'infinity' END,last_error=CASE WHEN $2 THEN '' ELSE last_error END WHERE repository=$1`, repo, enabled, actor, hash); err != nil {
+			return nil, 0, err
+		}
+		answer, err := replicationAnswerInTx(ctx, tx, i, repo)
+		return answered{map[string]any{"repository": repo, "enabled": enabled, "authorized_actor": actor}, answer}, 200, err
 	})
 	return err
 }

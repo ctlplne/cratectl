@@ -25,7 +25,7 @@ export function HoldCases(p:Common){
   </form>
   <button onClick={data.refresh}>Refresh cases</button>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!data.data}/>} {data.loading&&<p role="status">Loading independent cases…</p>}
   {data.data&&<><p className="small muted">Observed <time dateTime={data.data.observed_at}>{new Date(data.data.observed_at).toLocaleString()}</time>. Refresh before changing a case; expiry and concurrent changes can alter later pages.</p>
-   {!data.data.items.length?<Empty title="No matching hold cases">Place a case using its repository and canonical digest path, or change the case state and filters.</Empty>:<div className="table-wrap"role="region"aria-label="Independent hold case records"tabIndex={0}><table><thead><tr><th>Case / exact reference</th><th>Status</th><th>Preservation reason / expiry</th><th>Actions</th></tr></thead><tbody>{data.data.items.map(c=><tr key={c.repository+'\n'+c.path+'\n'+c.case_id}>
+   {!data.data.items.length?<Empty title="No matching hold cases">Place a case using the repository and the exact path of a file, or change the case state and filters.</Empty>:<div className="table-wrap"role="region"aria-label="Independent hold case records"tabIndex={0}><table><thead><tr><th>Case / exact reference</th><th>Status</th><th>Preservation reason / expiry</th><th>Actions</th></tr></thead><tbody>{data.data.items.map(c=><tr key={c.repository+'\n'+c.path+'\n'+c.case_id}>
     <td><strong>{c.case_id}</strong><span className="block">{c.repository} · repository {c.repository_state}</span><code className="break block">{c.path}</code></td><td><Badge value={c.status}/></td><td>{c.hold_reason}<span className="small muted block">{c.hold_until?new Date(c.hold_until).toLocaleString():'No expiry; administrator release required'}</span></td><td><button onClick={()=>p.open('Manage case · '+c.case_id,<HoldCaseEditor {...p}repository={c.repository}path={c.path}caseID={c.case_id}/>)}>Manage case</button><button onClick={()=>p.open('Case history · '+c.case_id,<CaseHistory {...p}repository={c.repository}path={c.path}caseID={c.case_id}/>)}>Inspect case history</button></td>
    </tr>)}</tbody></table></div>}<CursorPages after={cursor}next={data.data.next}setAfter={setCursor}label="Hold case pages"/>
   </>}
@@ -34,7 +34,7 @@ export function HoldCases(p:Common){
 function CaseLocator(p:Common){
  const [repository,setRepository]=useState(''),[path,setPath]=useState(''),[id,setID]=useState('');
  return <form onSubmit={e=>{e.preventDefault();p.open('Manage case · '+id,<HoldCaseEditor {...p}repository={repository}path={path}caseID={id}/>)}}>
-  <p>Use the exact canonical OCI manifest or blob path shown in the package inventory. The server reads its digest and current case revision before preview.</p>
+  <p>Use the exact path shown in the package inventory. The server reads its digest and current case revision before preview.</p>
   <label>Repository<input required value={repository}maxLength={63}pattern="[a-z][a-z0-9-]{0,62}"onChange={e=>setRepository(e.target.value)}/></label>
   <label>Canonical reference path<input required value={path}maxLength={2048}onChange={e=>setPath(e.target.value)}/></label>
   <label>Case name<input required value={id}maxLength={63}pattern="[a-z][a-z0-9-]{0,62}"onChange={e=>setID(e.target.value)}/></label><p className="small muted">Start with a lowercase letter; use lowercase letters, digits and hyphens. The name legacy is reserved.</p>

@@ -58,10 +58,31 @@ objects:
 - **Bucket partition:** publication resumed within about 0.1 s of the
   bucket's return.
 
+## The database fails over
+
+Measured on 2026-12-25 on the same host with two nodes, one worker, and a primary
+and a synchronous standby of PostgreSQL 16, each member with a network of its own
+to every dependency (`TestClusterOutlivesPartitionsAndDatabaseFailovers`):
+
+- The primary's machine is killed while clients publish through both nodes and an
+  integrity sweep runs. The standby is promoted by hand.
+  **RPO 0**: all 88 acknowledged publications are there. **RTO 0.7 s** from the kill
+  to the first new publication, of which the promotion took 0.15 s.
+- The dead machine is rewound, follows as a standby and takes over when the second
+  one is killed: nothing lost, 1.2 s.
+- A node cut off from the database answers `503` at once, one whose database
+  is silent after 13 s ([ADR 0262](0262-silent-dependencies.md)). The same with
+  the bucket: at once, and after 30 s. The other node publishes throughout, and the
+  cut-off one publishes again within 0.6 s of the network's return, without a restart.
+- A change whose answer is lost after its commit happened once, and its repetition
+  through either node gets the first answer.
+
+How long a failover takes in production depends on what detects it and promotes
+the standby. cratectl does neither.
+
 ## Consequences
 
 Operators can run several nodes behind a load balancer with shared
-dependencies. Database failover, database partitions, worker crashes under
-cluster load and multi-host placement remain to be exercised. The
+dependencies. Placement on several hosts remains to be exercised. The
 database's and bucket's own HA define the durable dependencies'
 availability.

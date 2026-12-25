@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -21,34 +22,68 @@ const NotificationKind = "notification.deliver"
 // MaxNotificationEndpoints bounds a tenant's endpoints.
 const MaxNotificationEndpoints = 16
 
-// NotificationEvents are the journal events a tenant may route to its
-// notification endpoints.
-var NotificationEvents = []string{"identity.emergency_access", "artifact.quarantined"}
+// maxNotificationEvents and maxNotificationRepositories bound what one endpoint
+// selects, and maxNotificationData the part of an event that a delivery holds.
+const (
+	maxNotificationEvents       = 32
+	maxNotificationRepositories = 64
+	maxNotificationData         = 64 << 10
+)
+
+// notificationSelects reports whether an endpoint's selection receives a kind
+// of event: the kind itself, a family such as release.*, or an ending such as
+// *.published.
+func notificationSelects(selection, kind string) bool {
+	if family, ok := strings.CutSuffix(selection, "*"); ok {
+		return strings.HasPrefix(kind, family)
+	}
+	if ending, ok := strings.CutPrefix(selection, "*"); ok {
+		return strings.HasSuffix(kind, ending)
+	}
+	return selection == kind
+}
+
+// validNotificationSelection refuses a selection that no event can meet.
+func validNotificationSelection(selection string) bool {
+	if strings.HasSuffix(selection, "*") && !strings.HasSuffix(selection, ".*") || strings.HasPrefix(selection, "*") && !strings.HasPrefix(selection, "*.") || selection == "*.*" || strings.HasSuffix(selection, ".") {
+		return false
+	}
+	return slices.ContainsFunc(EventKinds, func(kind string) bool {
+		return notificationSelects(selection, kind) || strings.HasSuffix(kind, ".") && len(selection) > len(kind) && strings.HasPrefix(selection, kind) && !strings.Contains(selection[len(kind):], "*")
+	})
+}
 
 // NotificationEndpoint is a tenant's webhook: an HTTPS URL reached through
 // the upstream client (public networks unless the operator allows private
 // ones), with an optional operator-held credential by reference, and the
-// events it receives.
+// events it receives, of every repository or of the named ones.
 type NotificationEndpoint struct {
-	Name      string          `json:"name"`
-	Upstream  upstream.Config `json:"upstream"`
-	Events    []string        `json:"events"`
-	Revision  int64           `json:"revision,omitempty"`
-	UpdatedBy string          `json:"updated_by,omitempty"`
-	UpdatedAt time.Time       `json:"updated_at,omitzero"`
+	Name         string          `json:"name"`
+	Upstream     upstream.Config `json:"upstream"`
+	Events       []string        `json:"events"`
+	Repositories []string        `json:"repositories,omitempty"`
+	Revision     int64           `json:"revision,omitempty"`
+	UpdatedBy    string          `json:"updated_by,omitempty"`
+	UpdatedAt    time.Time       `json:"updated_at,omitzero"`
 }
 
 // Validate checks an endpoint as a tenant administrator configures it.
 func (e NotificationEndpoint) Validate() error {
-	if !Name.MatchString(e.Name) || len(e.Events) == 0 || len(e.Events) > len(NotificationEvents) || e.Upstream.AllowSignedQuery {
+	if !Name.MatchString(e.Name) || len(e.Events) == 0 || len(e.Events) > maxNotificationEvents || len(e.Repositories) > maxNotificationRepositories || e.Upstream.AllowSignedQuery {
 		return ErrConflict
 	}
 	seen := map[string]bool{}
 	for _, event := range e.Events {
-		if !slices.Contains(NotificationEvents, event) || seen[event] {
+		if !validNotificationSelection(event) || seen[event] {
 			return ErrConflict
 		}
 		seen[event] = true
+	}
+	for _, repository := range e.Repositories {
+		if !Name.MatchString(repository) || seen["repository "+repository] {
+			return ErrConflict
+		}
+		seen["repository "+repository] = true
 	}
 	if e.Upstream.CredentialRef != "" && !Name.MatchString(e.Upstream.CredentialRef) {
 		return ErrConflict
@@ -91,7 +126,7 @@ func (s *Store) PutNotificationEndpoint(ctx context.Context, i Identity, key, fi
 	if e.Validate() != nil {
 		return Result{}, ErrConflict
 	}
-	raw, err := json.Marshal(NotificationEndpoint{Upstream: e.Upstream, Events: e.Events})
+	raw, err := json.Marshal(NotificationEndpoint{Upstream: e.Upstream, Events: e.Events, Repositories: e.Repositories})
 	if err != nil {
 		return Result{}, err
 	}
@@ -165,7 +200,7 @@ func notificationEndpointsInTx(ctx context.Context, tx pgx.Tx, tenant string) ([
 		if json.Unmarshal(raw, &config) != nil {
 			return e, errors.New("invalid durable notification endpoint")
 		}
-		e.Upstream, e.Events = config.Upstream, config.Events
+		e.Upstream, e.Events, e.Repositories = config.Upstream, config.Events, config.Repositories
 		return e, nil
 	})
 }
@@ -193,48 +228,73 @@ func (s *Store) NotificationDeliveries(ctx context.Context, i Identity) ([]Notif
 	return out, err
 }
 
-// enqueueNotifications records, in the transaction that appended the
-// tenant's latest journal event, one delivery job for each endpoint that
-// receives kind: the outbox. A tenant whose events queue cannot take them
-// fails the transaction, so nothing it should be told about happens
-// silently. Every query names the tenant: the installation owner's
-// transactions are not row-level scoped.
-func enqueueNotifications(ctx context.Context, tx pgx.Tx, tenant, kind string, data any) error {
-	if !slices.Contains(NotificationEvents, kind) {
+// eventRepository names the repository that an event is about, if it has one.
+func eventRepository(kind string, data []byte) string {
+	type about struct{ Repository, Name string }
+	var one about
+	if json.Unmarshal(data, &one) == nil {
+		if one.Repository == "" && strings.HasPrefix(kind, "repository.") {
+			return one.Name
+		}
+		return one.Repository
+	}
+	var many []about
+	if json.Unmarshal(data, &many) == nil && len(many) > 0 {
+		return many[0].Repository
+	}
+	return ""
+}
+
+// enqueueNotifications records, in the transaction that appends a journal
+// event, one delivery job for each endpoint that receives it: the outbox. A
+// tenant whose events queue cannot take them fails the transaction, so nothing
+// it should be told about happens silently. Every query names the tenant: the
+// installation owner's transactions are not row-level scoped.
+func enqueueNotifications(ctx context.Context, tx pgx.Tx, i Identity, kind string, sequence int64, recorded time.Time, value any) error {
+	if strings.HasPrefix(kind, "job.") || strings.HasPrefix(kind, "notification.") {
 		return nil
 	}
+	tenant := i.Tenant
 	endpoints, err := notificationEndpointsInTx(ctx, tx, tenant)
 	if err != nil {
 		return err
 	}
-	var targets []NotificationEndpoint
-	for _, e := range endpoints {
-		if slices.Contains(e.Events, kind) {
-			targets = append(targets, e)
-		}
-	}
-	if len(targets) == 0 {
+	endpoints = slices.DeleteFunc(endpoints, func(e NotificationEndpoint) bool {
+		return !slices.ContainsFunc(e.Events, func(selection string) bool { return notificationSelects(selection, kind) })
+	})
+	if len(endpoints) == 0 {
 		return nil
 	}
-	var sequence int64
-	var recorded time.Time
-	if err := tx.QueryRow(ctx, `SELECT sequence,(payload::jsonb->>'time')::timestamptz FROM cratectl.events WHERE tenant=$1 ORDER BY sequence DESC LIMIT 1`, tenant).Scan(&sequence, &recorded); err != nil {
+	data, err := json.Marshal(value)
+	if err != nil {
 		return err
+	}
+	repository := eventRepository(kind, data)
+	endpoints = slices.DeleteFunc(endpoints, func(e NotificationEndpoint) bool {
+		return len(e.Repositories) > 0 && !slices.Contains(e.Repositories, repository)
+	})
+	if len(endpoints) == 0 {
+		return nil
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO cratectl.queue_policies(tenant,queue) VALUES($1,'events') ON CONFLICT DO NOTHING`, tenant); err != nil {
 		return err
 	}
 	var capacity, queued int64
-	if err := tx.QueryRow(ctx, `SELECT capacity,(SELECT count(*) FROM cratectl.jobs WHERE tenant=$1 AND queue='events' AND state NOT IN ('succeeded','failed','cancelled'))
+	if err := tx.QueryRow(ctx, `SELECT capacity,(SELECT count(*) FROM cratectl.jobs WHERE tenant=$1 AND queue='events' AND `+outstandingJob+`)
  FROM cratectl.queue_policies WHERE tenant=$1 AND queue='events'`, tenant).Scan(&capacity, &queued); err != nil {
 		return err
 	}
-	if int64(len(targets)) > capacity-queued {
+	if int64(len(endpoints)) > capacity-queued {
 		return fmt.Errorf("%w: the events queue cannot take this event's notifications", ErrQueueFull)
 	}
-	for _, e := range targets {
+	for _, e := range endpoints {
 		key := tenant + ":" + strconv.FormatInt(sequence, 10) + ":" + e.Name
-		body, err := json.Marshal(map[string]any{"id": key, "tenant": tenant, "event": kind, "sequence": sequence, "time": recorded.UTC(), "data": data})
+		message := map[string]any{"id": key, "tenant": tenant, "actor": i.Actor, "event": kind, "sequence": sequence, "time": recorded.UTC(), "data": json.RawMessage(data)}
+		if len(data) > maxNotificationData {
+			delete(message, "data")
+			message["data_omitted"] = true
+		}
+		body, err := json.Marshal(message)
 		if err != nil {
 			return err
 		}

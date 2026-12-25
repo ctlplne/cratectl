@@ -217,8 +217,9 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 			Type string `json:"@type"`
 		} `json:"resources"`
 	}
-	if err := json.Unmarshal(get(token, native+"index.json", 200), &service); err != nil || len(service.Resources) != 2 ||
-		service.Resources[1].ID != s.PublicURL+native+"registration/" || service.Resources[1].Type != "RegistrationsBaseUrl/3.6.0" {
+	if err := json.Unmarshal(get(token, native+"index.json", 200), &service); err != nil || len(service.Resources) != 3 ||
+		service.Resources[1].ID != s.PublicURL+native+"registration/" || service.Resources[1].Type != "RegistrationsBaseUrl/3.6.0" ||
+		service.Resources[2].ID != service.Resources[1].ID || service.Resources[2].Type != "RegistrationsBaseUrl/Versioned" {
 		t.Fatal("the proxy did not advertise its registrations", service, err)
 	}
 	get(reader, native+"registration/"+key+"/index.json", 403)

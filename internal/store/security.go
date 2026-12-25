@@ -228,7 +228,7 @@ func (s *Store) SetIntelligenceFeed(ctx context.Context, i Identity, f Intellige
  ON CONFLICT(tenant,name) DO UPDATE SET public_keys=excluded.public_keys,repository=excluded.repository,max_age_seconds=excluded.max_age_seconds`, i.Tenant, f.Name, keys, f.Repository, f.MaxAgeSeconds); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"name": f.Name, "repository": f.Repository, "keys": len(f.PublicKeys), "max_age_seconds": f.MaxAgeSeconds}, 200, nil
+		return answered{f, map[string]any{"name": f.Name, "repository": f.Repository, "max_age_seconds": f.MaxAgeSeconds}}, 200, nil
 	})
 	return err
 }
@@ -361,7 +361,13 @@ func (s *Store) SetVulnerabilityPolicy(ctx context.Context, i Identity, repo str
 			return nil, 0, err
 		}
 		evaluated, err := evaluateRepositoryInTx(ctx, tx, i, repo, now)
-		return map[string]any{"repository": repo, "enforced": policy != nil, "evaluated": evaluated}, 200, err
+		// The journal keeps the policy itself, under the digest that the scans
+		// name it by.
+		event := map[string]any{"repository": repo, "enforced": policy != nil, "evaluated": evaluated}
+		if policy != nil {
+			event["policy"], event["policy_sha256"] = policy, crypt.Digest(value)
+		}
+		return answered{event, map[string]any{"repository": repo, "enforced": policy != nil}}, 200, err
 	})
 	return err
 }
@@ -410,27 +416,77 @@ func (s *Store) RequestScan(ctx context.Context, i Identity, repo, path string, 
 	if !i.CanWrite() {
 		return out, ErrDenied
 	}
-	_, err := s.Mutate(ctx, i, "", "", "artifact.scan.requested", func(tx pgx.Tx) (any, int, error) {
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "artifact.scan.requested", true, writableRepository(ctx, i, repo), func(tx pgx.Tx) (any, int, error) {
 		policy, err := scannerPolicyInTx(ctx, tx, i, repo, "write")
 		if err != nil {
 			return nil, 0, err
 		}
-		var digest string
-		if err := tx.QueryRow(ctx, `SELECT digest FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&digest); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return nil, 0, ErrNotFound
-			}
-			return nil, 0, err
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.artifact_scans(tenant,repository,path,feed,artifact_digest,snapshot_version,scanner,status,findings,error,isolation,decision,policy_sha256,reasons,scanned_by)
- VALUES($1,$2,$3,$4,$5,0,'','pending','[]','','','unassessed','','[]',$6) ON CONFLICT(tenant,repository,path,feed) DO UPDATE SET artifact_digest=excluded.artifact_digest,snapshot_version=0,
- scanner='',status='pending',findings='[]',error='',isolation='',scanned_by=excluded.scanned_by,scanned_at=clock_timestamp()`, i.Tenant, repo, path, policy.Feed, digest, i.Actor); err != nil {
-			return nil, 0, err
-		}
-		out, err = evaluateInTx(ctx, tx, i, repo, path, policy.Feed, now)
-		return map[string]any{"repository": repo, "path": path, "artifact_digest": digest, "status": "pending"}, 202, err
+		var event map[string]any
+		event, out, err = requestScanInTx(ctx, tx, i, repo, path, policy.Feed, now)
+		return answered{event, out}, 202, err
 	})
 	return out, err
+}
+
+// RequestRescan queues a scan of every artifact with an SBOM, in one change;
+// writers only. It returns their paths.
+func (s *Store) RequestRescan(ctx context.Context, i Identity, repo string, now time.Time) ([]string, error) {
+	paths := []string{}
+	if !i.CanWrite() {
+		return paths, ErrDenied
+	}
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "repository.rescan.requested", true, writableRepository(ctx, i, repo), func(tx pgx.Tx) (any, int, error) {
+		rows, err := tx.Query(ctx, `SELECT DISTINCT b.path FROM cratectl.artifact_sboms b JOIN cratectl.artifacts a USING (tenant,repository,path) WHERE repository=$1 ORDER BY b.path LIMIT $2`, repo, MaxEvaluationArtifacts)
+		if err != nil {
+			return nil, 0, err
+		}
+		if paths, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return nil, 0, err
+		}
+		if len(paths) > 0 {
+			policy, err := scannerPolicyInTx(ctx, tx, i, repo, "write")
+			if err != nil {
+				return nil, 0, err
+			}
+			for _, path := range paths {
+				event, _, err := requestScanInTx(ctx, tx, i, repo, path, policy.Feed, now)
+				if err == nil {
+					err = appendEvent(ctx, tx, i, "artifact.scan.requested", event)
+				}
+				if err != nil {
+					return nil, 0, err
+				}
+			}
+		}
+		return answered{map[string]any{"repository": repo, "requested": len(paths)}, map[string]any{"repository": repo, "requested": paths}}, 202, nil
+	})
+	return paths, err
+}
+
+func requestScanInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed string, now time.Time) (map[string]any, Scan, error) {
+	var digest string
+	err := tx.QueryRow(ctx, `SELECT digest FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&digest)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNotFound
+	}
+	if err != nil {
+		return nil, Scan{}, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO cratectl.artifact_scans(tenant,repository,path,feed,artifact_digest,snapshot_version,scanner,status,findings,error,isolation,decision,policy_sha256,reasons,scanned_by)
+ VALUES($1,$2,$3,$4,$5,0,'','pending','[]','','','unassessed','','[]',$6) ON CONFLICT(tenant,repository,path,feed) DO UPDATE SET artifact_digest=excluded.artifact_digest,snapshot_version=0,
+ scanner='',status='pending',findings='[]',error='',isolation='',scanned_by=excluded.scanned_by,scanned_at=clock_timestamp()`, i.Tenant, repo, path, feed, digest, i.Actor); err != nil {
+		return nil, Scan{}, err
+	}
+	scan, err := evaluateInTx(ctx, tx, i, repo, path, feed, now)
+	return map[string]any{"repository": repo, "path": path, "artifact_digest": digest, "status": "pending"}, scan, err
+}
+
+// writableRepository lets only a writer of a repository act on it.
+func writableRepository(ctx context.Context, i Identity, repo string) func(pgx.Tx) error {
+	return func(tx pgx.Tx) error {
+		_, err := repositoryInTx(ctx, tx, i, repo, "write")
+		return err
+	}
 }
 
 // PendingScans returns the scanner agent's queue; scanner actors only.
@@ -520,14 +576,16 @@ func (s *Store) RecordScanResult(ctx context.Context, i Identity, repo string, r
 	if err != nil {
 		return out, err
 	}
-	_, err = s.Mutate(ctx, i, "", "", "artifact.scanned", func(tx pgx.Tx) (any, int, error) {
-		policy, err := scannerPolicyInTx(ctx, tx, i, repo, "read")
-		if err != nil {
-			return nil, 0, err
+	var policy *VulnerabilityPolicy
+	authorize := func(tx pgx.Tx) error {
+		var err error
+		policy, err = scannerPolicyInTx(ctx, tx, i, repo, "read")
+		if err == nil && !slices.Contains(policy.ScannerActors, i.Actor) {
+			err = ErrDenied
 		}
-		if !slices.Contains(policy.ScannerActors, i.Actor) {
-			return nil, 0, ErrDenied
-		}
+		return err
+	}
+	_, err = s.mutateIntentChecked(ctx, i, "", "", "artifact.scanned", true, authorize, func(tx pgx.Tx) (any, int, error) {
 		var digest string
 		if err := tx.QueryRow(ctx, `SELECT digest FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, result.Path).Scan(&digest); err != nil || digest != result.ArtifactDigest {
 			return nil, 0, fmt.Errorf("%w: the artifact's bytes changed; scan them again", ErrConflict)
@@ -546,8 +604,8 @@ func (s *Store) RecordScanResult(ctx context.Context, i Identity, repo string, r
 			return nil, 0, fmt.Errorf("%w: no scan was requested for this artifact", ErrNotFound)
 		}
 		out, err = evaluateInTx(ctx, tx, i, repo, result.Path, policy.Feed, now)
-		return map[string]any{"repository": repo, "path": result.Path, "artifact_digest": result.ArtifactDigest, "feed": policy.Feed, "snapshot_version": result.SnapshotVersion,
-			"status": result.Status, "findings": len(result.Findings), "decision": out.Decision, "policy_sha256": out.PolicySHA256, "scanner": result.Scanner}, 201, err
+		return answered{map[string]any{"repository": repo, "path": result.Path, "artifact_digest": result.ArtifactDigest, "feed": policy.Feed, "snapshot_version": result.SnapshotVersion,
+			"status": result.Status, "findings": len(result.Findings), "decision": out.Decision, "policy_sha256": out.PolicySHA256, "scanner": result.Scanner, "isolation": boundedText(result.Isolation, 512), "error": boundedText(result.Error, 1024)}, out}, 201, err
 	})
 	return out, err
 }
@@ -660,10 +718,7 @@ func quarantinedInTx(ctx context.Context, tx pgx.Tx, i Identity, scan Scan) erro
 	}
 	event := map[string]any{"repository": scan.Repository, "path": scan.Path, "artifact_digest": scan.ArtifactDigest, "feed": scan.Feed,
 		"decision": scan.Decision, "reasons": reasons, "finding_kinds": kinds, "findings": len(scan.Findings), "owners": owners, "owner_teams": teams}
-	if err := appendEventIntent(ctx, tx, i, "artifact.quarantined", event, false); err != nil {
-		return err
-	}
-	return enqueueNotifications(ctx, tx, i.Tenant, "artifact.quarantined", event)
+	return appendEventIntent(ctx, tx, i, "artifact.quarantined", event, false)
 }
 
 // evaluateScanInTx applies repository r's policy to one scan; the caller
@@ -721,7 +776,7 @@ func evaluateScanInTx(ctx context.Context, tx pgx.Tx, tenant string, r Repositor
 		}
 		type waiver struct{ id, vulnerability, prefix string }
 		waivers := []waiver{}
-		rows, err := tx.Query(ctx, `SELECT id,vulnerability,purl_prefix FROM cratectl.vulnerability_waivers WHERE repository=$1 AND expires_at>$2 ORDER BY id LIMIT 1000`, repo, now)
+		rows, err := tx.Query(ctx, `SELECT id,vulnerability,purl_prefix FROM cratectl.vulnerability_waivers WHERE repository=$1 AND expires_at>$2 ORDER BY id LIMIT $3`, repo, now, MaxWaivers)
 		if err != nil {
 			return scan, err
 		}
@@ -895,32 +950,12 @@ func (s *Store) EvaluateRepository(ctx context.Context, i Identity, repo string,
 		return 0, ErrDenied
 	}
 	count := 0
-	_, err := s.Mutate(ctx, i, "", "", "repository.scans.evaluated", func(tx pgx.Tx) (any, int, error) {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
-			return nil, 0, err
-		}
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "repository.scans.evaluated", true, writableRepository(ctx, i, repo), func(tx pgx.Tx) (any, int, error) {
 		var err error
 		count, err = evaluateRepositoryInTx(ctx, tx, i, repo, now)
 		return map[string]any{"repository": repo, "evaluated": count}, 200, err
 	})
 	return count, err
-}
-
-// ScannedPaths lists the paths with SBOMs in a repository, for rescans.
-func (s *Store) ScannedPaths(ctx context.Context, i Identity, repo string) ([]string, error) {
-	out := []string{}
-	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, `SELECT DISTINCT path FROM cratectl.artifact_sboms WHERE repository=$1 ORDER BY path LIMIT $2`, repo, MaxEvaluationArtifacts)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowTo[string])
-		return err
-	})
-	return out, err
 }
 
 // ArtifactScan reads an artifact's latest scan for a reader of the
@@ -950,8 +985,12 @@ type Waiver struct {
 	ExpiresAt     time.Time `json:"expires_at"`
 }
 
+// MaxWaivers bounds a repository's waivers that have not expired.
+const MaxWaivers = 1000
+
 // SetWaiver creates or replaces a waiver and re-evaluates the repository;
-// administrators only. A waiver expires within a year.
+// administrators only. A waiver expires within a year. Its ID is unique in the
+// tenant.
 func (s *Store) SetWaiver(ctx context.Context, i Identity, repo string, w Waiver, now time.Time) error {
 	if i.Role != "admin" {
 		return ErrDenied
@@ -964,13 +1003,25 @@ func (s *Store) SetWaiver(ctx context.Context, i Identity, repo string, w Waiver
 		if _, err := repositoryRecordInTx(ctx, tx, i, repo, "read"); err != nil {
 			return nil, 0, err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.vulnerability_waivers(tenant,id,repository,vulnerability,purl_prefix,reason,expires_at,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
- ON CONFLICT(tenant,id) DO UPDATE SET repository=excluded.repository,vulnerability=excluded.vulnerability,purl_prefix=excluded.purl_prefix,reason=excluded.reason,expires_at=excluded.expires_at,created_by=excluded.created_by,created_at=clock_timestamp(),expiry_applied=false`,
-			i.Tenant, w.ID, repo, w.Vulnerability, w.PURLPrefix, w.Reason, w.ExpiresAt, i.Actor); err != nil {
+		tag, err := tx.Exec(ctx, `INSERT INTO cratectl.vulnerability_waivers(tenant,id,repository,vulnerability,purl_prefix,reason,expires_at,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+ ON CONFLICT(tenant,id) DO UPDATE SET vulnerability=excluded.vulnerability,purl_prefix=excluded.purl_prefix,reason=excluded.reason,expires_at=excluded.expires_at,created_by=excluded.created_by,created_at=clock_timestamp(),expiry_applied=false WHERE vulnerability_waivers.repository=excluded.repository`,
+			i.Tenant, w.ID, repo, w.Vulnerability, w.PURLPrefix, w.Reason, w.ExpiresAt, i.Actor)
+		if err != nil {
 			return nil, 0, err
 		}
+		if tag.RowsAffected() != 1 {
+			return nil, 0, fmt.Errorf("%w: another repository has a waiver with this ID", ErrConflict)
+		}
+		// An evaluation reads this many. One more could be ignored without a word.
+		var active int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM cratectl.vulnerability_waivers WHERE repository=$1 AND expires_at>$2`, repo, now).Scan(&active); err != nil {
+			return nil, 0, err
+		}
+		if active > MaxWaivers {
+			return nil, 0, fmt.Errorf("%w: a repository can have %d waivers that have not expired", ErrConflict, MaxWaivers)
+		}
 		evaluated, err := evaluateRepositoryInTx(ctx, tx, i, repo, now)
-		return map[string]any{"repository": repo, "waiver": w, "evaluated": evaluated}, 200, err
+		return answered{map[string]any{"repository": repo, "waiver": w, "evaluated": evaluated}, w}, 200, err
 	})
 	return err
 }
@@ -989,7 +1040,7 @@ func (s *Store) DeleteWaiver(ctx context.Context, i Identity, repo, id string, n
 			return nil, 0, ErrNotFound
 		}
 		evaluated, err := evaluateRepositoryInTx(ctx, tx, i, repo, now)
-		return map[string]any{"repository": repo, "waiver": id, "deleted": true, "evaluated": evaluated}, 200, err
+		return answered{map[string]any{"repository": repo, "waiver": id, "deleted": true, "evaluated": evaluated}, map[string]any{"repository": repo, "deleted": id}}, 200, err
 	})
 	return err
 }
@@ -1076,7 +1127,8 @@ func (s *Store) AttachVEX(ctx context.Context, i Identity, repo, path string, ra
 			return nil, 0, err
 		}
 		evaluated, err := evaluateRepositoryInTx(ctx, tx, i, repo, now)
-		return map[string]any{"repository": repo, "path": path, "artifact_digest": digest, "document_sha256": crypt.Digest(raw), "statements": len(statements), "evaluated": evaluated}, 200, err
+		return answered{map[string]any{"repository": repo, "path": path, "artifact_digest": digest, "document_sha256": crypt.Digest(raw), "statements": len(statements), "evaluated": evaluated},
+			map[string]any{"repository": repo, "path": path, "statements": len(statements)}}, 200, err
 	})
 	return len(statements), err
 }
@@ -1156,7 +1208,7 @@ func exploitabilityInTx(ctx context.Context, tx pgx.Tx, artifacts []ImpactedArti
 			}
 		}
 		if _, seen := waivers[a.Repository]; !seen {
-			rows, err := tx.Query(ctx, `SELECT id,vulnerability,purl_prefix FROM cratectl.vulnerability_waivers WHERE repository=$1 AND expires_at>$2 ORDER BY id LIMIT 1000`, a.Repository, now)
+			rows, err := tx.Query(ctx, `SELECT id,vulnerability,purl_prefix FROM cratectl.vulnerability_waivers WHERE repository=$1 AND expires_at>$2 ORDER BY id LIMIT $3`, a.Repository, now, MaxWaivers)
 			if err != nil {
 				return err
 			}
@@ -1204,9 +1256,9 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT s.repository,s.path,s.artifact_digest,s.decision,COALESCE(f->>'package',''),COALESCE(f->>'version',''),
  COALESCE(f->>'reachability',''),COALESCE(f->>'reachability_trace',''),COALESCE(f->>'purl',''),COALESCE(f->>'id',''),COALESCE(f->'aliases','[]'::jsonb)
- FROM cratectl.artifact_scans s CROSS JOIN LATERAL jsonb_array_elements(s.findings) f
- WHERE s.status='complete' AND (f->>'id'=$1 OR COALESCE(f->'aliases','[]'::jsonb) ? $1)
- ORDER BY s.repository COLLATE "C",s.path COLLATE "C" LIMIT $2`, vulnerability, MaxGraphNodes+1)
+ FROM cratectl.artifact_scans s JOIN cratectl.repositories r ON (r.tenant,r.name)=(s.tenant,s.repository) CROSS JOIN LATERAL jsonb_array_elements(s.findings) f
+ WHERE (`+searchAccess+`) AND s.status='complete' AND (f->>'id'=$3 OR COALESCE(f->'aliases','[]'::jsonb) ? $3)
+ ORDER BY s.repository COLLATE "C",s.path COLLATE "C" LIMIT $4`, i.Role == "admin", i.Actor, vulnerability, MaxGraphNodes+1)
 		if err != nil {
 			return err
 		}
@@ -1229,18 +1281,7 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 		if len(found) > MaxGraphNodes {
 			found, out.Truncated = found[:MaxGraphNodes], true
 		}
-		readable := map[string]bool{}
-		for _, a := range found {
-			ok, seen := readable[a.Repository]
-			if !seen {
-				_, err := repositoryRecordInTx(ctx, tx, i, a.Repository, "read")
-				ok = err == nil
-				readable[a.Repository] = ok
-			}
-			if ok {
-				out.Artifacts = append(out.Artifacts, a)
-			}
-		}
+		out.Artifacts = append(out.Artifacts, found...)
 		return exploitabilityInTx(ctx, tx, out.Artifacts)
 	})
 	if err != nil {

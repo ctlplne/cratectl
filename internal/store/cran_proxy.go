@@ -59,7 +59,7 @@ func checkCRANProxyGeneration(ctx context.Context, tx pgx.Tx, repo Repository, p
 	if err != nil {
 		return err
 	}
-	if state.State != "ready" || state.SourceRevision != repo.SourceRevision || (!state.Fresh() && !nativeGenerationAdmitted(state, admissions, false)) {
+	if state.SourceRevision != repo.SourceRevision || !confirmedDuringRequest(state, admissions) {
 		return ErrSourceChanged
 	}
 	return nil
@@ -146,7 +146,7 @@ ORDER BY requested.position`, paths, digests, requirements, md5s, i.Tenant, curr
 			if keep != nil && !keep(entry.Description["Package"]) {
 				continue
 			}
-			line := entry.Description.IndexEntry(entry.MD5, entry.SHA256)
+			line := entry.Description.IndexEntry(entry.MD5, entry.SHA256, true)
 			if int64(output.Len()+len(line)) > byteLimit {
 				return ErrMetadataLimit
 			}

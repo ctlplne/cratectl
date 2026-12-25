@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -42,11 +43,7 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			return true
 		}
 		stage.Name = parts[1]
-		if err := s.DB.SetReleaseStage(r.Context(), i, stage); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, stage)
+		s.change(w, r, func(ctx context.Context) error { return s.DB.SetReleaseStage(ctx, i, stage) })
 	case p == "releases" && r.Method == http.MethodPost:
 		var body struct {
 			Name      string                  `json:"name"`
@@ -57,14 +54,20 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			fail(w, 400, "invalid_release", "Send {name, version, artifacts: [{repository, path, digest?}]}.")
 			return true
 		}
-		requested, err := s.releaseBowerObjects(r.Context(), i, body.Artifacts)
-		if err == nil {
-			requested, err = s.releaseVCSClosures(r.Context(), i, requested)
-		}
-		var release store.Release
-		if err == nil {
-			release, err = s.DB.CreateRelease(r.Context(), i, body.Name, body.Version, requested)
-		}
+		err := s.changed(w, r, func(ctx context.Context) error {
+			// A repeated request does not depend on the artifacts any more.
+			if made, err := s.DB.ReleaseRequested(ctx, i, body.Artifacts); made || err != nil {
+				return err
+			}
+			requested, err := s.releaseBowerObjects(r.Context(), i, body.Artifacts)
+			if err == nil {
+				requested, err = s.releaseVCSClosures(r.Context(), i, requested)
+			}
+			if err == nil {
+				_, err = s.DB.CreateRelease(ctx, i, body.Name, body.Version, requested)
+			}
+			return err
+		})
 		if err != nil && errors.Is(err, store.ErrConflict) && err != store.ErrConflict {
 			// A wrapped conflict names the entry the release cannot take,
 			// such as a Hub object named without its commit or a Go module
@@ -74,9 +77,7 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 		}
 		if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		writeJSON(w, 201, release)
 	case len(parts) == 3 && parts[0] == "releases" && parts[2] != "stages" && r.Method == http.MethodGet:
 		release, err := s.DB.ReleaseByVersion(r.Context(), i, parts[1], parts[2])
 		if err != nil {
@@ -101,16 +102,9 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			fail(w, 400, "invalid_release_decision", "Send {stage, decision: approve|reject, reason}.")
 			return true
 		}
-		if err := s.DB.DecideRelease(r.Context(), i, parts[1], parts[2], body.Stage, body.Decision, body.Reason); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		release, err := s.DB.ReleaseByVersion(r.Context(), i, parts[1], parts[2])
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, release)
+		s.change(w, r, func(ctx context.Context) error {
+			return s.DB.DecideRelease(ctx, i, parts[1], parts[2], body.Stage, body.Decision, body.Reason)
+		})
 	case len(parts) == 4 && parts[0] == "releases" && parts[3] == "promote" && r.Method == http.MethodPost:
 		var body struct {
 			Stage string `json:"stage"`
@@ -135,12 +129,10 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			fail(w, 400, "invalid_rollback", "Send {version} of a release previously promoted to this stage.")
 			return true
 		}
-		status, err := s.DB.Rollback(r.Context(), i, parts[1], parts[3], body.Version)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, status)
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.Rollback(ctx, i, parts[1], parts[3], body.Version)
+			return err
+		})
 	default:
 		fail(w, 404, "not_found", "Use a documented release API.")
 	}
@@ -152,6 +144,17 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 // or failed attempt is recorded so the outcome stays visible.
 func (s *Server) promoteRelease(w http.ResponseWriter, r *http.Request, i store.Identity, name, version, stage string) {
 	ctx := r.Context()
+	if i.CanWrite() && r.Header.Get("Idempotency-Key") != "" {
+		// Who may still see the release gets the answer of a repeated
+		// request, whatever happened to its artifacts since.
+		if _, err := s.DB.ReleaseByVersion(ctx, i, name, version); err != nil {
+			respondErr(w, err)
+			return
+		}
+		if s.repeated(w, r, i) {
+			return
+		}
+	}
 	plan, err := s.DB.PlanPromotion(ctx, i, name, version, stage)
 	if errors.Is(err, store.ErrReleaseDenied) {
 		_ = s.DB.RecordPromotionOutcome(ctx, i, name, version, stage, "denied", err.Error())
@@ -169,7 +172,10 @@ func (s *Server) promoteRelease(w http.ResponseWriter, r *http.Request, i store.
 			return
 		}
 	}
-	release, err := s.DB.Promote(ctx, i, name, version, stage)
+	err = s.changed(w, r, func(ctx context.Context) error {
+		_, err := s.DB.Promote(ctx, i, name, version, stage)
+		return err
+	})
 	if errors.Is(err, store.ErrReleaseDenied) {
 		_ = s.DB.RecordPromotionOutcome(ctx, i, name, version, stage, "denied", err.Error())
 	}
@@ -182,7 +188,5 @@ func (s *Server) promoteRelease(w http.ResponseWriter, r *http.Request, i store.
 	}
 	if err != nil {
 		respondErr(w, err)
-		return
 	}
-	writeJSON(w, 200, release)
 }

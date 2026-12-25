@@ -29,7 +29,7 @@ for maven_base in \
   if (ulimit -f 32768; exec curl --disable --proto '=https' --proto-redir '=https' --tlsv1.2 --fail --location --max-redirs 5 --silent --show-error --connect-timeout 15 --max-time 180 --max-filesize 33554432 --output "$maven_partial" "$maven_base/apache-maven-3.10.0-bin.tar.gz"); then
     # A completed but incorrect download fails immediately. Never hide a digest
     # mismatch by fetching different bytes from another host.
-    printf '%s  %s\n' "$maven_sha" "$maven_partial" | sha512sum --check --status
+    printf '%s  %s\n' "$maven_sha" "$maven_partial" | shasum --algorithm 512 --check --status
     mv "$maven_partial" "$maven_archive"
     maven_downloaded=true
     break

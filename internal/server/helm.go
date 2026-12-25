@@ -230,7 +230,7 @@ func (s *Server) writeHelmIndex(w http.ResponseWriter, r *http.Request, repo str
 			return cmp.Or(right.Compare(left), cmp.Compare(a.Version, b.Version))
 		})
 	}
-	body, err := json.Marshal(index)
+	body, err := json.Marshal(index, json.Deterministic(true))
 	if err == nil && int64(len(body)) > s.NativeMetadataBytes {
 		err = store.ErrMetadataLimit
 	}
@@ -345,7 +345,7 @@ func (s *Server) storeHelmProvenance(ctx context.Context, w http.ResponseWriter,
 		respondErr(w, err)
 		return "", false
 	}
-	encoded, err := json.Marshal(store.HelmProvenance{ChartDigest: signed.Digest, Validated: true})
+	encoded, err := json.Marshal(store.HelmProvenance{ChartDigest: signed.Digest, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return "", false
@@ -421,7 +421,7 @@ func (s *Server) storeHelmChart(ctx context.Context, w http.ResponseWriter, i st
 		respondErr(w, err)
 		return helmchart.Coordinate{}, "", false
 	}
-	encoded, err := json.Marshal(store.HelmChart{Chart: chart, Validated: true})
+	encoded, err := json.Marshal(store.HelmChart{Chart: chart, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		respondErr(w, err)
 		return helmchart.Coordinate{}, "", false

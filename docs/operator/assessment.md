@@ -142,7 +142,9 @@ policy change.
 
 - `PUT .../waivers/{id} {"vulnerability": "CVE-...", "purl_prefix": "pkg:npm/lodash@", "reason": "...", "expires_at": "..."}`
   waives one vulnerability for matching packages for at most a year;
-  `DELETE` removes it. The worker applies its expiry when it passes.
+  `DELETE` removes it. The worker applies its expiry when it passes. An ID is
+  unique in the tenant, and a repository can have 1,000 waivers that have not
+  expired.
 - `PUT .../vex?path=` attaches an OpenVEX document; `not_affected` and
   `fixed` statements suppress matching findings for those bytes.
 - `POST .../scans/evaluate` re-applies policy, waivers, VEX and intelligence

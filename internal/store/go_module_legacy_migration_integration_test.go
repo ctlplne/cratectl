@@ -121,7 +121,7 @@ func seedLegacyChecksumSchema13(t *testing.T, d testdb.Database) map[string]Even
 		if _, err = tx.Exec(ctx, `INSERT INTO cratectl.repository_lifecycle(tenant,repository,state,revision,reason,actor,change_sequence)VALUES($1,'old-source','removed',1,'retained old incident','operator',1)`, tenant); err != nil {
 			t.Fatal(err)
 		}
-		if err = appendEventIntent(ctx, tx, Identity{Tenant: tenant, Actor: "operator", Role: "admin"}, "proxy.retrieval.failed", map[string]any{"repository": "old-source", "path": coordinate.Prefix() + ".zip", "generation": 2, "source_revision": 0, "failure": "upstream_checksum_fork"}, false); err != nil {
+		if _, _, err = appendRecord(ctx, tx, Identity{Tenant: tenant, Actor: "operator", Role: "admin"}, "proxy.retrieval.failed", map[string]any{"repository": "old-source", "path": coordinate.Prefix() + ".zip", "generation": 2, "source_revision": 0, "failure": "upstream_checksum_fork"}); err != nil {
 			t.Fatal(err)
 		}
 		var event Event
@@ -354,7 +354,7 @@ func TestGoModuleLegacyChecksumBackfillDistinguishesTypedForkFromOrphanedAttribu
 	}
 	i := Identity{Tenant: "legacy-team", Actor: "operator", Role: "admin"}
 	for _, eventDigest := range []string{digest, strings.Repeat("0", 64)} {
-		if err = appendEventIntent(ctx, tx, i, "proxy.retrieval.failed", map[string]any{"repository": "selected", "path": record.RootPath, "source_revision": 0, "generation": 1, "failure": "upstream_checksum_fork", "go_checksum_failure_digest": eventDigest}, false); err != nil {
+		if _, _, err = appendRecord(ctx, tx, i, "proxy.retrieval.failed", map[string]any{"repository": "selected", "path": record.RootPath, "source_revision": 0, "generation": 1, "failure": "upstream_checksum_fork", "go_checksum_failure_digest": eventDigest}); err != nil {
 			t.Fatal(err)
 		}
 	}

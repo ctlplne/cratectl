@@ -68,7 +68,7 @@ func repairWorker(t *testing.T, s *Server, d testdb.Database) func() {
 }
 func waitRepair(t *testing.T, s *Server, i store.Identity, id string, predicate func(store.Job) bool) store.Job {
 	t.Helper()
-	deadline := time.Now().Add(12 * time.Second)
+	deadline := time.Now().Add(30 * time.Second)
 	var last store.Job
 	for time.Now().Before(deadline) {
 		var e error

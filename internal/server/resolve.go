@@ -252,15 +252,25 @@ func (s *Server) resolveProxyPath(ctx context.Context, i store.Identity, repo st
 	sourceRetries := 0
 	proofRetries := 0
 	var proofRefresh *store.Retrieval
+	// arrived is when this request first looked, by the database's clock. What
+	// the source answered to another request after that is as current as an
+	// answer of its own would be. A burst of requests thus asks once, also when
+	// the source forbids resting on earlier answers.
+	var arrived time.Time
+	looked := false
 	for {
 		lease, e := s.DB.Retrieval(ctx, i, repo.Name, p, repo.SourceRevision)
 		if e != nil && !errors.Is(e, store.ErrNotFound) {
 			return result, asked, e
 		}
-		if e == nil && lease.State != "fetching" && (lease.Fresh() || lease.GitLFSVerifiedObject(repo)) && !force {
+		if !looked {
+			looked, arrived = true, lease.Now
+		}
+		joined := e == nil && lease.State == "ready" && !lease.SourceChanged && lease.ChangedAt.After(arrived)
+		if e == nil && lease.State != "fetching" && (lease.Fresh() || joined || lease.GitLFSVerifiedObject(repo)) && !force {
 			switch lease.State {
 			case "ready":
-				if repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog || catalogBound {
+				if repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog || catalogBound || joined && admitGeneration {
 					result.admissions = []store.NativeAdmission{{Repository: repo.Name, Path: p, Generation: lease.Generation}}
 				}
 				result.cache = "hit"

@@ -1,0 +1,80 @@
+name: Linux system services
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/linux-service.yml'
+      - 'deploy/systemd/**'
+      - 'scripts/ci/bootstrap_linux.sh'
+      - 'scripts/conformance_service.py'
+      - 'cmd/cratectld/**'
+      - 'internal/configfile/**'
+      - 'internal/installation/**'
+
+permissions:
+  contents: read
+
+jobs:
+  service:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
+    name: Systemd services with real PostgreSQL and stock npm (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    concurrency:
+      group: cratectl-linux-service-${{ github.ref }}-${{ matrix.arch }}-${{ github.sha }}
+      cancel-in-progress: false
+    env:
+      CRATECTL_CI_CLIENT_SET: identity
+      CRATECTL_CONFORMANCE_DATABASE_FILE: .private/ci-db.json
+      CRATECTL_DEV_DATABASE: native
+      # The candidate of the last accepted campaign.
+      CRATECTL_PREVIOUS: 2b52270497e750a4573a634db4220bf4ac74e12d
+    services:
+      cratectl-postgres:
+        image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        env:
+          POSTGRES_USER: cratectl_owner
+          POSTGRES_DB: cratectl
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --publish 127.0.0.1:35432:5432
+          --health-cmd "pg_isready -U cratectl_owner -d cratectl"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Prepare isolated PostgreSQL and the clean candidate
+        env:
+          CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
+        run: bash scripts/ci/bootstrap_linux.sh
+      - name: Build the last accepted version
+        run: |
+          git worktree add --detach .cache/previous "$CRATECTL_PREVIOUS"
+          make -C .cache/previous build GO=go BINDIR="$PWD/.cache/previous-build"
+      - name: Install, crash, upgrade and go back as systemd services
+        run: python scripts/conformance_service.py --binaries .cache/ci-build --previous .cache/previous-build

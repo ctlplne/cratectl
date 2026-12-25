@@ -116,7 +116,7 @@ func ParseCatalog(ctx context.Context, data []byte, name string, development boo
 				}
 			}
 		}
-		expanded, err := json.Marshal(current)
+		expanded, err := json.Marshal(current, json.Deterministic(true))
 		if err != nil || len(expanded) > ManifestBytes || int64(len(expanded)) > budget {
 			return nil, ErrCatalog
 		}

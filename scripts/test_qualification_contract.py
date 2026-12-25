@@ -149,7 +149,7 @@ class CandidateArtifacts(unittest.TestCase):
     def test_suites_and_verifier_share_one_reviewed_check_count(self):
         sys.path.append(str(ROOT/'scripts/ci'))
         import campaign_reports
-        for name in ('CONSOLE_CHECKS', 'CONFORMANCE_CHECKS'):
+        for name in ('CONSOLE_CHECKS', 'CONFORMANCE_CHECKS', 'SERVICE_CHECKS'):
             self.assertEqual(reviewed_check_count(name), getattr(campaign_reports, name))
         with self.assertRaises(ValueError):
             reviewed_check_count('BROWSER_CHECKS')

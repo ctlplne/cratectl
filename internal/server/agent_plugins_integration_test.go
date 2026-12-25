@@ -7,6 +7,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -161,6 +162,131 @@ func TestAgentPluginPublicationAndVisibility(t *testing.T) {
 	check(401, reader, "GET", alias, nil)
 	check(401, reader, "GET", base+prior, nil)
 	check(401, reader, "POST", pluginQueryEndpoint, lookup)
+}
+
+// The addresses behind the client's search and list commands show each reader
+// the newest release that it may download, in the repositories that it may read.
+func TestAgentPluginSearchFollowsPolicyAndGrants(t *testing.T) {
+	s, d, owner, admin := schemaServer(t)
+	s.PublicURL = "https://registry.example"
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: "team", Format: store.AgentPluginsFormat, Mode: "hosted", Access: "restricted"},
+		store.Repository{Name: "shared", Format: store.AgentPluginsFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "agent-plugins-notes", Format: "generic", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "every", Format: store.AgentPluginsFormat, Mode: "group", Access: "restricted", Settings: store.RepositorySettings{Members: []string{"team", "shared"}}})
+	for _, file := range [][3]string{{"team", "notes", "1.9.0"}, {"team", "notes", "1.10.0"}, {"team", "base", "1.0.0"}, {"shared", "notes", "3.0.0"}, {"shared", "field-notes", "0.1.0"}} {
+		c := agentplugins.Coordinate{Name: file[1], Version: file[2]}
+		if w := galleryRequest(s, owner, "PUT", "/artifactory/"+file[0]+"/"+c.Path(), pluginArchive(t, c.Name, c.Version, "about "+c.Name+" "+c.Version)); w.Code != 201 {
+			t.Fatal(file, w.Code, w.Body.String())
+		}
+	}
+	reader := galleryToken(t, d.OwnerDSN, admin.Tenant, "searcher", "reader")
+	stranger := galleryToken(t, d.OwnerDSN, admin.Tenant, "stranger", "reader")
+	foreign := galleryToken(t, d.OwnerDSN, "plugin-other", "administrator", "admin")
+	galleryGrant(t, s, admin, "team", "searcher", true, false)
+	galleryGrant(t, s, admin, "every", "searcher", true, false)
+	const storage = "/artifactory/api/storage/"
+	search := func(token, query string) string {
+		t.Helper()
+		w := galleryRequest(s, token, "GET", pluginSearchEndpoint+"?"+query, nil)
+		if w.Code != 200 {
+			t.Fatal(query, w.Code, w.Body.String())
+		}
+		var found struct{ Results []struct{ URI string } }
+		if err := json.Unmarshal(w.Body.Bytes(), &found); err != nil || found.Results == nil {
+			t.Fatal(query, err, w.Body.String())
+		}
+		names := []string{}
+		for _, r := range found.Results {
+			path, ok := strings.CutPrefix(r.URI, s.PublicURL+storage)
+			if !ok {
+				t.Fatal(r.URI)
+			}
+			names = append(names, path)
+		}
+		return strings.Join(names, " ")
+	}
+	const newest, older, shared = "team/notes/1.10.0/notes-1.10.0.zip", "team/notes/1.9.0/notes-1.9.0.zip", "shared/notes/3.0.0/notes-3.0.0.zip"
+	for query, want := range map[string]string{
+		"agentplugins.name=%2Anotes%2A&repos=team":                         newest,
+		"agentplugins.name=notes&repos=shared,team":                        shared + " " + newest,
+		"agentplugins.name=%2Anotes%2A":                                    "every/field-notes/0.1.0/field-notes-0.1.0.zip every/notes/1.10.0/notes-1.10.0.zip shared/field-notes/0.1.0/field-notes-0.1.0.zip " + shared + " " + newest,
+		"agentplugins.name=%2A&repos=team":                                 "team/base/1.0.0/base-1.0.0.zip " + newest,
+		"agentplugins.name=n%3Ftes&repos=team":                             "",
+		"agentplugins.name=%5Bn%5Dotes&repos=team":                         "",
+		"agentplugins.name=note&repos=team":                                "",
+		"agentplugins.name=" + strings.Repeat("%2A", 130) + "x&repos=team": "",
+	} {
+		if len(query) > 300 {
+			if w := galleryRequest(s, reader, "GET", pluginSearchEndpoint+"?"+query, nil); w.Code != 400 {
+				t.Error("a long pattern", w.Code)
+			}
+			continue
+		}
+		if got := search(reader, query); got != want {
+			t.Errorf("%s: got %s, want %s", query, got, want)
+		}
+	}
+	// Without a grant a repository is neither searched nor listed.
+	if got := search(stranger, "agentplugins.name=%2Anotes%2A"); got != "shared/field-notes/0.1.0/field-notes-0.1.0.zip "+shared {
+		t.Error("a stranger found", got)
+	}
+	if got := search(foreign, "agentplugins.name=%2A"); got != "" {
+		t.Error("another tenant found", got)
+	}
+	for query, want := range map[string]int{"agentplugins.name=notes&repos=team": 403, "agentplugins.name=notes&repos=agent-plugins-notes": 404, "agentplugins.name=notes&repos=absent": 404,
+		"": 400, "agentplugins.name=": 400, "agentplugins.name=a&agentplugins.name=b": 400, "agentplugins.name=a&extra=1": 400, "agentplugins.version=1": 400, "agentplugins.name=a&repos=../x": 400,
+		"agentplugins.name=a&repos=" + strings.Repeat("shared,", 50) + "shared": 400} {
+		if w := galleryRequest(s, stranger, "GET", pluginSearchEndpoint+"?"+query, nil); w.Code != want {
+			t.Error(query, w.Code, "want", want)
+		}
+	}
+	folder := func(token string, want int, repo string) string {
+		t.Helper()
+		w := galleryRequest(s, token, "GET", storage+repo, nil)
+		if w.Code != want {
+			t.Fatal("list", repo, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if got := folder(reader, 200, "team"); !strings.Contains(got, `{"uri":"/base","folder":true},{"uri":"/notes","folder":true}`) {
+		t.Error("the plugins of a repository", got)
+	}
+	folder(stranger, 403, "team")
+	properties := func(token, path string, want int) string {
+		t.Helper()
+		w := galleryRequest(s, token, "GET", storage+path+"?properties", nil)
+		if w.Code != want {
+			t.Fatal("properties", path, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if got := properties(reader, newest, 200); !strings.Contains(got, `"agentplugins.description":["about notes 1.10.0"]`) || !strings.Contains(got, `"agentplugins.version":["1.10.0"]`) {
+		t.Error("the properties of a release", got)
+	}
+	properties(stranger, newest, 403)
+	properties(reader, "team/notes/9.0.0/notes-9.0.0.zip", 404)
+
+	galleryDecide(t, s, admin, "team", strings.TrimPrefix(newest, "team/"), pluginArchive(t, "notes", "1.10.0", "about notes 1.10.0"), "denied")
+	if got := search(reader, "agentplugins.name=notes&repos=team"); got != older {
+		t.Error("after a denial", got)
+	}
+	properties(reader, newest, 404)
+	budget := s.NativeMetadataBytes
+	s.NativeMetadataBytes = 16
+	if w := galleryRequest(s, reader, "GET", pluginSearchEndpoint+"?agentplugins.name=notes", nil); w.Code != 503 {
+		t.Error("a search over its budget", w.Code)
+	}
+	s.NativeMetadataBytes = budget
+	for n := range pluginSearchRepositories {
+		mavenRepositories(t, s, admin, store.Repository{Name: fmt.Sprint("many-", n), Format: store.AgentPluginsFormat, Mode: "hosted", Access: "tenant"})
+	}
+	if w := galleryRequest(s, reader, "GET", pluginSearchEndpoint+"?agentplugins.name=notes", nil); w.Code != 503 {
+		t.Error("a search over too many repositories", w.Code)
+	}
+	if got := search(reader, "agentplugins.name=notes&repos=shared"); got != shared {
+		t.Error("a search in a named repository beside many", got)
+	}
 }
 
 func pluginFixtures(t *testing.T) (map[string][]byte, []string) {

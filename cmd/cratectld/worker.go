@@ -52,14 +52,16 @@ func runWorker() error {
 	objectStore := f.String("object-store-config", "", "the registry's private object store JSON file, when it has one: reclamation, repair and restores then reach the bucket too (DEFECT.0207)")
 	name := f.String("name", "cratectl-worker", "worker process name")
 	events := f.Int("event-concurrency", 1, "reserved event projection slots")
-	integrity := f.Int("integrity-concurrency", 1, "reserved integrity verification slots")
+	integrity := f.Int("integrity-concurrency", 1, "reserved slots that verify published content")
+	storage := f.Int("storage-concurrency", 1, "reserved slots for storage sweeps, inventories, repairs and reclamation")
 	maintenance := f.Int("maintenance-concurrency", 1, "reserved lease reconciliation slots")
+	deliveries := f.Int("delivery-concurrency", 2, "reserved notification delivery slots")
 	lease := f.Duration("lease", 30*time.Second, "renewed fenced job lease; 1 second–5 minutes")
 	poll := f.Duration("poll", 250*time.Millisecond, "idle queue polling interval")
 	timeout := f.Duration("job-timeout", 2*time.Minute, "maximum duration of one attempt")
 	maxBytes := f.Int64("max-job-bytes", 1<<30, "maximum bytes per integrity task")
 	maxEvent := f.Int64("max-event-bytes", 16<<20, "maximum event payload bytes per projection")
-	rate := f.Int64("verify-bytes-per-second", 16<<20, "I/O pacing per integrity slot; zero disables pacing")
+	rate := f.Int64("verify-bytes-per-second", 16<<20, "I/O pacing per integrity or storage slot; zero disables pacing")
 	budget := f.Int64("identity-config-bytes", 1<<20, "maximum private identity configuration bytes")
 	replication := f.Bool("replication", false, "run scheduled replication passes (ADR 0109)")
 	notifications := f.Bool("notifications", false, "deliver tenants' notification jobs to their endpoints (ADR 0159)")
@@ -102,7 +104,7 @@ func runWorker() error {
 		return e
 	}
 	defer db.Pool.Close()
-	opts := worker.Options{Name: *name, EventConcurrency: *events, IntegrityConcurrency: *integrity, MaintenanceConcurrency: *maintenance, Lease: *lease, Poll: *poll, Timeout: *timeout, MaxObjectBytes: *maxBytes, MaxEventBytes: *maxEvent, BytesPerSecond: *rate}
+	opts := worker.Options{Name: *name, EventConcurrency: *events, IntegrityConcurrency: *integrity, MaintenanceConcurrency: *maintenance, StorageConcurrency: *storage, DeliveryConcurrency: *deliveries, Lease: *lease, Poll: *poll, Timeout: *timeout, MaxObjectBytes: *maxBytes, MaxEventBytes: *maxEvent, BytesPerSecond: *rate}
 	for _, path := range tokenFiles {
 		token, e := configfile.ReadBytes(path, 257, true)
 		if e != nil {

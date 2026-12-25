@@ -1,0 +1,14 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "before": "A hold case for a generic file was refused with 409, and a matter named only container images.",
+ "tests": {
+  "TestHoldsProtectFilesOfEveryFormat": "One matter held a generic file, a Maven jar, an npm package, a Python wheel, a NuGet package, a file of a Go module and a container image. Deletion was refused with artifact_held, the native addresses still answered, and policies reported the files as held. The requester could not approve the release; a second administrator did. A case of its own kept one file after that, until it was released too. An index, a file of a group, a path outside and an absent file were refused.",
+  "TestHold*": "The older tests of holds, cases and matters passed over the server and the store."
+ },
+ "limits": [
+  "Native Linux CI has not run this.",
+  "The files were published and read through HTTP requests of the test, without the stock clients of each format."
+ ]
+}

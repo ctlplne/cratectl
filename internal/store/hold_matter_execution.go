@@ -161,7 +161,7 @@ func (s *Store) StepHoldMatter(ctx context.Context, i WorkerIdentity, j Job) (st
 			return ErrJobLeaseLost
 		}
 		j.State = outcome
-		if e = jobAudit(ctx, tx, i, "hold.matter.operation."+outcome, j); e != nil {
+		if e = jobAudit(ctx, tx, i, "hold.matter.operation."+outcome, "", j); e != nil {
 			return e
 		}
 		var live bool

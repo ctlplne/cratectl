@@ -69,14 +69,14 @@ function MatterComposer({name,...p}:Common&{name:string}){
   try{
    const lines=text.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
    if(!lines.length||lines.length>10000)throw new ApiError(400,'target_limit','Supply 1–10,000 explicit references; the server may set a smaller resource budget.');
-   const targets=lines.map(line=>{const fields=line.split(/\s+/);if(fields.length!==2)throw new ApiError(400,'target_coordinates','Use one repository, a space and its canonical reference path on each line.');return {repository:fields[0],path:fields[1]}});
+   const targets=lines.map(line=>{const fields=line.split(/\s+/);if(fields.length!==2)throw new ApiError(400,'target_coordinates','Use one repository, a space and the exact path of a file on each line. A path that contains a space needs the API.');return {repository:fields[0],path:fields[1]}});
    const endpoint=matterPath(name)+'/operations/preview';
    const response=await p.client.request<Plan>(endpoint,{mutation:pending({method:'POST',path:endpoint,body:{action,reason,targets,...(action==='hold'&&until?{hold_until:new Date(until).toISOString()}:{})}}),signal:controller.current.signal});
    if(live.current&&!p.client.closed){setPlan(response.value);setReviewed(false)}
   }catch(e){if(live.current&&!p.client.closed)setError(e as ApiError)}finally{if(live.current&&!p.client.closed)setBusy(false)}
  }
  const exact=plan&&Number.isSafeInteger(plan.matter.revision)&&Number.isSafeInteger(plan.target_count)&&plan.target_count===plan.targets?.length&&plan.targets.every(precise);
- return <><p>Supply every intended canonical OCI reference explicitly. A preview covers this complete bounded list. Placement admits work; release creates a proposal for independent approval. No bytes are erased.</p>
+ return <><p>Supply the exact path of every file that you intend, of any format. A preview covers this complete bounded list. Placement admits work; release creates a proposal for independent approval. No bytes are erased.</p>
   {!plan?<form onSubmit={e=>void preview(e)}><fieldset disabled={busy}>
    <label>Membership action<select value={action}onChange={e=>setAction(e.target.value)}><option value="hold">Place or refresh matter holds</option><option value="release_hold">Request release of matter holds</option></select></label>
    <label>Membership change reason<input required value={reason}maxLength={1024}onChange={e=>setReason(e.target.value)}/></label>

@@ -386,7 +386,7 @@ func (s *Store) StartStagingReclaim(ctx context.Context, i Identity, key, fp, ro
 		if _, e = tx.Exec(ctx, `INSERT INTO cratectl.jobs(tenant,sequence,task,queue,kind,payload)VALUES($1,$2,$3,'integrity','storage.staging_reclaim',$4)`, i.Tenant, sequence, task, raw); e != nil {
 			return nil, 0, e
 		}
-		return map[string]any{"job": (Job{Sequence: sequence, Task: task}).ID(), "state": "queued", "inventory": plan.Inventory, "storage_identity": plan.Root, "entries": len(plan.Entries), "preview_digest": plan.Digest, "legacy_repairs": plan.LegacyRepairs, "more": plan.More, "security_approval": false}, 202, nil
+		return map[string]any{"job": (Job{Sequence: sequence, Task: task}).ID(), "state": "queued", "reason": input.Reason, "inventory": plan.Inventory, "storage_identity": plan.Root, "entries": len(plan.Entries), "preview_digest": plan.Digest, "legacy_repairs": plan.LegacyRepairs, "more": plan.More, "security_approval": false}, 202, nil
 	})
 }
 

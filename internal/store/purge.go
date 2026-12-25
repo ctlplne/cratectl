@@ -70,6 +70,13 @@ type PurgePlan struct {
 	Purged         int            `json:"purged,omitempty"`
 }
 
+// purgeRecord is what the journal records of a purge.
+type purgeRecord struct {
+	PurgePlan
+	MaxTargets int    `json:"max_targets"`
+	Reason     string `json:"reason"`
+}
+
 // purgeRepository checks the same authority and format for manual and
 // scheduled work.
 func purgeRepository(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
@@ -123,30 +130,30 @@ func selectPurge(ctx context.Context, tx pgx.Tx, record Repository, r PurgeReque
 	return out, nil
 }
 
-// Filter before limiting so a prefix of held or recent retirements can't
-// hide an eligible path indefinitely. Return two counts and at most one
+// Filter before limiting so a prefix of held, referenced or recent retirements
+// can't hide an eligible path indefinitely. Return their counts and at most one
 // extra path to distinguish another batch from the end of the selection.
 func selectPathPurge(ctx context.Context, tx pgx.Tx, r PurgeRequest, out *PurgePlan) error {
-	const query = `WITH candidates AS (
+	query := `WITH ` + releasedEver + `,candidates AS (
  SELECT l.path,CASE WHEN (` + legacyHoldActive + `) OR ` + caseHoldActive + ` OR ` + matterHoldActive + ` THEN 'held'
+      WHEN ` + releasedFile("l") + ` THEN 'referenced'
       WHEN l.changed_at>statement_timestamp()-make_interval(secs=>$2) THEN 'recent'
       ELSE 'eligible' END AS reason
  FROM cratectl.artifact_lifecycle l
  WHERE l.repository=$1 AND l.deleted AND l.purged_at IS NULL
 )
 SELECT ARRAY(SELECT path FROM candidates WHERE reason='eligible' ORDER BY path COLLATE "C" LIMIT $3),
- count(*) FILTER(WHERE reason='held'),count(*) FILTER(WHERE reason='recent')
+ count(*) FILTER(WHERE reason='held'),count(*) FILTER(WHERE reason='referenced'),count(*) FILTER(WHERE reason='recent')
 FROM candidates`
 	var paths []string
-	var held, recent int
-	if err := tx.QueryRow(ctx, query, out.Repository, float64(r.RetiredSeconds), r.MaxTargets+1).Scan(&paths, &held, &recent); err != nil {
+	var held, referenced, recent int
+	if err := tx.QueryRow(ctx, query, out.Repository, float64(r.RetiredSeconds), r.MaxTargets+1).Scan(&paths, &held, &referenced, &recent); err != nil {
 		return err
 	}
-	if held > 0 {
-		out.Skipped["held"] = held
-	}
-	if recent > 0 {
-		out.Skipped["recent"] = recent
+	for reason, n := range map[string]int{"held": held, "referenced": referenced, "recent": recent} {
+		if n > 0 {
+			out.Skipped[reason] = n
+		}
 	}
 	if len(paths) > r.MaxTargets {
 		out.More = true
@@ -221,7 +228,7 @@ func (s *Store) PurgeRetired(ctx context.Context, i Identity, repo, key, fp stri
 		if err := applyPurgeBatch(ctx, tx, i, &out, r.Reason); err != nil {
 			return nil, 0, err
 		}
-		return out, 200, nil
+		return answered{purgeRecord{out, r.MaxTargets, r.Reason}, out}, 200, nil
 	})
 }
 

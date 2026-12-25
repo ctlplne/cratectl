@@ -250,7 +250,7 @@ func (t luaRocksRemote) rockspec(ctx context.Context, lease store.Retrieval, nam
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_transfer_failure"}
 	}
-	metadata, err := json.Marshal(store.LuaRock{Package: name, Version: version, Arch: luarock.ArchRockspec, Validated: true})
+	metadata, err := json.Marshal(store.LuaRock{Package: name, Version: version, Arch: luarock.ArchRockspec, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
@@ -298,7 +298,7 @@ func (t luaRocksRemote) rock(ctx context.Context, lease store.Retrieval, name, v
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_archive_invalid"}
 	}
-	metadata, err := json.Marshal(store.LuaRock{Package: name, Version: version, Arch: arch, Validated: true, Rockspec: rockspec.Digest})
+	metadata, err := json.Marshal(store.LuaRock{Package: name, Version: version, Arch: arch, Validated: true, Rockspec: rockspec.Digest}, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
@@ -345,7 +345,7 @@ func (t luaRocksRemote) signature(ctx context.Context, lease store.Retrieval, na
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_transfer_failure"}
 	}
-	metadata, err := json.Marshal(store.LuaRockSignature{Package: name, Version: version, Arch: arch, Signs: signed.Digest, KeyID: keyID, Validated: true})
+	metadata, err := json.Marshal(store.LuaRockSignature{Package: name, Version: version, Arch: arch, Signs: signed.Digest, KeyID: keyID, Validated: true}, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}

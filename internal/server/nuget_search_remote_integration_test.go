@@ -146,7 +146,7 @@ func TestNuGetSearchThroughProxiesAndGroups(t *testing.T) {
 			ID string `json:"@id"`
 		} `json:"resources"`
 	}
-	if w := nugetHTTP(t, s, token, "GET", "/nuget/"+proxy+"/index.json", nil, ""); json.Unmarshal(w.Body.Bytes(), &service) != nil || len(service.Resources) != 3 ||
+	if w := nugetHTTP(t, s, token, "GET", "/nuget/"+proxy+"/index.json", nil, ""); json.Unmarshal(w.Body.Bytes(), &service) != nil || len(service.Resources) != 4 ||
 		service.Resources[2].ID != s.PublicURL+"/nuget/"+proxy+"/query" {
 		t.Fatal("the proxy did not advertise its search", w.Body.String())
 	}

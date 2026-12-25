@@ -34,7 +34,8 @@ func (s *Store) SetDirectory(ctx context.Context, i Identity, d DirectorySetting
  ON CONFLICT(tenant) DO UPDATE SET config=excluded.config,enabled=excluded.enabled,revision=cratectl.ldap_directories.revision+1 RETURNING revision`, i.Tenant, raw, d.Enabled).Scan(&d.Revision); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"url": d.Config.URL, "enabled": d.Enabled, "revision": d.Revision, "role_mappings": d.Config.RoleMappings}, 200, nil
+		// The journal keeps the whole configuration. It holds no password.
+		return d, 200, nil
 	})
 	return d, err
 }

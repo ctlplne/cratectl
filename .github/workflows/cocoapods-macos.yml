@@ -24,7 +24,7 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
     name: Stock CocoaPods and real PostgreSQL (darwin-arm64)
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 80
     concurrency:
       group: cratectl-cocoapods-macos-${{ github.ref }}-${{ github.sha }}
       cancel-in-progress: false
@@ -62,4 +62,22 @@ jobs:
           status=0
           go test -p=1 -count=1 -timeout=10m -tags=integration -run '^(TestSwiftSurviveDaemonRestartAndInterruptedPublication|TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage)$' -json ./internal/server > .private/swift-registry-tests.json || status=$?
           python3 scripts/ci/go_test_outcomes.py .private/swift-registry-tests.json TestSwift
+          exit "$status"
+      - uses: actions/setup-dotnet@v6
+        if: ${{ !cancelled() }}
+        with:
+          global-json-file: global.json
+      - name: Prepare the stock clients of the installation and restart journeys
+        # These run after a failure above, for their own evidence; the job still fails.
+        if: ${{ !cancelled() }}
+        run: bash scripts/ci/macos_clients.sh
+      - name: Blank installation with trusted TLS on macOS
+        if: ${{ !cancelled() }}
+        run: python3 scripts/conformance_installation.py --require-clean-build
+      - name: Restarts and stock clients on macOS
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          go test -p=1 -count=1 -timeout=25m -tags=integration -run "$(python3 scripts/ci/campaign_contract.py macos-journeys)" -json ./internal/server > .private/macos-client-tests.json || status=$?
+          python3 scripts/ci/go_test_outcomes.py .private/macos-client-tests.json Test
           exit "$status"

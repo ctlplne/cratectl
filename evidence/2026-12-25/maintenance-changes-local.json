@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16 and versitygw 1.12.0",
+ "question": "Whether every change that takes an Idempotency-Key is made once, whatever happened since, and whether its journal record says what was changed, where and why.",
+ "first_failures": {
+  "tiering and bucket repair": "The repeated requests answered 200 without Idempotent-Replayed. The handlers listed and moved local copies, or repaired bucket copies, before they looked for the key.",
+  "schedules": "PUT /api/v1/maintenance/tier-schedule and cas-reclamation-schedule answered 200 to a reader who had sent them as an administrator.",
+  "records": "repository.lifecycle.changed, artifact.lifecycle.changed, artifact.hold_case.changed, repository.configuration.changed, repository.retention.requested, pending and succeeded, and the purges of schedules had no repository at the top of their data. The records of purges, reclamations and configurations had no reason."
+ },
+ "tests": {
+  "TestEveryMaintenanceChangeCanBeRepeated": "47 changes of 45 operations were made once each: repositories, grants, decisions, yanks, a proxy's cache and source, retirement, holds, a matter with an approved and a withdrawn release, retention, purges, repairs, credentials, webhooks, queues, jobs, sweeps, inventories, reclamations, tiers and exports of Go modules. Every repeated request got the first answer through another server, also after all the others. Tokens were not given again. The records held the values that the requests set.",
+  "TestEveryManagementChangeCanBeRepeated": "37 more changes, as before.",
+  "the journal check of internal/testdb": "At the end of an integration test every record about a repository must name it."
+ },
+ "coverage": "The three tests of repeated requests name every operation of api/openapi.yaml that takes a key, except the review of a legacy checksum incident, which has a test of its own. Nine operations change nothing or carry an identity of their own.",
+ "limits": [
+  "Native Linux CI has not run this."
+ ]
+}

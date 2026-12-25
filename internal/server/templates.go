@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
@@ -55,6 +56,11 @@ func (s *Server) repositoryTemplates(w http.ResponseWriter, r *http.Request, i s
 			fail(w, 400, "invalid_template", "Send {\"definition\": {format, mode, access, require_review, settings}, \"labels\": {...}, \"access\": {\"grants\": [{actor, read, write}], \"owners\": [...]}} without a name.")
 			return true
 		}
+		// The rest depends on how this server is configured, which a repeated
+		// request does not.
+		if i.Role == "admin" && s.repeated(w, r, i) {
+			return true
+		}
 		if s.adapters[body.Definition.Format] == nil {
 			fail(w, 400, "invalid_template", "Choose a supported repository format.")
 			return true
@@ -80,18 +86,12 @@ func (s *Server) repositoryTemplates(w http.ResponseWriter, r *http.Request, i s
 			fail(w, 400, "invalid_template", "Send a valid repository definition without a name, bounded labels, and up to 64 grants (each to a distinct actor, with read, and write only with read) and 32 distinct owners.")
 			return true
 		}
-		t, err := s.DB.SetRepositoryTemplate(r.Context(), i, template)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, http.StatusOK, t)
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.SetRepositoryTemplate(ctx, i, template)
+			return err
+		})
 	case http.MethodDelete:
-		if err := s.DB.DeleteRepositoryTemplate(r.Context(), i, name); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"name": name, "deleted": true})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.DeleteRepositoryTemplate(ctx, i, name) })
 	default:
 		fail(w, 405, "method_not_allowed", "Read with GET, replace with PUT, remove with DELETE.")
 	}

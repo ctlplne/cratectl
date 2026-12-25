@@ -51,7 +51,8 @@ A passkey signs in as the account that registered it, with that credential's
 role, for at most its `max_session_seconds` (default 8 hours). Each
 challenge is accepted once. An authenticator whose signature counter goes
 backwards is refused, and so is a SCIM-deactivated or downgraded account.
-Remove a passkey under **Passkeys** or with
+An administrator sees every account's passkeys there, 100 on a page, ordered by
+account. Remove a passkey under **Passkeys** or with
 `DELETE /api/v1/passkeys/{id}`. Sessions it already opened continue: end them
 as below.
 

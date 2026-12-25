@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # Fetch the stock clients that the editor and agent plugin journeys drive:
-# VSCodium, vsce, IntelliJ IDEA Community and the JFrog CLI. Each archive is
+# VSCodium, vsce, IntelliJ IDEA Community, the JFrog CLI and Codex. Each archive is
 # checked against the SHA-256 its publisher lists before it is unpacked. vsce
 # comes from its lockfile without package scripts or optional binaries.
 if test "${GITHUB_ACTIONS:-}" != true || test "${RUNNER_ENVIRONMENT:-}" != github-hosted; then
@@ -21,6 +21,8 @@ case "$architecture" in
     idea_archive=ideaIC-2025.2.6.6.tar.gz
     idea_sha=9960135b67e0f03d3260af4a5ac99e8929f29d5dfef56b2438e3ba3655e52504
     jf_sha=7d9fcfd1d21d779cf18e96a0ae97706c6d15808ff79a8fa1b91f046d0fd419ca
+    codex_name=codex-x86_64-unknown-linux-musl
+    codex_sha=5e71d014a798f154f0bf569f7b3b580b6506ddc3981fadbe8c7947c9bb8ea008
     ;;
   arm64)
     codium_arch=arm64
@@ -28,6 +30,8 @@ case "$architecture" in
     idea_archive=ideaIC-2025.2.6.6-aarch64.tar.gz
     idea_sha=9fa1fd27d2a3d18a19c75f982d1646640bdb397b9613363a1db75d6a22fe4897
     jf_sha=1858ad5e2acfcaecb5da5b5f623cd667b85cce33b59181d60384dc5f42908351
+    codex_name=codex-aarch64-unknown-linux-musl
+    codex_sha=4ed8e88d543f90fb5d695303f739f3ec50a515cf1d8cf04f6c24e3d5c9b7409c
     ;;
   *) printf 'Unsupported CI architecture: %s\n' "$architecture" >&2; exit 1 ;;
 esac
@@ -65,6 +69,13 @@ rm "$clients/$idea_archive"
 fetch "$clients/jf" "https://releases.jfrog.io/artifactory/jfrog-cli/v2-jf/2.121.0/jfrog-cli-linux-$architecture/jf" "$jf_sha" 90000000
 chmod 700 "$clients/jf"
 
+# The Codex archive holds one program, which is named after its platform.
+fetch "$clients/codex.tar.gz" "https://github.com/openai/codex/releases/download/rust-v0.180.0/$codex_name.tar.gz" "$codex_sha" 200000000
+tar -xzf "$clients/codex.tar.gz" -C "$clients" --no-same-owner "$codex_name"
+mv "$clients/$codex_name" "$clients/codex-cli"
+chmod 700 "$clients/codex-cli"
+rm "$clients/codex.tar.gz"
+
 mkdir "$clients/vsce"
 cp "$root/scripts/ci/vsce/package.json" "$root/scripts/ci/vsce/package-lock.json" "$clients/vsce/"
 NPM_CONFIG_USERCONFIG=/dev/null npm ci --prefix "$clients/vsce" --ignore-scripts --omit=optional --no-audit --no-fund
@@ -74,6 +85,7 @@ NPM_CONFIG_USERCONFIG=/dev/null npm ci --prefix "$clients/vsce" --ignore-scripts
   printf 'CRATECTL_VSCE=%s\n' "$clients/vsce/node_modules/.bin/vsce"
   printf 'CRATECTL_IDEA_HOME=%s\n' "$clients/idea"
   printf 'CRATECTL_JFROG=%s\n' "$clients/jf"
+  printf 'CRATECTL_CODEX=%s\n' "$clients/codex-cli"
 } >> "$GITHUB_ENV"
 
 # Name every client's release once, for the log that the campaign retains.
@@ -83,3 +95,5 @@ printf 'PASS: VSCodium %s\n' "$("$clients/codium/bin/codium" --user-data-dir "$s
 printf 'PASS: vsce %s\n' "$("$clients/vsce/node_modules/.bin/vsce" --version)"
 printf 'PASS: IntelliJ %s\n' "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["productCode"], d["version"], d["buildNumber"])' "$clients/idea/product-info.json")"
 printf 'PASS: %s\n' "$(JFROG_CLI_HOME_DIR="$scratch/jf" JFROG_CLI_REPORT_USAGE=false JFROG_CLI_AVOID_NEW_VERSION_WARNING=true "$clients/jf" --version)"
+mkdir "$scratch/codex"
+printf 'PASS: %s\n' "$(HOME="$scratch" CODEX_HOME="$scratch/codex" "$clients/codex-cli" --version 2>/dev/null)"

@@ -548,7 +548,7 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 	// A version's first publication orders it among its package's versions,
 	// counting retired files so that retiring part of a version never makes
 	// it newer; only versions with a current file count.
-	rows, e := tx.Query(ctx, `SELECT path,digest,size,created_at,validated,version_last,version_used,version_held,dense_rank() OVER(PARTITION BY unit_key ORDER BY version_first DESC,unit_version DESC) FROM (SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+` AS validated,`+units.key+` AS unit_key,`+units.versionOf()+` AS unit_version,min(a.created_at) OVER versions AS version_first,max(a.created_at) OVER versions AS version_last,max(d.last_at) OVER versions AS version_used,bool_or(`+retentionHeld+`) OVER versions AS version_held,`+retentionRetired+` AS retired FROM cratectl.artifacts a LEFT JOIN cratectl.artifact_downloads d ON (d.tenant,d.repository,d.path)=(a.tenant,a.repository,a.path) WHERE a.repository=$1 AND `+units.where+` WINDOW versions AS(PARTITION BY `+units.key+`,`+units.versionOf()+`)) v WHERE NOT retired ORDER BY path LIMIT $2`, repo, budget+1)
+	rows, e := tx.Query(ctx, `WITH `+releasedNow+` SELECT path,digest,size,created_at,validated,version_last,version_used,version_held,version_released,dense_rank() OVER(PARTITION BY unit_key ORDER BY version_first DESC,unit_version DESC) FROM (SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+` AS validated,`+units.key+` AS unit_key,`+units.versionOf()+` AS unit_version,min(a.created_at) OVER versions AS version_first,max(a.created_at) OVER versions AS version_last,max(d.last_at) OVER versions AS version_used,bool_or(`+retentionHeld+`) OVER versions AS version_held,bool_or(`+releasedFile("a")+`) OVER versions AS version_released,`+retentionRetired+` AS retired FROM cratectl.artifacts a LEFT JOIN cratectl.artifact_downloads d ON (d.tenant,d.repository,d.path)=(a.tenant,a.repository,a.path) WHERE a.repository=$1 AND `+units.where+` WINDOW versions AS(PARTITION BY `+units.key+`,`+units.versionOf()+`)) v WHERE NOT retired ORDER BY path LIMIT $2`, repo, budget+1)
 	if e != nil {
 		return out, e
 	}
@@ -559,13 +559,14 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		rank      int64
 		// used is the last download of any file of the version.
 		used *time.Time
-		// held is true if a hold protects any file of the version.
-		held bool
+		// held is true if a hold protects any file of the version, and released
+		// if a release needs one.
+		held, released bool
 	}
 	candidates := []candidate{}
 	for rows.Next() {
 		var c candidate
-		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.last, &c.used, &c.held, &c.rank); e != nil {
+		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.last, &c.used, &c.held, &c.released, &c.rank); e != nil {
 			rows.Close()
 			return out, e
 		}
@@ -612,6 +613,8 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		item.Status = retentionStatus(out.Policy, preview, c.last, c.rank, c.validated, used, out.EvaluatedAt)
 		if item.Status == "eligible" && c.held {
 			item.Status = "held"
+		} else if item.Status == "eligible" && c.released {
+			item.Status = "referenced"
 		}
 		if item.Status == "eligible" && record.Format == NixFormat {
 			referenced, e := nixReferencedInTx(ctx, tx, repo, item.Path)
@@ -709,5 +712,5 @@ func admitRetention(ctx context.Context, tx pgx.Tx, i Identity, out RetentionPla
 			return nil, e
 		}
 	}
-	return map[string]any{"job": id, "plan": summary, "bytes_reclaimed": 0}, nil
+	return map[string]any{"job": id, "repository": out.Policy.Repository, "plan": summary, "bytes_reclaimed": 0}, nil
 }

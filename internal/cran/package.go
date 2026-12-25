@@ -106,16 +106,18 @@ func (p Package) ValidFor(c Coordinate) bool {
 }
 
 // IndexEntry writes only validated DESCRIPTION fields. Compatibility metadata
-// is derived from the original source artifact rather than supplied by it.
-func (p Package) IndexEntry(md5, digest string) string {
+// is derived from the original source artifact rather than supplied by it. A
+// proxy that reads this index needs the SHA-256. A pinned entry names it in the
+// address of the file too.
+func (p Package) IndexEntry(md5, digest string, pinned bool) string {
 	var output strings.Builder
 	for _, field := range indexFields {
 		if value, ok := p[field]; ok {
 			output.WriteString(field + ": " + value + "\n")
 		}
 	}
-	output.WriteString("MD5sum: " + md5 + "\n")
-	if digest != "" {
+	output.WriteString("MD5sum: " + md5 + "\nSHA256sum: " + digest + "\n")
+	if pinned {
 		output.WriteString("Path: " + DigestDirectory + digest + "\n")
 	}
 	output.WriteByte('\n')

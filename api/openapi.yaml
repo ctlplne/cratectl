@@ -32,6 +32,12 @@ components:
       name: Idempotency-Key
       required: true
       schema: {type: string, minLength: 8, maxLength: 128}
+    OptionalIdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: false
+      description: "A request that is repeated with its key and the same bytes gets the first answer, with Idempotent-Replayed: true, and changes nothing. The key is yours alone; with another request it gets 409 idempotency_key_reused."
+      schema: {type: string, minLength: 8, maxLength: 128}
     Repository:
       in: path
       name: repository
@@ -53,6 +59,16 @@ components:
       schema: {type: string, maxLength: 256}
       description: Literal case-insensitive substring search, at most 256 UTF-8 bytes without control characters. Repositories match name/format/mode; references match path/digest. Searches cover all authorized pages.
   schemas:
+    GoRequirementRequest:
+      type: object
+      additionalProperties: false
+      required: [repository, expected_source_revision, main_go_mod, lifetime_seconds, max_artifact_bytes]
+      properties:
+        repository: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
+        expected_source_revision: {type: integer, format: int64, minimum: 0}
+        main_go_mod: {type: string, description: The project's complete go.mod.}
+        lifetime_seconds: {type: integer, minimum: 60, maximum: 3600}
+        max_artifact_bytes: {type: integer, format: int64, minimum: 1, maximum: 68719476736}
     HoldMatter:
       type: object
       required: [name, revision, state, title, reason, actor, created_sequence, change_sequence, changed_at]
@@ -354,6 +370,7 @@ components:
 paths:
   /api/v1/go/checksum/legacy-incidents:
     get:
+      operationId: listLegacyChecksumIncidents
       summary: List retained unattributed checksum incidents
       description: Current tenant administrator required. An old fork label without matching original failure/key-block evidence has unknown historical key attribution. These immutable tenant-wide incidents require an explicit external trust review per incident and exact key. The label is not authenticated fork proof. Bound queries to 8192 bytes and one canonical value per documented field. No package admission follows from inspection or review.
       parameters:
@@ -379,6 +396,7 @@ paths:
         required: true
         schema: {type: integer, format: int64, minimum: 1}
     get:
+      operationId: readLegacyChecksumIncident
       summary: Inspect original unattributed incident context
       description: Current tenant administrator required. Returns original journal payload and previous/current hash with incident sequence/hash; payload is limited to 64 KiB. No query is accepted. The local hash link is checked but an independently trusted journal/export anchor is still required for attribution. The original label remains unattributed. Historical source removal does not hide this context. Responses are private and no-store.
       responses:
@@ -396,6 +414,7 @@ paths:
         required: true
         schema: {type: integer, format: int64, minimum: 1}
     get:
+      operationId: readLegacyChecksumReview
       summary: Read an immutable historical external trust review
       description: Current tenant administrator required. Supply exactly one key_digest query. Returns the original review and retained public verifier/signed checkpoint even after source changes or repository removal. A receipt describes a historical decision and never reports current key usability or package admission.
       parameters:
@@ -410,6 +429,7 @@ paths:
         '403': {description: Current tenant administrator required}
         '404': {description: This incident/key review does not exist in this tenant}
     post:
+      operationId: reviewLegacyChecksumIncident
       summary: Preview or record explicit external trust despite unknown old attribution
       description: Current tenant administrator and active repository read authorization required. Preview is read-only. Apply requires dry_run false and explicit accept_unattributed_history true; exact current source/key/checkpoint and original incident hash must match. Refuses authenticated blocked keys. Records an immutable incident/key disposition with external review digest/reason/actor and synchronous journal/idempotency receipt in one tenant transaction independent of ordinary queues. It never clears a true fork or resets checkpoints or approves package bytes. Other incidents continue to require review. Exact replay returns the original receipt under current credentials and administrator/repository authorization; it cannot undo a future fork. No query is accepted. JSON is at most 64 KiB; duplicate/unknown/case-alias/missing/null binding fields are refused.
       parameters:
@@ -449,6 +469,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: readGoChecksumState
       summary: Inspect the retained checksum checkpoint and authenticated key block
       description: Current repository read authorization required. Supply the exact observed source revision. Inspection remains available for suspended or removed records and grants no package admission. A false blocked value means no authenticated fork is recorded; it is not an authority health or recent-contact verdict. The response omits the observing repository and module coordinates of any tenant-wide key block.
       parameters:
@@ -468,6 +489,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: listGoChecksumFailures
       summary: Page retained checksum failure summaries
       description: Current tenant administrator and repository authorization required. Returns at most 100 fixed-size summaries in increasing tenant journal sequence with one lookahead. Raw upstream bodies and signed pins are excluded. Follow next_after only while more is true; restart after zero for earlier observations. Historical source epochs and inactive repository records remain inspectable. Original prototype failures without retained observations are not reconstructed or resolved by this page. All queries are bounded to 8192 bytes with one canonical value per documented field.
       parameters:
@@ -488,6 +510,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: readGoChecksumFailureEvidence
       summary: Download exact original retained failure evidence
       description: Current tenant administrator and repository authorization required. Select the exact historical ZIP root/source/generation from failure history. Original upstream bytes can be sensitive. Returns an attachment with private no-store caching and the exact canonical bytes without an added newline. X-Cratectl-Evidence-SHA256 identifies these bytes; separately trusted journal or export manifest attribution and a separately trusted public key are still needed for independent verification. The offline cratectl go-checksum-verify command returns success only for an authenticated fork and never grants package admission. Query length is at most 8192 bytes; unknown and repeated fields fail.
       parameters:
@@ -521,6 +544,7 @@ paths:
         '409': {description: Retained bytes fail their stored digest or repository is not a Go proxy}
   /api/v1/hold-matters:
     get:
+      operationId: listHoldMatters
       summary: Discover tenant-wide cross-reference preservation matters
       description: Current tenant administrator required. Live bounded pages use literal search across name/title/state/reason. Unknown or repeated query parameters fail. Every matter remains independent of per-reference cases and the legacy hold slot.
       parameters:
@@ -537,6 +561,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/MatterName'}
     get:
+      operationId: readHoldMatter
       summary: Read current matter metadata
       responses:
         '200':
@@ -549,6 +574,7 @@ paths:
         '403': {description: Current tenant administrator required}
         '404': {description: Matter not found in this tenant}
     put:
+      operationId: setHoldMatter
       summary: Create or change matter metadata under its exact revision
       description: Zero revision creates an open matter. Closing requires every membership released and no pending proposal or live job. Editing metadata fences prior previews and jobs. Dry-run writes nothing. Applied metadata plus journal plus outbox plus idempotent response commit together.
       parameters:
@@ -573,6 +599,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/MatterName'}
     get:
+      operationId: listHoldMatterMembers
       summary: Read matter membership including retained and deleted references
       parameters:
         - {$ref: '#/components/parameters/MatterLimit'}
@@ -595,8 +622,9 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/MatterName'}
     post:
+      operationId: previewHoldMatterOperation
       summary: Resolve a complete bounded immutable membership manifest without writing state
-      description: Canonical OCI references only. Sorted duplicate-free explicit targets resolve to current digest and revisions. The complete response including digest must fit the metadata budget. No truncated preview is admitted. The original current administrator credential must submit the exact plan within fifteen minutes.
+      description: Takes stored files of any format. Sorted duplicate-free explicit targets resolve to current digest and revisions. The complete response including digest must fit the metadata budget. No truncated preview is admitted. The original current administrator credential must submit the exact plan within fifteen minutes.
       requestBody:
         required: true
         content:
@@ -618,6 +646,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/MatterName'}
     get:
+      operationId: listHoldMatterOperations
       summary: Read immutable operation summaries and their current review state
       parameters:
         - {$ref: '#/components/parameters/MatterLimit'}
@@ -630,6 +659,7 @@ paths:
         '404': {description: Matter not found}
         '503': {description: Page byte budget or database failure}
     post:
+      operationId: startHoldMatterOperation
       summary: Admit the exact preview as placement work or an independently reviewed release proposal
       description: Echo the full preview unchanged. Current state and complete plan bytes are rechecked under the tenant lock. Placement admits a maintenance job; release stays awaiting_approval with no release job. Immutable plan and targets plus journal plus applicable job/outbox plus idempotent response commit together. New members outside this manifest remain protected.
       parameters:
@@ -656,6 +686,7 @@ paths:
       - {$ref: '#/components/parameters/MatterName'}
       - {$ref: '#/components/parameters/MatterSequence'}
     get:
+      operationId: readHoldMatterOperation
       summary: Read actual durable progress and job state for one operation
       description: Processed targets include changed or already released skips. all_targets_processed requires the complete manifest observed and job succeeded; it does not mean every target was changed. The operation review state approved is separate from actual job completion.
       responses:
@@ -669,6 +700,7 @@ paths:
       - {$ref: '#/components/parameters/MatterName'}
       - {$ref: '#/components/parameters/MatterSequence'}
     get:
+      operationId: listHoldMatterOperationItems
       summary: Inspect every immutable target and its once-only observed outcome
       parameters:
         - {$ref: '#/components/parameters/MatterLimit'}
@@ -685,6 +717,7 @@ paths:
       - {$ref: '#/components/parameters/MatterName'}
       - {$ref: '#/components/parameters/MatterSequence'}
     post:
+      operationId: approveHoldMatterOperation
       summary: Approve an exact release proposal as a different current administrator
       description: The requester actor cannot approve with another token. Both original requester and approver must remain current through every worker effect. Approval plus immutable job binding plus journal/outbox plus idempotent response commit together. Retry never substitutes the administrator operating job controls. Recover revoked or expired intent through a fresh preview and independently reviewed proposal for remaining targets.
       parameters:
@@ -707,6 +740,7 @@ paths:
       - {$ref: '#/components/parameters/MatterName'}
       - {$ref: '#/components/parameters/MatterSequence'}
     post:
+      operationId: cancelHoldMatterOperation
       summary: Cancel a still-pending release proposal under its exact revision and digest
       description: Any current tenant administrator can cancel stranded pending approval without taking over its authority. Use ordinary job cancellation after admission; committed effects remain and unobserved targets stop when cancellation is observed.
       parameters:
@@ -728,6 +762,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/MatterName'}
     get:
+      operationId: listHoldMatterHistory
       summary: Read original immutable matter events in journal order
       parameters:
         - {$ref: '#/components/parameters/MatterLimit'}
@@ -741,8 +776,9 @@ paths:
         '503': {description: Page byte budget or database failure}
   /api/v1/hold-cases:
     get:
+      operationId: listHoldCases
       summary: Discover independent hold cases as a current tenant administrator
-      description: Live bounded pages include canonical OCI references in retained repositories. Each case has its own revision and expiry. Status applies to that case only. Releasing it never changes another case or the legacy hold slot. Creation sequence gives a stable order while concurrent changes and expiry can change filter membership. Unknown and repeated parameters fail.
+      description: Live bounded pages include held files of every format, also in suspended and removed repositories. Each case has its own revision and expiry. Status applies to that case only. Releasing it never changes another case or the legacy hold slot. Creation sequence gives a stable order while concurrent changes and expiry can change filter membership. Unknown and repeated parameters fail.
       parameters:
         - in: query
           name: state
@@ -775,6 +811,7 @@ paths:
         required: true
         schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
     get:
+      operationId: readHoldCase
       summary: Read one independent case or revision zero for a new case
       parameters:
         - in: query
@@ -793,6 +830,7 @@ paths:
         '404': {description: Canonical reference or repository not found}
         '409': {description: Invalid name or noncanonical reference}
     put:
+      operationId: setHoldCase
       summary: Preview or apply a case-specific preservation decision
       description: Expected revision belongs only to this case. Placement updates or reopens that case; release retains its reason and expiry and affects no other protection. Every applied change also advances the common lifecycle revision to invalidate earlier destructive previews. Current administrator authority applies even to exact idempotent replay. Effect plus journal plus job intent plus idempotency response commit together. Dry-run changes no state. Suspended or removed repositories remain fenced from serving.
       parameters:
@@ -826,6 +864,7 @@ paths:
         required: true
         schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
     get:
+      operationId: listHoldCaseHistory
       summary: Read original immutable changes for one named reference case
       description: Returns actual journal snapshots ordered by event sequence. Expiry invents no release event. The case snapshot and aggregate state retain their original meaning; filtered event hashes identify receipts in the complete audit export.
       parameters:
@@ -846,6 +885,7 @@ paths:
         '503': {description: "Byte budget, schema or database failure; no partial record returned"}
   /api/v1/session:
     get:
+      operationId: readSession
       summary: Read current authenticated tenant identity and supported native adapters
       responses:
         '200':
@@ -865,6 +905,7 @@ paths:
   /api/v1/repositories:
     get:
       operationId: listRepositories
+      description: "The repositories that the caller may read, in pages, with filters."
       parameters:
         - {$ref: '#/components/parameters/ListLimit'}
         - {$ref: '#/components/parameters/ListCursor'}
@@ -879,6 +920,7 @@ paths:
         '401': {description: "Missing, revoked or expired service credential."}
     post:
       operationId: createRepository
+      description: "Creates a hosted repository, a proxy of another registry or a group of repositories, from the settings sent or from a template. Tenant administrators only."
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -896,7 +938,7 @@ paths:
                 access: {type: string, enum: [tenant, restricted], default: tenant}
                 settings:
                   type: object
-                  description: Proxy and group implementations exist for generic, Maven, npm, PyPI, OCI and sparse Cargo. Agent Plugins support hosted repositories and ordered groups of hosted members. Reserve api for discovery. A namespace owner key is a lowercase plugin name followed by a slash. VS Code extension galleries accept universal VSIX uploads in hosted repositories and support ordered groups of hosted members. Use lowercase publisher.name followed by a slash for an extension namespace owner. JetBrains supports hosted repositories, read-only proxies of SHA-256-pinned custom galleries and ordered groups of hosted members. Use the directory containing updatePlugins.xml as the HTTPS upstream. A JetBrains namespace owner key is a plugin ID followed by a slash. The versioned configuration endpoint replaces the complete source settings. Cargo proxy settings always enforce the sparse index SHA-256. An upstream Cargo token uses the cargo-token authentication scheme.
+                  description: "What a proxy reads from, what a group is made of and options of single formats. The guide of each format says which it has; proxy-and-group.md describes what they share. The configuration endpoint replaces these settings as a whole. A key of namespace_owners is a package name, or a prefix of names that ends with a slash: an editor extension as publisher.name/, a JetBrains plugin ID or an agent plugin with a slash after it. A JetBrains proxy's upstream is the directory that holds updatePlugins.xml. An upstream Cargo token uses the cargo-token scheme."
                   properties:
                     upstream:
                       type: object
@@ -1020,6 +1062,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: listArtifacts
+      description: "The files of a repository in pages, with a search in their paths. Readers of the repository."
       parameters:
         - {$ref: '#/components/parameters/ListLimit'}
         - {$ref: '#/components/parameters/ListCursor'}
@@ -1043,6 +1086,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: inspectRepository
+      description: "One repository with its format, mode, access and settings. Readers of the repository; only administrators see where a proxy or group reads from."
       responses:
         '200': {description: Current authorized repository; source settings excluded for nonadministrators.}
         '403': {description: Current repository grant denied.}
@@ -1052,6 +1096,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: inspectArtifactReference
+      description: "One file of the repository with its digest, size, decision, state and metadata. Readers of the repository."
       parameters:
         - in: query
           name: path
@@ -1098,6 +1143,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: readReplicationContent
+      description: "The bytes of one entry of the repository, as a replica reads them. Readers of the repository."
       parameters:
         - {in: query, name: path, required: true, schema: {type: string, maxLength: 2048}}
       responses:
@@ -1113,6 +1159,7 @@ paths:
       operationId: runReplication
       description: "Runs one bounded pull pass of a replica (ADR 0109): at most 20 feed pages or 1 GiB, resuming from the committed cursor. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {in: query, name: pages, schema: {type: integer, minimum: 1, maximum: 20, default: 20}}
         - {in: query, name: page_size, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
       responses:
@@ -1127,6 +1174,8 @@ paths:
     post:
       operationId: pushReplication
       description: "Pushes one bounded run of a source repository's feed to its push replica (ADR 0109). Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '200': {description: "Completion, cursor, outcome counts, bytes sent and any failure code; target refusals are prefixed target_."}
         '403': {description: An administrator credential is required.}
@@ -1136,7 +1185,12 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     post:
       operationId: ingestReplication
-      description: "A push source's calls to a push replica: begin a leased pass, submit the page after the cursor, advance once every needed path is held, send an ordered page of npm dist-tags or OCI tags after a complete entry pass (tag_page, tag_after, tags, more), or end. Administrators of the replica only."
+      description: "A push source's calls to a push replica: begin a leased pass, submit the page after the cursor, advance once every needed path is held, send an ordered page of npm dist-tags or OCI tags after a complete entry pass (tag_page, tag_after, tags, more), or end. The lease token and the cursor tell a repeated call from a new one. Administrators of the replica only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {token: {type: string}, begin: {type: boolean}, advance: {type: boolean}, end: {type: boolean}, failure: {type: string}, after: {type: string}, source: {type: string}, entries: {type: array, items: {type: object}}, more: {type: boolean}, tag_page: {type: boolean}, tag_after: {type: object}, tags: {type: array, items: {type: object}}}}
       responses:
         '200': {description: "Lease token, generation and cursor; for a page, the paths whose bytes the replica needs."}
         '400': {description: Invalid ingest call.}
@@ -1148,13 +1202,239 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     put:
       operationId: ingestReplicationContent
+      description: "Sends the bytes of one entry of a page that ingestReplication accepted. The source's credential, with write access to the repository."
       parameters:
         - {in: query, name: token, required: true, schema: {type: string, maxLength: 128}}
         - {in: query, name: path, required: true, schema: {type: string, maxLength: 2048}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
       responses:
         '200': {description: The bytes verified against the pending entry and committed.}
         '409': {description: "The path is not needed by the pending page, or the lease ended."}
         '422': {description: The bytes do not match the entry's digest and size.}
+  /api/v1/openapi.yaml:
+    get:
+      operationId: readAPIDescription
+      description: "This description, as the running version has it. The server serves no management operation that is missing from it."
+      responses:
+        '200': {description: The OpenAPI document as YAML.}
+  /api/v1/repositories/{repository}/purges:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: purgeRetiredContent
+      description: "Previews (dry_run) or applies the purge of content that was retired at least retired_seconds ago (ADR 0156). An apply names the preview's digest and needs an Idempotency-Key. Held content stays, and a tombstone remains. Administrators only; hosted repositories."
+      parameters:
+        - {in: header, name: Idempotency-Key, required: false, schema: {type: string, minLength: 8, maxLength: 128}, description: Required to apply.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [retired_seconds, max_targets, reason], properties: {retired_seconds: {type: integer, minimum: 3600, maximum: 315360000}, max_targets: {type: integer, minimum: 1, maximum: 1000}, reason: {type: string, minLength: 1, maxLength: 1024}, dry_run: {type: boolean}, preview_digest: {type: string, pattern: '^[a-f0-9]{64}$'}}}
+      responses:
+        '200': {description: "The exact selection: repository, items, skipped counts (held, referenced by an image index or a release, recent and others), more, digest and, once applied, purged."}
+        '400': {description: Invalid request or a missing key.}
+        '409': {description: "The retired content changed since the preview (purge_changed)."}
+  /api/v1/repositories/{repository}/purge-schedule:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readPurgeSchedule
+      description: "A repository's purge schedule and its last run (ADR 0165). Administrators only."
+      responses:
+        '200': {description: "Settings, revision, authorized_actor, next_due_at, last_run_at, last_purged and last_error."}
+    put:
+      operationId: setPurgeSchedule
+      description: "Replaces the schedule at its expected revision, 0 for the first. An enabled one runs in the worker with the authority of the administrator who set it, who must consent with authorize_future_purges."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [interval_seconds, retired_seconds, max_targets, reason, enabled, authorize_future_purges, expected_revision], properties: {interval_seconds: {type: integer, minimum: 3600, maximum: 31536000}, retired_seconds: {type: integer, minimum: 3600}, max_targets: {type: integer, minimum: 1, maximum: 1000}, reason: {type: string, minLength: 1, maxLength: 1024}, enabled: {type: boolean}, authorize_future_purges: {type: boolean}, run_immediately: {type: boolean}, expected_revision: {type: integer, minimum: 0}}}
+      responses:
+        '200': {description: The stored schedule.}
+        '409': {description: "The schedule changed since it was read (purge_schedule_changed)."}
+  /api/v1/maintenance/cas-reclamation-schedule:
+    get:
+      operationId: readReclamationSchedule
+      description: "The tenant's schedule for reclaiming stored bytes that nothing refers to, and the state of its run (ADR 0170). Administrators only."
+      responses:
+        '200': {description: "Settings, revision, authorized_actor, next_due_at, phase, jobs, last_run_at, last_reclaimed and last_error."}
+    put:
+      operationId: setReclamationSchedule
+      description: "Replaces the schedule at its expected revision, 0 for the first. An enabled one runs in the worker with the authority of the administrator who set it, who must consent with authorize_future_reclamation."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [interval_seconds, page_size, reason, enabled, authorize_future_reclamation, expected_revision], properties: {interval_seconds: {type: integer, minimum: 3600, maximum: 31536000}, page_size: {type: integer, minimum: 1, maximum: 1000}, reason: {type: string, minLength: 1, maxLength: 1024}, enabled: {type: boolean}, authorize_future_reclamation: {type: boolean}, run_immediately: {type: boolean}, expected_revision: {type: integer, minimum: 0}}}
+      responses:
+        '200': {description: The stored schedule.}
+        '409': {description: "The schedule changed since it was read (cas_reclamation_schedule_changed)."}
+  /api/v1/maintenance/tier-schedule:
+    get:
+      operationId: readTierSchedule
+      description: "The tenant's schedule for moving local copies to the object store alone, and its last run (ADR 0191). Administrators only."
+      responses:
+        '200': {description: "Settings, revision, requested_by, next_due_at, last_run_at, last_evicted, last_kept, last_bytes and last_error."}
+    put:
+      operationId: setTierSchedule
+      description: "Replaces the schedule at its expected revision, 0 for the first. An enabled one runs in the worker with the authority of the administrator who set it."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [older_than_days, limit, interval_seconds, enabled, expected_revision], properties: {older_than_days: {type: integer, minimum: 1, maximum: 36500}, limit: {type: integer, minimum: 1, maximum: 10000}, interval_seconds: {type: integer, minimum: 3600, maximum: 2592000}, enabled: {type: boolean}, expected_revision: {type: integer, minimum: 0}}}
+      responses:
+        '200': {description: The stored schedule.}
+        '409': {description: "The schedule changed since it was read (tier_schedule_changed)."}
+  /api/v1/maintenance/object-store/audit:
+    post:
+      operationId: auditObjectStore
+      description: "Reads one page of the tenant's referenced objects and what the object store holds of each (ADR 0189). It changes nothing. Administrators only; requires an object store."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [limit], properties: {limit: {type: integer, minimum: 1, maximum: 1000}, after: {type: string, pattern: '^[a-f0-9]{64}$', description: The next digest of the previous page.}}}
+      responses:
+        '200': {description: "checked, present, problems with digest, size and state, and next."}
+        '409': {description: No object store is configured.}
+  /api/v1/maintenance/object-store/repair:
+    post:
+      operationId: repairObjectStore
+      description: "Previews (dry_run) or applies the upload of verified local copies of named objects that the object store lacks or holds wrongly. An apply needs an Idempotency-Key. Administrators only; requires an object store."
+      parameters:
+        - {in: header, name: Idempotency-Key, required: false, schema: {type: string, minLength: 8, maxLength: 128}, description: Required to apply.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [digests], properties: {digests: {type: array, minItems: 1, maxItems: 1000, items: {type: string, pattern: '^[a-f0-9]{64}$'}}, dry_run: {type: boolean}}}
+      responses:
+        '200': {description: "The state of each object and counts by state."}
+        '409': {description: No object store is configured.}
+  /api/v1/notifications/endpoints:
+    get:
+      operationId: listNotificationEndpoints
+      description: "The tenant's webhooks (ADR 0159). Administrators only."
+      responses:
+        '200': {description: "items with name, upstream, events, repositories, revision, updated_by and updated_at."}
+  /api/v1/notifications/endpoints/{name}:
+    parameters:
+      - {name: name, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}}
+    put:
+      operationId: setNotificationEndpoint
+      description: "Creates or replaces a webhook. A worker posts each event that it selects to it, with the delivery's own key as Idempotency-Key, and retries until the receiver answers or the attempts of the events queue are used up. A selection is a kind of event, a family such as release.*, or an ending such as *.published. With repositories, only events about those are sent. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, required: [upstream, events], properties: {name: {type: string}, upstream: {type: object, required: [url], properties: {url: {type: string, format: uri}, networks: {type: array, items: {type: string}}, credential_ref: {type: string}}}, events: {type: array, minItems: 1, maxItems: 32, items: {type: string, examples: [artifact.quarantined, release.*, '*.published']}}, repositories: {type: array, maxItems: 64, items: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}}}}
+      responses:
+        '200': {description: The stored webhook.}
+    delete:
+      operationId: removeNotificationEndpoint
+      description: "Removes a webhook. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '200': {description: The webhook was removed.}
+  /api/v1/notifications/events:
+    get:
+      operationId: listNotificationEvents
+      description: "The kinds of events that a webhook can select. One that ends with a dot is a family whose last part is an outcome, such as storage.sweep.succeeded. Administrators only."
+      responses:
+        '200': {description: items.}
+  /api/v1/notifications/deliveries:
+    get:
+      operationId: listNotificationDeliveries
+      description: "Recent deliveries with their key, state, attempts and last error. Administrators only."
+      responses:
+        '200': {description: items.}
+  /api/v1/go/export-sets/requirements/preview:
+    post:
+      operationId: previewGoRequirementExport
+      description: "Selects the module versions of a hosted Go repository that one complete go.mod needs, by Go's own rules, and previews their export. It creates no session. Administrators only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GoRequirementRequest'}
+      responses:
+        '200': {description: "The selection, its unsigned manifest, the inputs that were read and the Go version it needs."}
+        '409': {description: The repository's source revision changed.}
+        '413': {description: The declared bytes or the metadata exceed their budget.}
+  /api/v1/go/export-sets/requirements:
+    post:
+      operationId: createGoRequirementExport
+      description: "Creates the export that the preview shows, with its bytes verified and pinned for its lifetime. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GoRequirementRequest'}
+      responses:
+        '201': {description: The export set.}
+        '409': {description: "The repository's source revision changed, or the key was used for another request."}
+        '413': {description: The declared bytes or the metadata exceed their budget.}
+  /api/v1/go/export-sets/requirements/{set}:
+    parameters:
+      - {in: path, name: set, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+    get:
+      operationId: readGoRequirementExport
+      description: "The state, generation and deadlines of an export that was made for one go.mod, with the digests of its documents. Its modules are read at /api/v1/go/export-sets/{set}/roots, and it is renewed, acknowledged or cancelled at /api/v1/go/export-sets/{set}/control, like any export set. Administrators only."
+      responses:
+        '200': {description: The export set.}
+        '400': {description: The identity of the set is malformed.}
+        '403': {description: "An administrator credential with read access to the repository is required."}
+        '404': {description: The tenant has no such export for a go.mod.}
+  /api/v1/go/export-sets/requirements/{set}/{document}:
+    parameters:
+      - {in: path, name: set, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+      - {in: path, name: document, required: true, schema: {type: string, enum: [manifest, main, proof, selection]}}
+      - {in: query, name: generation, required: true, schema: {type: integer, format: int64, minimum: 1}}
+    get:
+      operationId: readGoRequirementDocument
+      description: "One document of the export: its manifest, the go.mod that it was made for (main), the proof of the version selection, or the manifest of the selected modules. HEAD, ranges and conditional requests work. Access and the stored bytes are checked first. Administrators only."
+      responses:
+        '200': {description: The document.}
+        '206': {description: The requested range.}
+        '400': {description: "The set, the document or the generation is malformed."}
+        '403': {description: "An administrator credential with read access to the repository is required."}
+        '404': {description: The tenant has no such export for a go.mod.}
+        '409': {description: "The generation or the source of the export changed."}
+        '410': {description: The export expired or was cancelled.}
+  /api/v1/go/export-sets/requirements/{set}/inputs/{input}/{kind}:
+    parameters:
+      - {in: path, name: set, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+      - {in: path, name: input, required: true, schema: {type: integer, minimum: 0}}
+      - {in: path, name: kind, required: true, schema: {type: string, enum: [manifest, mod]}}
+      - {in: query, name: generation, required: true, schema: {type: integer, format: int64, minimum: 1}}
+    get:
+      operationId: readGoRequirementInput
+      description: "The go.mod of one module version that the selection read, or the manifest that identifies it. Inputs are numbered from 0 in the order of the export's manifest. HEAD, ranges and conditional requests work. Administrators only."
+      responses:
+        '200': {description: The document.}
+        '206': {description: The requested range.}
+        '400': {description: "The set, the input, the kind or the generation is malformed."}
+        '403': {description: "An administrator credential with read access to the repository is required."}
+        '404': {description: "The tenant has no such export for a go.mod, or it has no such input."}
+        '409': {description: "The generation or the source of the export changed."}
+        '410': {description: The export expired or was cancelled.}
   /api/v1/repositories/{repository}/labels:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
@@ -1166,6 +1446,8 @@ paths:
     put:
       operationId: setRepositoryLabels
       description: "Replaces a repository's labels (at most 64; keys are lowercase letters, digits, dot, dash and underscore up to 64 bytes; values up to 256 bytes). Administrators only; journaled."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1185,6 +1467,8 @@ paths:
     put:
       operationId: setRepositoryOwners
       description: "Replaces a repository's owners (at most 32 actor names). Administrators only; journaled. Ownership delegates grant, policy and label changes for this repository and adds no content access."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1234,6 +1518,8 @@ paths:
     put:
       operationId: setPathSelectors
       description: "Replaces one actor's path selectors (at most 32). A selector ending in / matches every path below it; any other selector matches one exact path. Selected access works for path-addressed (/r/) requests and for npm, PyPI, OCI, Go, Cargo, NuGet, Composer, Conan, Hugging Face and Terraform requests that name one package, and never through listings. An empty list revokes it."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1255,6 +1541,8 @@ paths:
     put:
       operationId: setArtifactProperties
       description: "Replaces a stored artifact's properties (at most 64; values up to 1024 bytes). Repository writers only; journaled. Search filters with property=KEY=VALUE."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1281,6 +1569,8 @@ paths:
     put:
       operationId: setRepositoryTemplate
       description: "Creates or replaces a template: a repository definition without a name, plus labels. Create a repository from it with POST /api/v1/repositories {name, template}; later template changes never alter existing repositories."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1292,6 +1582,8 @@ paths:
     delete:
       operationId: deleteRepositoryTemplate
       description: "Removes a template; repositories created from it are unchanged."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '200': {description: Deleted.}
   /api/v1/release-stages:
@@ -1306,6 +1598,8 @@ paths:
     put:
       operationId: setReleaseStage
       description: "Creates or replaces a stage: position, required_approvals and targets mapping each source repository to a hosted generic or Maven repository of the same format. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1317,6 +1611,8 @@ paths:
     post:
       operationId: createRelease
       description: "Records an immutable release: the exact digest of every named artifact under current policy. A supplied digest must match; a version is never redefined. Writers only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1336,7 +1632,7 @@ paths:
   /api/v1/releases/{name}/{version}/evidence:
     get:
       operationId: exportReleaseEvidence
-      description: "A release evidence bundle: the release, builds that produced its artifacts and the original hash-chained journal events that recorded it. Verify it offline with cratectl release-verify against a journal export and an externally signed checkpoint."
+      description: "A release evidence bundle: the release, the newest 256 builds that produced its artifacts (builds_omitted counts the others), their assessments and the original hash-chained journal events that recorded them. Verify it offline with cratectl release-verify against a journal export and an externally signed checkpoint."
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
@@ -1356,8 +1652,14 @@ paths:
       operationId: attachBundleSignature
       description: "Attaches the customer's DSSE signature over the exact bundle document. Writers only."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [payloadType, payload, signatures], properties: {payloadType: {type: string}, payload: {type: string, description: Base64.}, signatures: {type: array, minItems: 1, items: {type: object, required: [sig], properties: {keyid: {type: string}, sig: {type: string}}}}}}
       responses:
         '200': {description: Signed.}
   /api/v1/releases/{name}/{version}/bundle:
@@ -1384,8 +1686,14 @@ paths:
       operationId: openDistribution
       description: "Opens a distribution to a destination in a rollout wave; 409 rollout_pending until every earlier wave acknowledged. Writers only."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [destination, wave], properties: {destination: {type: string}, wave: {type: integer, minimum: 1, maximum: 100}}}
       responses:
         '201': {description: Opened.}
   /api/v1/releases/{name}/{version}/distributions/{destination}/acknowledgment:
@@ -1393,9 +1701,15 @@ paths:
       operationId: acknowledgeDistribution
       description: "Records a destination receipt that names exactly this release, destination, manifest digest and every file."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
         - {name: destination, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [format, destination, name, version, manifest_digest, files, imported_at], properties: {format: {type: string, const: cratectl-receipt/v1}, destination: {type: string}, name: {type: string}, version: {type: string}, manifest_digest: {type: string, pattern: '^[a-f0-9]{64}$'}, files: {type: array, items: {type: object, required: [path, sha256, size], properties: {repository: {type: string}, path: {type: string}, sha256: {type: string, pattern: '^[a-f0-9]{64}$'}, size: {type: integer}}}}, imported_at: {type: string, format: date-time}}}
       responses:
         '200': {description: Acknowledged.}
   /api/v1/releases/{name}/{version}/distributions/{destination}/withdraw:
@@ -1403,9 +1717,15 @@ paths:
       operationId: withdrawDistribution
       description: "Withdraws a distribution with a reason; its bundle is no longer served."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
         - {name: destination, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 1, maxLength: 1024}}}
       responses:
         '200': {description: Withdrawn.}
   /api/v1/releases/{name}/{version}/approvals:
@@ -1413,6 +1733,7 @@ paths:
       operationId: decideRelease
       description: "Approves or rejects a release for one stage. The release's creator cannot decide it (403 separation_of_duties)."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -1427,6 +1748,7 @@ paths:
       operationId: promoteRelease
       description: "Verifies every manifest artifact's stored bytes, re-checks approvals, stage order and current policy, then records the same bytes at the stage's target repositories. 409 release_pending, release_denied or release_failed otherwise; denied and failed outcomes are recorded."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -1450,6 +1772,7 @@ paths:
       operationId: rollbackRelease
       description: "Makes an earlier version promoted to this stage current again after re-checking it against current policy."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: stage, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -1463,6 +1786,8 @@ paths:
     put:
       operationId: recordBuild
       description: "Records a build-info document (name, number, started, vcs, agent, properties, modules with artifacts and dependencies by sha256); unknown fields are ignored. Outputs must already be stored and readable; secret-like properties and URL credentials are dropped; a build number is never redefined. Writers only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1486,7 +1811,7 @@ paths:
         - {name: digest, in: query, required: true, schema: {type: string}}
         - {name: depth, in: query, schema: {type: integer}}
       responses:
-        '200': {description: "digest, stored_at, produced_by, impacted and truncated."}
+        '200': {description: "digest, stored_at (at most 64 places that the caller may read), produced_by, impacted, and truncated: whether a bound cut any of them."}
   /api/v1/workload-identities:
     get:
       operationId: listWorkloadPolicies
@@ -1498,7 +1823,13 @@ paths:
       operationId: setWorkloadPolicy
       description: "Creates or replaces a trust policy: HTTPS issuer, audience, PEM public keys (RSA 2048+, ECDSA P-256 or Ed25519), required exact claims (at least one), actor, role (reader or writer) and max_ttl_seconds (60–3600). Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [issuer, audience, claims, actor, role, max_ttl_seconds, enabled], properties: {issuer: {type: string, format: uri}, audience: {type: string}, public_keys: {type: array, items: {type: string}, description: PEM keys. Pin at least one or set discover_keys.}, discover_keys: {type: boolean}, networks: {type: array, items: {type: string}}, claims: {type: object, minProperties: 1, additionalProperties: {type: string}}, actor: {type: string}, role: {type: string, enum: [reader, writer, admin]}, max_ttl_seconds: {type: integer}, enabled: {type: boolean}}}
       responses:
         '200': {description: The stored policy.}
   /oidc/exchange/{tenant}/{policy}:
@@ -1523,6 +1854,8 @@ paths:
     put:
       operationId: setSignaturePolicy
       description: "Sets or removes ({policy: null}) a repository's signature policy. For a hosted OCI repository: trusted PEM public keys, Notation root certificates and required predicate types (application/vnd.cncf.notary.signature for Notation); consumers' manifest pulls are then served only when Sigstore bundles attached as referrers verify offline for every required predicate; writers and HEAD are not gated. For a hosted or proxy Swift repository: swift_certificates, 1-16 PEM roots that cms-1.0.0 release signatures must chain to for code signing, and require_signed; signed publications and signed remote releases are verified against them, and every read applies the current policy (ADR 0160). For a hosted or proxy RubyGems repository: rubygems_certificates, 1-16 PEM roots that gem signatures (gem cert) must chain to, and require_signed; signed gems are verified as gem install -P HighSecurity verifies them when published, first cached or replicated, and every read applies the current policy (ADR 0218). Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1548,6 +1881,8 @@ paths:
     put:
       operationId: attachSBOM
       description: "Attaches an SPDX 2.x JSON, SPDX 3.0 JSON-LD or CycloneDX 1.x JSON SBOM (at most 16 MiB and 20000 components) to the artifact's exact bytes, replacing an earlier SBOM in the same format; SPDX 2.x and 3.0 are both the spdx format, told apart by spec_version. Writers only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1569,6 +1904,13 @@ paths:
     put:
       operationId: setIntelligenceFeed
       description: "Configures a feed: PEM keys that sign its manifests, the hosted generic repository holding its archives and the maximum snapshot age. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [public_keys, repository, max_age_seconds], properties: {public_keys: {type: array, minItems: 1, maxItems: 16, items: {type: string}}, repository: {type: string}, max_age_seconds: {type: integer, minimum: 3600, maximum: 31536000}}}
       responses:
         '200': {description: The feed.}
     get:
@@ -1582,6 +1924,13 @@ paths:
     post:
       operationId: importIntelligenceSnapshot
       description: "Imports a DSSE-signed snapshot manifest. It must verify under the feed's keys, exceed the current version and publication time (409 intelligence_rollback otherwise) and name archives already stored with their digests. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [payloadType, payload, signatures], properties: {payloadType: {type: string}, payload: {type: string, description: Base64.}, signatures: {type: array, minItems: 1, items: {type: object, required: [sig], properties: {keyid: {type: string}, sig: {type: string}}}}}}
       responses:
         '201': {description: The imported snapshot.}
   /api/v1/repositories/{repository}/vulnerability-policy:
@@ -1590,6 +1939,13 @@ paths:
     put:
       operationId: setVulnerabilityPolicy
       description: "Sets or removes ({policy: null}) the repository's assessment policy: feed, max_cvss, deny_unscored, denied_licenses, scanner_actors, min_age_seconds, deny_secrets, deny_malicious, analyze_reachability, deny_reachable_only, analyze_code and deny_code_severity; re-evaluates stored scans. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [policy], properties: {policy: {oneOf: [{type: 'null'}, {type: object, required: [feed, max_cvss, deny_unscored, scanner_actors], properties: {feed: {type: string}, max_cvss: {type: number}, deny_unscored: {type: boolean}, denied_licenses: {type: array, items: {type: string}}, scanner_actors: {type: array, items: {type: string}}, min_age_seconds: {type: integer}, maturity_clock: {type: string, enum: [stored, published]}, deny_secrets: {type: boolean}, deny_malicious: {type: boolean}, analyze_reachability: {type: boolean}, deny_reachable_only: {type: boolean}, analyze_code: {type: boolean}, code_languages: {type: array, items: {type: string, enum: [python, javascript, jvm, go]}}, deny_code_severity: {type: string, enum: [low, medium, high]}, generate_sboms: {type: boolean}}}]}}}
       responses:
         '200': {description: "repository and enforced."}
   /api/v1/repositories/{repository}/scans:
@@ -1598,6 +1954,13 @@ paths:
     post:
       operationId: scanArtifact
       description: "Queues a scan of one artifact's current bytes; the content is unassessed until a scanner actor reports. Writers only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [path], properties: {path: {type: string}}}
       responses:
         '202': {description: The pending scan.}
     get:
@@ -1613,6 +1976,8 @@ paths:
     post:
       operationId: rescanRepository
       description: "Queues every artifact with an SBOM (at most 1000) for rescanning against the current snapshot. Writers only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '202': {description: The requested paths.}
   /api/v1/repositories/{repository}/scans/queue:
@@ -1638,6 +2003,13 @@ paths:
     post:
       operationId: recordScanResult
       description: "Records a scanner actor's result for the artifact's current bytes and the feed's current snapshot, then evaluates the policy. Other callers get 403; stale results get 409."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [path, artifact_digest, snapshot_version, scanner, status, error, isolation, findings], properties: {path: {type: string}, artifact_digest: {type: string, pattern: '^[a-f0-9]{64}$'}, snapshot_version: {type: integer}, scanner: {type: string}, status: {type: string, enum: [complete, failed]}, error: {type: string}, isolation: {type: string}, findings: {type: array, items: {type: object, required: [id, package, version, ecosystem, cvss], properties: {kind: {type: string, enum: [vulnerability, secret, code]}, id: {type: string}, aliases: {type: array, items: {type: string}}, package: {type: string}, version: {type: string}, ecosystem: {type: string}, purl: {type: string}, cvss: {type: number}, summary: {type: string}, reachability: {type: string, enum: [called, imported, required]}, reachability_trace: {type: string}, severity: {type: string, enum: [low, medium, high]}, confidence: {type: string, enum: [low, medium, high]}}}}}}
       responses:
         '201': {description: The evaluated scan.}
   /api/v1/repositories/{repository}/scans/evaluate:
@@ -1646,6 +2018,8 @@ paths:
     post:
       operationId: evaluateRepository
       description: "Re-applies policy, waivers, VEX and intelligence age to stored scans without rescanning. Writers only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '200': {description: "repository and evaluated count."}
   /api/v1/repositories/{repository}/waivers/{id}:
@@ -1654,12 +2028,21 @@ paths:
       - {name: id, in: path, required: true, schema: {type: string}}
     put:
       operationId: setWaiver
-      description: "Waives one vulnerability for packages whose purl starts with purl_prefix until expires_at (within a year) and re-evaluates. Administrators only."
+      description: "Waives one vulnerability for packages whose purl starts with purl_prefix until expires_at (within a year) and re-evaluates. An ID is unique in the tenant, and a repository can have 1000 waivers that have not expired; a request beyond that gets 409. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [vulnerability, purl_prefix, reason, expires_at], properties: {vulnerability: {type: string}, purl_prefix: {type: string, pattern: '^pkg:'}, reason: {type: string, minLength: 1, maxLength: 1024}, expires_at: {type: string, format: date-time}}}
       responses:
         '200': {description: The waiver.}
     delete:
       operationId: deleteWaiver
       description: "Removes a waiver and re-evaluates. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '200': {description: Deleted.}
   /api/v1/repositories/{repository}/vex:
@@ -1669,6 +2052,13 @@ paths:
     put:
       operationId: attachVEX
       description: "Attaches an OpenVEX document to the artifact's bytes; not_affected and fixed statements suppress matching findings. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, description: An OpenVEX document., required: ["@context", statements], properties: {"@context": {type: string}, statements: {type: array, minItems: 1, items: {type: object}}}}
       responses:
         '200': {description: "repository, path and statement count."}
   /api/v1/impact:
@@ -1689,6 +2079,13 @@ paths:
     put:
       operationId: setDirectory
       description: "Replaces the tenant's LDAP directory: an ldaps://, StartTLS ldap:// or local ldapi:// URL, user DN template with {user}, group base and filter with {dn}, group-to-role mappings and an optional CA. Directory users then sign in with Basic USER@TENANT credentials. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [config, enabled], properties: {config: {type: object, required: [url, user_dn_template, group_base_dn, group_filter, role_mappings], properties: {url: {type: string}, user_dn_template: {type: string}, group_base_dn: {type: string}, group_filter: {type: string}, role_mappings: {type: object, additionalProperties: {type: string}}, ca_pem: {type: string}, nested_groups: {type: boolean}}}, enabled: {type: boolean}}}
       responses:
         '200': {description: The stored directory.}
   /api/v1/emergency-access:
@@ -1706,18 +2103,36 @@ paths:
     put:
       operationId: setSamlProvider
       description: "Replaces the SAML provider: idp_metadata_url, groups_attribute, role_mappings, max_session_seconds, enabled, and optionally actor_attribute, networks and require_encrypted_assertions, which refuses unencrypted assertions and needs cratectld's SAML encryption key. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [idp_metadata_url, groups_attribute, role_mappings, max_session_seconds, enabled], properties: {idp_metadata_url: {type: string, format: uri}, actor_attribute: {type: string}, groups_attribute: {type: string}, role_mappings: {type: object, additionalProperties: {type: string}}, max_session_seconds: {type: integer, minimum: 300, maximum: 43200}, networks: {type: array, items: {type: string}}, require_encrypted_assertions: {type: boolean}, enabled: {type: boolean}}}
       responses:
         '200': {description: The stored settings.}
         '409': {description: "saml_encryption_unavailable: encrypted assertions were required but cratectld has no SAML encryption key."}
   /api/v1/passkeys:
     get:
       operationId: passkeys
-      description: "The caller's registered passkeys; administrators see every account's."
+      description: "The caller's registered passkeys; administrators see every account's, ordered by account."
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+        - {name: cursor, in: query, description: The next of the page before., schema: {type: string, maxLength: 3000}}
       responses:
-        '200': {description: The passkeys.}
+        '200': {description: "passkeys, and next: the cursor of the next page, or empty."}
+        '400': {description: "Invalid, repeated or unknown query parameters"}
     post:
       operationId: registerPasskey
       description: "Registers a passkey from navigator.credentials.create: state from passkeys/registration, label, optional max_session_seconds and the browser's credential with attestation none and user verification."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [state, credential], properties: {state: {type: string}, label: {type: string, maxLength: 128}, max_session_seconds: {type: integer, minimum: 300, maximum: 43200}, credential: {type: object, required: [id, type, response], properties: {id: {type: string}, type: {type: string, const: public-key}, response: {type: object, required: [clientDataJSON, attestationObject], properties: {clientDataJSON: {type: string}, attestationObject: {type: string}}}}}}}
       responses:
         '201': {description: The registered passkey.}
   /api/v1/passkeys/registration:
@@ -1731,17 +2146,21 @@ paths:
       operationId: removePasskey
       description: "Removes one of the caller's passkeys; administrators may remove any."
       parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: id, in: path, required: true, description: The passkey credential ID (base64url)., schema: {type: string}}
       responses:
         '200': {description: The passkey was removed.}
   /api/v1/distributions:
     get:
       operationId: destinationDistributions
-      description: "Lists every release distributed to the destination named in the destination query, with its wave and state, for an edge agent that keeps the destination in step."
+      description: "Lists the releases distributed to the destination named in the destination query, with their wave and state, for an edge agent that keeps the destination in step. They are ordered by their last change, so a release that changes while the list is read moves to its end. The list names only releases whose repositories the caller may read, and counts the others."
       parameters:
-        - {name: destination, in: query, required: true, description: The destination name., schema: {type: string}}
+        - {name: destination, in: query, required: true, description: The destination name., schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}}
+        - {name: cursor, in: query, description: The next of the page before., schema: {type: string, maxLength: 256}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
       responses:
-        '200': {description: The distributions.}
+        '200': {description: "items with name, version, wave, state (pending, acknowledged or withdrawn) and changed_at; hidden, the number of releases of this page that name a repository the caller may not read; and next, the cursor of the next page. Only an empty next ends the list: a page may hold fewer items than its limit, or none."}
+        '400': {description: "Invalid, repeated or unknown query parameters"}
   /api/v1/oidc:
     get:
       operationId: oidcProvider
@@ -1751,12 +2170,26 @@ paths:
     put:
       operationId: setOidcProvider
       description: "Replaces the provider: issuer, client_id, client_secret_ref (a daemon credential name), scopes, actor_claim, groups_claim, role_mappings, max_session_seconds, require_mfa and enabled. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [issuer, client_id, client_secret_ref, scopes, actor_claim, groups_claim, role_mappings, max_session_seconds, enabled], properties: {issuer: {type: string, format: uri}, client_id: {type: string}, client_secret_ref: {type: string}, scopes: {type: array, items: {type: string}}, actor_claim: {type: string}, groups_claim: {type: string}, role_mappings: {type: object, additionalProperties: {type: string}}, max_session_seconds: {type: integer, minimum: 300, maximum: 43200}, networks: {type: array, items: {type: string}}, require_mfa: {type: boolean}, enabled: {type: boolean}}}
       responses:
         '200': {description: The stored settings.}
   /api/v1/maintenance/tiering:
     post:
       operationId: tierLocalCopies
       description: "Previews (dry_run) or applies, with an Idempotency-Key, moving local copies older than older_than_days to the object-store-only tier after the bucket confirms each object. Administrators only; requires an object store."
+      parameters:
+        - {in: header, name: Idempotency-Key, required: false, schema: {type: string, minLength: 8, maxLength: 128}, description: Required to apply.}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [older_than_days, limit, dry_run], properties: {older_than_days: {type: integer, minimum: 0, maximum: 36500}, limit: {type: integer, minimum: 1, maximum: 10000}, dry_run: {type: boolean}, repository: {type: string, description: An archived repository. Its bytes may be of any age.}}}
       responses:
         '200': {description: The preview or the journaled outcome.}
         '409': {description: No object store is configured.}
@@ -1769,6 +2202,13 @@ paths:
     put:
       operationId: setScimRoleMappings
       description: "Replaces the mappings and revokes provisioned accounts' credentials above their new role. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [mappings], properties: {mappings: {type: object, additionalProperties: {type: string, enum: [reader, writer, admin]}}}}
       responses:
         '200': {description: The stored mappings.}
   /api/v1/projections:
@@ -1781,6 +2221,8 @@ paths:
     post:
       operationId: rebuildProjections
       description: "Requeues failed projection jobs so the index catches up from the journal. Administrators only."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '200': {description: "requeued count."}
   /api/v1/search:
@@ -1810,6 +2252,8 @@ paths:
     put:
       operationId: setRepositoryQuota
       description: "Sets an operator safety quota on stored references and bytes; zero removes a limit. Journaled. Writes that would exceed it answer 507 repository_quota_exceeded and store nothing; lowering a quota below usage refuses growth and removes nothing. Quotas are infrastructure safety controls, never edition limits."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1830,6 +2274,8 @@ paths:
     put:
       operationId: resolveReplicationConflict
       description: "Records a replica administrator's decision on one conflict (ADR 0109), journaled with its reason. keep keeps the replica's copy and stops reporting the conflict while both digests stay the same; adopt makes the next pass fetch, verify and adopt the source's bytes at the path; an empty resolution reopens it. The digests must be the recorded ones."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1855,6 +2301,8 @@ paths:
     put:
       operationId: setReplicationSchedule
       description: "Enables or disables a replica's scheduled passes (ADR 0109). Enabling records the calling administrator; the worker runs each due pass as that administrator while their credential stays valid."
+      parameters:
+        - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
         content:
@@ -1870,6 +2318,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: readReplicationStatus
+      description: "How far a replica has read its source, how its last pass ended and which of its files conflict. Readers of the repository."
       responses:
         '200': {description: "Generation, cursor, last complete pass, last error, totals and up to 100 conflicts."}
         '403': {description: Current repository grant denied.}
@@ -1879,6 +2328,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     put:
       operationId: setRepositoryPolicy
+      description: "Sets whether content of the repository waits for a review before it is served. Tenant administrators and owners of the repository."
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -1892,7 +2342,7 @@ paths:
                 require_review: {type: boolean}
       responses:
         '200': {description: "Current policy updated; cached bytes use current policy on subsequent requests."}
-        '403': {description: "Tenant admin required."}
+        '403': {description: "A tenant administrator or an owner of the repository is required."}
         '404': {description: "Repository not found."}
         '409': {description: "Idempotency conflict."}
   /api/v1/repositories/{repository}/decisions:
@@ -1900,6 +2350,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     put:
       operationId: setManualDecision
+      description: "Allows or denies one file of a repository by its digest. Tenant administrators only."
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -1920,6 +2371,7 @@ paths:
         '409': {description: "Idempotency conflict."}
   /api/v1/go/export-sets:
     post:
+      operationId: createGoExportSet
       summary: Create one atomic durable set of explicitly selected hosted Go versions
       description: Current tenant administrator and read access to every selected repository are required. Physically hash and inspect every ZIP/mod/info through the existing bounded package inspector, sync the common canonical manifest, then revalidate every original metadata/policy/lifecycle/source identity under the tenant publication fence. Parent, ordered roots, package pins, creation event, original idempotency receipt and job intent commit together. A failure creates no partial set. A lost-response replay returns the exact original receipt under current source administrative authority without reopening or re-inspecting packages. The receipt is historical metadata until independently authenticated by an external signed journal. Automatic dependency closure, public checksum authority and destination admission remain unverified. The whole request is bounded to two minutes and the commit transaction to thirty seconds. Legacy and common sets share the configured active-session budget.
       parameters:
@@ -1938,6 +2390,7 @@ paths:
     parameters:
       - {in: path, name: set, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
     get:
+      operationId: readGoExportSet
       summary: Read the current common export-set session
       description: Current tenant administrator and read access to every retained selected repository are required. Returns immutable parent identity and current generation/control state. A due session is durably expired under the mutation fence before pins release; failed queue admission retains them. Historical metadata and a receipt do not grant download permission.
       responses:
@@ -1951,6 +2404,7 @@ paths:
     parameters:
       - {in: path, name: set, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
     post:
+      operationId: controlGoExportSet
       summary: Renew, acknowledge, cancel or expire the entire common set
       description: Bind the exact parent manifest and generation with one idempotency key. Renewal and acknowledgment recheck every member's current source and byte policy. Renewal is bounded to the original twenty-four-hour window. Acknowledgment records the caller's statement and keeps delivery_verified=false. Cancellation or durable expiry releases all package pins together and retains the manifest and historical rows. Terminal sets cannot reopen. Each successful transition fences older generations. All four fields are mandatory; nonrenewal actions require lifetime_seconds=0.
       parameters:
@@ -1971,6 +2425,7 @@ paths:
       - {in: path, name: set, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
       - {in: query, name: generation, required: true, schema: {type: integer, format: int64, minimum: 1}}
     get:
+      operationId: readGoExportSetManifest
       summary: Download exact common canonical manifest bytes under current whole-set authority
       description: GET and HEAD support ordinary ranges and conditionals only after every selected root passes current authorization, source epoch, policy and original package identity checks. Hash the stored object before response visibility and recheck whole-set authority during transfer. Bound transfer by the current session deadline and ninety seconds. private/no-store, exact ETag and generation apply to every range. A downloaded manifest is unsigned and supplies no independent trust or automatic closure.
       responses:
@@ -1989,6 +2444,7 @@ paths:
       - {in: path, name: kind, required: true, schema: {type: string, enum: [zip, mod, info]}}
       - {in: query, name: generation, required: true, schema: {type: integer, format: int64, minimum: 1}}
     get:
+      operationId: readGoExportSetRoot
       summary: Read one original root representation under current complete-set authority
       description: GET and HEAD use the same physical verification, range, conditionals, transfer deadline and current whole-set revalidation as manifest delivery. Root is the zero-based original request order; leading-zero or signed ordinal aliases are refused. A denied later root fences every earlier root. Bytes already delivered are not an acknowledgment or revocation of downloaded copies. The durable all-member resumable collector and authenticated common proof binder remain separate unfinished work.
       responses:
@@ -2002,6 +2458,7 @@ paths:
         '503': {description: "Physical integrity, database or deadline unavailable."}
   /api/v1/go/export-sets/preview:
     post:
+      operationId: previewGoExportSet
       summary: Preview one bounded set of hosted Go versions from a common metadata snapshot
       description: Current tenant administrator and read access to every selected hosted repository are required. All entries are read in one PostgreSQL repeatable-read and read-only transaction, so concurrent changes cannot mix metadata views between members. Each source revision is the repository configuration counter selected by the caller. Duplicate module/version pairs are rejected even across repositories. This endpoint opens no package object and creates no export session, reference, journal event, idempotency receipt or job. The manifest and its object hash are unsigned preview data, not proof of physical bytes, dependency closure, checksum authority or destination admission. The separate creation endpoint physically inspects immutable package bytes and revalidates this complete identity under the publication fence; this unsigned preview cannot authorize collection. Planning is bounded to 30 seconds, 256 entries and 8 MiB of canonical manifest metadata; the ordinary server request/concurrency limits also apply. The embedded manifest is JSON data; object identifies its canonical encoding including a final newline.
       requestBody:
@@ -2040,6 +2497,7 @@ paths:
         '503': {description: "Database, schema, concurrency or planning deadline unavailable; no inferred complete snapshot."}
   /api/v1/go/exports:
     get:
+      operationId: listGoExports
       summary: List retained hosted Go export sessions
       description: Current tenant administrator required. Bounded immutable creation-sequence pagination. Expired but unreconciled sessions retain package pins until a terminal state, journal event and job intent commit together. Historical manifests remain referenced after cancellation or expiry. A session receipt does not certify external delivery or grant current package admission.
       parameters:
@@ -2052,6 +2510,7 @@ paths:
         '403': {description: "Administrator access required."}
         '503': {description: "Schema, metadata or database unavailable; no inferred completeness."}
     post:
+      operationId: createGoExport
       summary: Create a durable single-version hosted Go export
       description: Current tenant administrator and source authorization required. The optional retired flag creates a historical snapshot with a separate event and manifest profile. Sessions for withdrawn versions return retired=true. Collection ends on purge or a lifecycle change. Verify original CAS bytes and native ZIP/mod/info consistency, stage and sync canonical manifest bytes, then recheck the complete source epoch, byte identities and policy revisions under the tenant mutation fence. Session/items, creation journal event, idempotency receipt and job intent commit together. An idempotent replay returns the original authorized receipt; read current status separately before resuming. Source policy is historical context, never destination permission, checksum authority trust, security cleanliness or dependency closure. The operator configures retained-session capacity with export-session-limit. A creation stage may retain unreferenced CAS bytes after failed or uncertain admission; they are never deleted by this request.
       parameters:
@@ -2082,6 +2541,7 @@ paths:
         '503': {description: "Queue/session capacity, stored integrity, schema or database unavailable; no partial durable export admitted."}
   /api/v1/go/exports/preview:
     post:
+      operationId: previewGoExport
       summary: Preview the current hosted Go source snapshot
       description: Current tenant administrator required. Accepts the same five required request fields as creation, within 4096 bytes, without an idempotency key. Returns a bounded unsigned metadata/policy manifest preview with physical_objects_verified=false. Preview does not stage or pin bytes. Creation independently checks current state and physical objects again; it does not treat the preview hash as trust or approval.
       requestBody:
@@ -2112,6 +2572,7 @@ paths:
     parameters:
       - {in: path, name: export, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
     get:
+      operationId: readGoExport
       summary: Read or resume the current export session
       description: Current tenant administrator required, including for retained repositories. Returns the current generation and manifest identity. A due session is reconciled through a durable terminal expiry transaction before releasing its package pins; queue failure keeps them retained. Manifest references remain for historical audit. This metadata response does not authorize a package download; every object request applies current source and byte policy separately.
       responses:
@@ -2123,6 +2584,7 @@ paths:
         '409': {description: "A concurrent transition changed the session."}
         '503': {description: "Expiry intent could not commit; pins remain retained."}
     patch:
+      operationId: controlGoExport
       summary: Renew, acknowledge, cancel or reconcile expiry
       description: Current tenant administrator and exact generation/manifest binding required. All four fields are mandatory and duplicate/null/unknown fields fail. Renew and acknowledge additionally recheck current source and package policy. Renewal is 60–3600 seconds, never beyond the original 24-hour window. Other actions require lifetime_seconds=0. Each accepted transition changes generation, fencing old transfers. Acknowledge records the caller's collection statement with delivery_verified=false. Cancellation and durable expiry release package pins, retain the manifest and cannot be reopened by a clock/expiry-field rewrite. Lost-response retry returns the original receipt under current administrative authority.
       parameters:
@@ -2154,6 +2616,7 @@ paths:
       - {in: path, name: kind, required: true, schema: {type: string, enum: [manifest, zip, mod, info]}}
       - {in: query, name: generation, required: true, schema: {type: integer, format: int64, minimum: 1}}
     get:
+      operationId: readGoExportObject
       summary: Download or resume an exact protected export object
       description: Current administrator/source/all-three-representation policy, exact generation and nonterminal deadline required. Verify the exact immutable stored object before headers and recheck after readback. Long responses recheck the SQL authority/generation fence every second, use a deadline no later than 90 seconds, and abort on loss; interrupted clients must verify exact digest and resume with current status. One bounded HTTP byte range is supported; multi-range requests are rejected. Conditional and HEAD requests still authorize before answering. Responses are private/no-store, with exact SHA-256 ETag and checksum header. No delivered bytes constitute an acknowledgment or independent signature. Use a complete externally authenticated journal creation event to verify the private canonical manifest offline.
       responses:
@@ -2168,6 +2631,7 @@ paths:
         '416': {description: "Unsatisfiable single byte range."}
         '503': {description: "Storage integrity, schema or database unavailable; no clean result inferred."}
     head:
+      operationId: inspectGoExportObject
       summary: Inspect an authorized export object's exact HTTP identity
       description: Applies the same current policy, generation, byte-integrity and deadline checks as GET, including before conditional responses. Returns size, native media type, ETag and SHA-256 without a response body.
       responses:
@@ -2188,7 +2652,7 @@ paths:
           schema: {type: integer, format: int64, minimum: 0, default: 0}
         - {$ref: '#/components/parameters/ListLimit'}
       responses:
-        '200': {description: "Original items with limit, more and next_after. Follow next_after whenever more is true; a byte limit may shorten the page. Empty future cursors remain valid."}
+        '200': {description: "Original items with limit, more and next_after. Follow next_after whenever more is true; a byte limit may shorten the page. Empty future cursors remain valid. A record above 1 MiB has an empty payload and omitted, with its bytes, actor, kind and time; the export carries it."}
         '400': {description: "Invalid or ambiguous sequence cursor or limit."}
         '401': {description: "Current credential required."}
         '403': {description: "Current tenant administrator required."}
@@ -2273,6 +2737,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     put:
       operationId: setPythonFileYank
+      description: "Yanks one distribution of a hosted PyPI repository, or restores it, with a reason that pip shows. Tenant administrators only."
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -2297,8 +2762,19 @@ paths:
   /api/v1/repositories/{repository}/grants:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: listRepositoryGrants
+      description: "Who has access to a restricted repository: actors before teams, each by name. Administrators, and everybody in a repository with tenant access, need no grant and are not listed. Tenant administrators and owners of the repository."
+      parameters:
+        - {name: cursor, in: query, required: false, description: "The next of the page before.", schema: {type: string, maxLength: 1025}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+      responses:
+        '200': {description: "repository, items with actor or team, read and write, and next when more follow."}
+        '400': {description: Invalid cursor or limit.}
+        '403': {description: "A tenant administrator or an owner of the repository is required."}
     put:
       operationId: setRepositoryGrant
+      description: "Gives one actor or one team read or write access to a restricted repository, or takes it away. A team is a SCIM group: its active members have the access for as long as they are in it. Tenant administrators and owners of the repository."
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -2307,21 +2783,24 @@ paths:
           application/json:
             schema:
               type: object
-              required: [actor, read, write]
+              required: [read, write]
               additionalProperties: false
+              description: "Either actor or team."
               properties:
                 actor: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
+                team: {type: string, maxLength: 1024, description: "The display name of a SCIM group, in any case."}
                 read: {type: boolean}
                 write: {type: boolean, description: Also requires read plus a writer/admin token role.}
       responses:
-        '200': {description: "Tenant actor grant changed; both booleans false revoke access."}
-        '403': {description: "Tenant administrator required."}
+        '200': {description: "The grant changed; both booleans false revoke access."}
+        '403': {description: "A tenant administrator or an owner of the repository is required."}
         '409': {description: "Idempotency conflict."}
   /api/v1/repositories/{repository}/cache:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: inspectProxyRetrieval
+      description: "How fresh a proxy's copy of one path is and how its last request to the source ended. Readers of the repository."
       parameters:
         - in: query
           name: path
@@ -2333,6 +2812,7 @@ paths:
         '404': {description: "Repository or retrieval absent from caller tenant."}
     put:
       operationId: expireProxyRetrieval
+      description: "Makes a proxy ask its source again at the next request for one path. Tenant administrators only."
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
@@ -2400,6 +2880,7 @@ paths:
   /api/v1/jobs/{job_id}:
     get:
       operationId: inspectJob
+      description: "One background job with its state, attempts and last error. Tenant administrators only."
       parameters:
         - {in: path, name: job_id, required: true, schema: {$ref: '#/components/schemas/JobId'}}
       responses:
@@ -2507,6 +2988,7 @@ paths:
       - {in: path, name: name, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}}
     get:
       operationId: inspectRetentionPolicy
+      description: "The current settings of a retention policy and their revision. Tenant administrators only."
       responses:
         '200': {description: Complete current configuration and exact revision.}
         '403': {description: Tenant administrator required.}
@@ -2533,6 +3015,7 @@ paths:
       - {in: path, name: name, required: true, schema: {type: string}}
     get:
       operationId: listRetentionPolicyHistory
+      description: "The earlier and current settings of a retention policy. Tenant administrators only."
       parameters:
         - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0}}
         - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
@@ -2546,6 +3029,7 @@ paths:
       - {in: path, name: name, required: true, schema: {type: string}}
     get:
       operationId: listRetentionRuns
+      description: "The runs of a retention policy with their plans and states. Tenant administrators only."
       parameters:
         - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0}}
         - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
@@ -2555,7 +3039,7 @@ paths:
         '404': {description: No such policy.}
     post:
       operationId: previewOrAdmitRetentionRun
-      description: Preview the complete bounded live canonical manifest set and its exact tag/reference/lifecycle impact. Apply requires that preview digest and evaluation time within five minutes; admission recomputes it under the tenant lock. Limits are at most 10000 targets and 8 MiB of target metadata within the operator budget; no truncated plan is admitted. Immutable run/targets and a maintenance job commit with journal/outbox and idempotency. Workers recheck current policy/source and original requester authority plus each target's holds/references/tags/newest/content identity. Targets may be skipped but are never added. Bytes and decisions remain retained; reclaimed bytes is always zero.
+      description: Preview the complete bounded live canonical manifest set and its exact tag/reference/lifecycle impact. Apply requires that preview digest and evaluation time within five minutes; admission recomputes it under the tenant lock. Limits are at most 10000 targets and 8 MiB of target metadata within the operator budget; no truncated plan is admitted. Immutable run/targets and a maintenance job commit with journal/outbox and idempotency. Workers recheck current policy/source and original requester authority plus each target's holds/references/tags/newest/content identity; a file that a release needs is referenced. Targets may be skipped but are never added. Bytes and decisions remain retained; reclaimed bytes is always zero.
       parameters:
         - {in: header, name: Idempotency-Key, required: false, schema: {type: string, minLength: 8, maxLength: 128}, description: Required for apply; successful identical replay survives expiration of the preview window.}
       requestBody:
@@ -2606,6 +3090,7 @@ paths:
       - {in: path, name: name, required: true, schema: {type: string}}
     get:
       operationId: listRetentionScheduleHistory
+      description: "The earlier and current settings of a retention policy's schedule. Tenant administrators only."
       parameters:
         - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0}}
         - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
@@ -2644,6 +3129,7 @@ paths:
       - {in: path, name: job, required: true, schema: {type: string}}
     get:
       operationId: listRetentionTargetsAndOutcomes
+      description: "What a retention run was approved to retire, in order, and what became of each. Tenant administrators only."
       parameters:
         - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0}}
         - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 100}}
@@ -2832,6 +3318,7 @@ paths:
   /api/v1/maintenance/storage-inventories/{job_id}/references:
     get:
       operationId: listInventoryReferenceSnapshot
+      description: "The stored files that the tenant's records referred to when an inventory was requested, with what it found of each. Tenant administrators only."
       parameters:
         - {in: path, name: job_id, required: true, schema: {$ref: '#/components/schemas/JobId'}}
         - {in: query, name: after, schema: {type: integer, format: int64, minimum: 0, default: 0, description: Last target ordinal.}}
@@ -3021,6 +3508,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     post:
+      operationId: repairArtifact
       summary: Preview or create an exact-byte repair as a tenant administrator
       description: Uses an existing retained path/digest/size as truth. Apply records a durable integrity job waiting for its source. Workers cannot claim it until source acceptance. Current policy, holds, tombstones and source epochs remain unchanged. Shared tenant-local references may benefit. The JSON limit is 8 KiB; duplicate or noncanonical field names are rejected.
       parameters:
@@ -3059,6 +3547,7 @@ paths:
         required: true
         schema: {$ref: '#/components/schemas/JobId'}
     put:
+      operationId: sendRepairSource
       summary: Stream the exact source for an existing waiting repair
       description: The original requesting administrator supplies application/octet-stream bytes. Full digest and size must match the plan. Synced staging precedes atomic acceptance and job readiness. Apply-time authority, source/reference identity, cancellation and generation are rechecked by the worker. A replay confirms its previously accepted source without reading a new body. Completion requires a succeeded job and immutable verified observation; cancellation never undoes bytes already installed.
       parameters:
@@ -3079,6 +3568,7 @@ paths:
         '503': {description: "Bounded upload lane, storage identity/layout, schema or database unavailable"}
   /api/v1/repositories/{repository}/nuget/reindex:
     post:
+      operationId: reindexNuGetCatalog
       summary: Preview or rebuild a bounded hosted NuGet discovery catalog batch
       description: Administrator only. Derives discovery metadata from retained validated manifests. Preview writes nothing. Applied batches preserve bytes and listing and commit their event and retry receipt atomically. Follow after_path while more is true; repeat from the beginning for concurrent earlier insertions. A failed batch has no partial changes.
       parameters:
@@ -3126,12 +3616,14 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: readSourceConfiguration
       summary: Read retained source settings as a tenant administrator
       responses:
         '200': {description: 'Repository settings and read-only source_revision, including suspended/removed repositories. Credential references contain no secret values.'}
         '403': {description: Administrator required}
         '404': {description: No authorized retained repository}
     put:
+      operationId: setSourceConfiguration
       summary: Preview or replace proxy/group sources or a hosted Maven snapshot policy
       description: Every apply increments source_revision, including identical settings and historical rollback. Old source caches, validators and download locators require revalidation. Pending writers are fenced atomically with immutable history, journal, outbox and idempotency receipt. Preview checks local credential/destination bindings without contacting the upstream. A replay returns its original response without changing current settings. Hosted Maven policy changes use the same revision/history/idempotency transaction with refresh_required=false; publication checks the current policy under its write lock. The request body is limited to 64 KiB.
       parameters:
@@ -3164,6 +3656,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: listSourceConfigurationHistory
       summary: Read immutable tenant-scoped source configuration receipts
       parameters:
         - in: query
@@ -3182,6 +3675,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: readRepositoryState
       summary: Inspect retained repository lifecycle as a tenant administrator
       description: Authorizes the retained record, including suspended and removed repositories. An untouched repository is active with revision 0.
       responses:
@@ -3190,6 +3684,7 @@ paths:
         '404': {description: No authorized retained repository}
         '503': {description: Schema or database unavailable}
     put:
+      operationId: setRepositoryState
       summary: Preview or apply a retained repository transition
       description: Suspension/removal atomically fences bounded active retrievals and uploads with journal, outbox and idempotency response. Bytes and references remain. Resume/restore cannot revive fenced writers. Inactive members fail group reads without fallback. Source URL/configuration changes are a separate operation.
       parameters:
@@ -3221,6 +3716,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: readArtifactLifecycle
       summary: Inspect retained materialized package lifecycle as an authorized writer
       description: Current tenant administrators can inspect references in suspended or removed repositories. Other writers retain the active-repository requirement. Inspection grants no native serving or destructive-operation bypass.
       parameters:
@@ -3235,8 +3731,9 @@ paths:
         '404': {description: Reference or authorized repository not found}
         '503': {description: Repository suspended or dependency unavailable}
     put:
+      operationId: setArtifactLifecycle
       summary: Preview or apply retained package deletion, restore or administrator hold
-      description: One exact materialized reference in a generic/Maven/npm/PyPI/NuGet/Cargo or canonical OCI repository. Mutable native catalogs are excluded. Native metadata retains retired first-source identities as blocked coordinates so groups cannot fall through; native tags and Python yanks keep their independent state through restoration. A proxy refresh cannot change held bytes or resurrect a tombstone. Replacement after release or expiry advances the lifecycle revision and journals old/new identities atomically; earlier hold receipts retain their original digest. Strong active OCI manifest references block child deletion. Holds protect deletion/restore and native OCI tag deletion. Current administrators may place or release a hold in a suspended or removed repository; deletion and restore retain the active-repository requirement. Restore verifies all retained CAS bytes and reparses manifests outside SQL, then rechecks exact graph identities and revision under the tenant write lock. It preserves security decisions and newer tag bindings. There is no physical byte reclamation. Proxy tombstones require explicit restore; refresh and group fallback cannot resurrect them. Native hosted OCI digest/tag DELETE returns 202; native proxy/group writes remain read-only.
+      description: One exact materialized reference in a generic/Maven/npm/PyPI/NuGet/Cargo or canonical OCI repository. Mutable native catalogs are excluded. Native metadata retains retired first-source identities as blocked coordinates so groups cannot fall through; native tags and Python yanks keep their independent state through restoration. A proxy refresh cannot change held bytes or resurrect a tombstone. Replacement after release or expiry advances the lifecycle revision and journals old/new identities atomically; earlier hold receipts retain their original digest. Strong active OCI manifest references block child deletion. The preview of a deletion counts in releases how many releases need the file. Holds protect deletion/restore and native OCI tag deletion. Current administrators may place or release a hold in a suspended or removed repository; deletion and restore retain the active-repository requirement. Restore verifies all retained CAS bytes and reparses manifests outside SQL, then rechecks exact graph identities and revision under the tenant write lock. It preserves security decisions and newer tag bindings. There is no physical byte reclamation. Proxy tombstones require explicit restore; refresh and group fallback cannot resurrect them. Native hosted OCI digest/tag DELETE returns 202; native proxy/group writes remain read-only.
       parameters:
         - in: header
           name: Idempotency-Key
@@ -3267,6 +3764,7 @@ paths:
         '503': {description: "Missing/corrupt bytes, metadata budget, durable queue, schema or dependency failure; no partial transition"}
   /api/v1/holds:
     get:
+      operationId: listHolds
       summary: Discover current tenant hold observations as an administrator
       description: Lists active, expired or released per-reference holds for canonical OCI and materialized generic/Maven/npm/PyPI/NuGet content across the tenant, including suspended and removed repositories. Released records require an actual earlier hold/release receipt for the current digest; unrelated native deletions are excluded. Status is computed at observed_at. Pages are live; expiry and concurrent changes can alter later pages. No bytes are erased or serving authority granted.
       parameters:
@@ -3312,6 +3810,7 @@ paths:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
     get:
+      operationId: listArtifactHoldHistory
       summary: Read original immutable hold and release journal snapshots
       description: Current tenant administrator access is required on every page, including retained repositories. Reads actual earlier transactional receipts without inventing a baseline or expiry event. The held flag and hold_until describe the original snapshot. Event hashes identify full journal events; this filtered view is not a complete audit-chain export.
       parameters:

@@ -157,11 +157,7 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 			fail(w, 400, "invalid_bundle_signature", "Send a DSSE envelope over the bundle document.")
 			return true
 		}
-		if err := s.DB.AttachBundleSignature(ctx, i, name, version, envelope); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"name": name, "version": version, "signed": true})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.AttachBundleSignature(ctx, i, name, version, envelope) })
 	case rest[0] == "bundle" && len(rest) == 1 && (r.Method == http.MethodGet || r.Method == http.MethodHead):
 		destination := r.URL.Query().Get("destination")
 		if err := s.DB.BundleAvailable(ctx, i, name, version, destination); err != nil {
@@ -219,27 +215,23 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 			fail(w, 400, "invalid_distribution", "Send {destination, wave}.")
 			return true
 		}
-		err := s.DB.Distribute(ctx, i, name, version, request.Destination, request.Wave)
+		err := s.changed(w, r, func(ctx context.Context) error {
+			return s.DB.Distribute(ctx, i, name, version, request.Destination, request.Wave)
+		})
 		if errors.Is(err, store.ErrRolloutPending) {
 			fail(w, 409, "rollout_pending", "Every destination in earlier waves must acknowledge before this wave opens.")
 			return true
 		}
 		if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		writeJSON(w, 201, map[string]any{"name": name, "version": version, "destination": request.Destination, "wave": request.Wave, "state": "pending"})
 	case rest[0] == "distributions" && len(rest) == 3 && rest[2] == "acknowledgment" && r.Method == http.MethodPost:
 		var receipt store.Receipt
 		if !body(&receipt) {
 			fail(w, 400, "invalid_receipt", "Send the destination's receipt.")
 			return true
 		}
-		if err := s.DB.Acknowledge(ctx, i, name, version, rest[1], receipt); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"destination": rest[1], "state": "acknowledged"})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.Acknowledge(ctx, i, name, version, rest[1], receipt) })
 	case rest[0] == "distributions" && len(rest) == 3 && rest[2] == "withdraw" && r.Method == http.MethodPost:
 		var request struct {
 			Reason string `json:"reason"`
@@ -248,11 +240,7 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 			fail(w, 400, "invalid_withdrawal", "Send {reason}.")
 			return true
 		}
-		if err := s.DB.Withdraw(ctx, i, name, version, rest[1], request.Reason); err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, 200, map[string]any{"destination": rest[1], "state": "withdrawn"})
+		s.change(w, r, func(ctx context.Context) error { return s.DB.Withdraw(ctx, i, name, version, rest[1], request.Reason) })
 	default:
 		fail(w, 404, "not_found", "Use a documented distribution API.")
 	}

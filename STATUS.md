@@ -21,12 +21,91 @@ systems.
   versioned and locked object stores, the console's setup texts, the conformance
   suite and both license boundaries. Collection and disconnected sites were held
   back for faults that are described below or still being repaired.
+- **[More clients, and what they found](evidence/2026-12-25/more-clients-local.json).** nuget.exe, Chocolatey,
+  Chef's knife, conda and mamba, Codex with plugins, and JFrog's client for files and
+  builds now work with a repository, a proxy and a group where the format has them
+  (ADR 0259, ADR 0260). Chocolatey had found no package (DEFECT.0287), knife could not
+  search or install (DEFECT.0288), and JFrog's client left empty files (DEFECT.0290).
+  Its builds are recorded with their files, their source and what they were made from.
+  Local evidence only.
+- **[Downloads side by side](evidence/2026-12-25/parallel-downloads-local.json).** conda could not create an environment
+  through a proxy. If a source forbids resting on earlier answers, as cratectl does,
+  each request voided the answer that the others had got (DEFECT.0291), and an
+  unchanged index looked new every time, because its entries were written in random
+  order (DEFECT.0292). A burst of requests now shares one answer (ADR 0261), and one
+  cratectl can be the source of another for CRAN and Composer as well.
+  Local evidence only.
+- **[The database fails over](evidence/2026-12-25/cluster-failover-local.json).** With the database's machine killed during
+  publications, two nodes went on with its standby after 0.7 seconds. All
+  acknowledged files were there, and the same held on the way back. A node that loses
+  its network to the database or the bucket says so and recovers by itself. One whose
+  bucket fell silent had held requests for up to two hours (DEFECT.0293, ADR 0262).
+  One machine, local evidence only.
+- **[Teams have access](evidence/2026-12-25/team-grants-local.json).** A grant can name a group that the identity
+  provider keeps through SCIM (ADR 0263). Whoever joins or leaves it gains or loses the
+  access with the next request, for downloads, lists and searches of every format. An
+  administrator or owner can see who has access, also in the console. Local evidence
+  only.
+- **[A backup of a running installation](evidence/2026-12-25/live-recovery-local.json).** It can be restored to a chosen
+  moment, for example before a mistake, and with a second copy of the database's log a
+  lost disk loses nothing that was acknowledged. [The guide](docs/operator/live-recovery.md) has both.
+  Local evidence only.
+- **[System services](evidence/2026-12-25/system-services-local.json).** Two units for systemd and [a guide](docs/operator/systemd.md) make an
+  installation of one Linux machine: it starts with the machine, comes back after a
+  crash, upgrades with half a second of interruption and goes back. The services can
+  write to their own folder only. Local evidence only.
+- **[Wider tests](evidence/2026-12-25/restart-more-formats-local.json).** Kills and contested uploads are now tested for Composer,
+  NuGet, CRAN, Chef and APT too, and nine journeys of the object store also run on
+  [SeaweedFS](evidence/2026-12-25/second-object-store-local.json). The console's workflows pass in WebKit; a new workflow will run them
+  in Firefox and WebKit on both architectures.
+- **[Releases keep their files](evidence/2026-12-25/releases-keep-files-local.json).** A retention policy had retired files that
+  releases name, also those that a stage was serving, and a purge made that final
+  (DEFECT.0286). Policies and purges now leave them (ADR 0257). Deleting one by hand
+  stays possible, says how many releases need it, and can be undone. Local evidence
+  only.
+- **[Holds for every format](evidence/2026-12-25/holds-every-format-local.json).** Hold cases, and matters that a second
+  administrator reviews, had taken only container images. They now take files of any
+  format in one matter (ADR 0258). Local evidence only.
 - **[The license](evidence/2026-12-25/license-grant-local.json).** The owner chose BUSL-1.1 with conversion to
   MPL-2.0 four years after each release, similar to trstctl. [LICENSE](LICENSE) has
   the grant. Production use is free at any size and without a license key;
   hosting cratectl for others and competing products need a commercial license.
   [The record](docs/licensing.md) says what differs from trstctl's text. Nothing is
   published by this.
+- **[Requests can be repeated](evidence/2026-12-25/repeatable-changes-local.json).** 41 management changes ignored the
+  `Idempotency-Key` that the console, the Go client and the agents sent, so a
+  repeat made the change again or undid a later one (DEFECT.0270). Every change now
+  gives its first answer again (ADR 0254). The API description was incomplete
+  (DEFECT.0273). The server now embeds and serves it, and answers only what it
+  describes. The tests for this also found that a writer without a grant could
+  withdraw a release's distribution, and that an edge got nothing new after 1,000
+  releases (DEFECT.0271, DEFECT.0272). Local evidence only.
+- **[Bounds that hid something](evidence/2026-12-25/bounded-lists-local.json).** One release of 1,000 files stopped the
+  export of a tenant's journal for good, because its record was larger than the
+  export allowed (DEFECT.0277, ADR 0255). Release evidence was refused offline after
+  64 later scans, builds could not find their files among many that the caller may
+  not read, and a waiver could take another's place (DEFECT.0274 to DEFECT.0276).
+  Local evidence only.
+- **[Webhooks for every change, and work that does not wait](evidence/2026-12-25/webhooks-and-lanes-local.json).** A webhook can
+  receive any kind of change, by name, family or repository (ADR 0256). A receiver
+  that did not answer had delayed every tenant's index, and storage work had waited
+  behind a migration's checks; each kind of work now has slots of its own
+  (DEFECT.0280, DEFECT.0281). Claiming a job beside 100,000 others took half a
+  second and takes 0.1 milliseconds now (DEFECT.0282). Records of generic and
+  Maven publications did not name their repository (DEFECT.0279). Local evidence
+  only.
+- **[The audit journal answers what was served](evidence/2026-12-25/audit-records-local.json).** From a file's SHA-256
+  alone, an administrator can find who got it, where it came from, the policy and
+  the intelligence that allowed it, who released it and what a site acknowledged.
+  Changes of policies and sign-in providers had been journaled without what they
+  were changed to; a group that became administrators left no trace (DEFECT.0283).
+  Local evidence only.
+- **[Maintenance requests can be sent again too](evidence/2026-12-25/maintenance-changes-local.json).** Every operation
+  that takes a key is now tried twice, with the state moved on in between. A
+  repeated tiering request had moved more files without a record (DEFECT.0284).
+  Records of deletions, holds, sources and retention did not name their
+  repository, so webhooks for single repositories never got them (DEFECT.0285).
+  Local evidence only.
 - **[Campaign accepted at `0fd67eb`](evidence/2026-12-25/github-0fd67eb-exact-accepted.json).** All 52 jobs of 19 workflows
   passed at their first attempt, with 849 server tests on amd64 and 840 on
   arm64, each plainly and under the race detector. 12 more capabilities are

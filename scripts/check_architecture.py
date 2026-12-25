@@ -5,7 +5,7 @@ import pathlib,re,sys
 # Product binaries exclude all of them. No production HTTP file is exempt.
 # A build line that only integration builds satisfy, with one more tag or a choice of them.
 INTEGRATION_ONLY = r'//go:build integration( && ([a-z_]+|\([a-z_]+( \|\| [a-z_]+)+\)))?\n'
-SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/cargo_git_index_integration_test.go'),pathlib.Path('internal/server/puppet_restart_integration_test.go'),pathlib.Path('internal/server/gitlfs_public_host_integration_test.go'),pathlib.Path('internal/server/gitlfs_failover_integration_test.go'),pathlib.Path('internal/server/offline_upgrade_integration_test.go'),pathlib.Path('internal/server/scim_authentik_integration_test.go'),pathlib.Path('internal/server/gitlfs_locks_remote_integration_test.go'),pathlib.Path('internal/server/rubygems_signatures_integration_test.go'),pathlib.Path('internal/server/nuget_search_dotnet_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/p2_group_integration_test.go'),pathlib.Path('internal/server/cocoapods_trunk_integration_test.go'),pathlib.Path('internal/server/package_restart_integration_test.go'),pathlib.Path('internal/server/p2_restart_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
+SERVER_EXEC_TESTS={pathlib.Path('internal/server/database_failover_integration_test.go'),pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/cargo_git_index_integration_test.go'),pathlib.Path('internal/server/puppet_restart_integration_test.go'),pathlib.Path('internal/server/gitlfs_public_host_integration_test.go'),pathlib.Path('internal/server/gitlfs_failover_integration_test.go'),pathlib.Path('internal/server/offline_upgrade_integration_test.go'),pathlib.Path('internal/server/scim_authentik_integration_test.go'),pathlib.Path('internal/server/gitlfs_locks_remote_integration_test.go'),pathlib.Path('internal/server/rubygems_signatures_integration_test.go'),pathlib.Path('internal/server/nuget_search_dotnet_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/p2_group_integration_test.go'),pathlib.Path('internal/server/cocoapods_trunk_integration_test.go'),pathlib.Path('internal/server/package_restart_integration_test.go'),pathlib.Path('internal/server/restart_formats_integration_test.go'),pathlib.Path('internal/server/nuget_mono_integration_test.go'),pathlib.Path('internal/server/chef_knife_integration_test.go'),pathlib.Path('internal/server/conda_client_integration_test.go'),pathlib.Path('internal/server/seaweedfs_integration_test.go'),pathlib.Path('internal/server/live_recovery_integration_test.go'),pathlib.Path('internal/server/artifactory_client_integration_test.go'),pathlib.Path('internal/server/p2_restart_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
                    pathlib.Path('internal/server/cli_pages_integration_test.go'),
                    pathlib.Path('internal/server/go_proxy_process_integration_test.go'),
                    pathlib.Path('internal/server/conformance_suite_integration_test.go'),
@@ -221,6 +221,20 @@ def unscanned_dependencies(workspace):
    if directory.as_posix() not in followed[kind]: errors.append(f'{directory/name}: not followed by Dependabot')
  return errors
 
+def unordered_json(text):
+ """Whether a file that imports encoding/json/v2 writes maps in random order.
+
+ The order goes into digests, ETags and the addresses that are made of them.
+ """
+ name=re.search(r'(?:import )?(\w+)? ?"encoding/json/v2"',text)[1] or 'json'
+ for call in re.finditer(r'\b'+name+r'\.Marshal(?:Write|Encode)?\(',text):
+  depth=1;end=call.end()
+  while depth and end<len(text):
+   depth+={'(':1,')':-1}.get(text[end],0);end+=1
+  if 'Deterministic(true)' not in text[call.end():end]: return True
+ return False
+
+
 def architecture_errors(workspace=pathlib.Path('.')):
  errors=[]
  # Client SDKs and protocol integrations use the MPL-2.0 client model and ship
@@ -235,7 +249,7 @@ def architecture_errors(workspace=pathlib.Path('.')):
  # never import core packages, so their closure stays MPL-2.0.
  for directory in sorted((workspace / 'pkg').iterdir()) if (workspace / 'pkg').exists() else []:
   if directory.is_dir() and not (directory / 'LICENSE').exists(): errors.append(f'{directory.relative_to(workspace)}: missing the MPL-2.0 LICENSE text')
- for root in ('internal','cmd','pkg'):
+ for root in ('internal','cmd','api','pkg'):
   for p in (workspace / root).rglob('*.go'):
    p=p.relative_to(workspace)
    text=(workspace / p).read_text()
@@ -244,6 +258,7 @@ def architecture_errors(workspace=pathlib.Path('.')):
    if root=='pkg' and re.search(r'"ctlplne\.dev/cratectl/(?:internal|cmd)(?:/|")',text): errors.append(f'{p}: client SDK code imports core')
    if p.parent!=pathlib.Path('internal/crypto') and re.search(r'"(?:crypto/[^\"]+|hash/[^\"]+)"',text): errors.append(f'{p}: crypto outside boundary')
    if re.search(r'"[^\"]*/ee(?:/|\")',text): errors.append(f'{p}: core imports ee')
+   if '"encoding/json/v2"' in text and not p.name.endswith('_test.go') and unordered_json(text): errors.append(f'{p}: JSON written without a fixed order; use Deterministic(true)')
    if p.parent==pathlib.Path('internal/server') and re.search(r'"os/exec"',text) and not (p in SERVER_EXEC_TESTS and re.match(INTEGRATION_ONLY,text)):errors.append(f'{p}: registry HTTP process may not invoke package/build execution')
  # Fuzz every parser that untrusted input reaches (GOAL section 18).
  for directory in sorted((workspace / 'internal').iterdir()) if (workspace / 'internal').exists() else []:

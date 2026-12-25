@@ -464,7 +464,7 @@ func (s *Server) stageConanProxyCatalog(ctx context.Context, i store.Identity, k
 			return "upstream_metadata_invalid"
 		}
 	}
-	metadata, err := json.Marshal(c)
+	metadata, err := json.Marshal(c, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}
@@ -536,7 +536,7 @@ func (s *Server) stageConanProxyFile(ctx context.Context, i store.Identity, repo
 			}
 		}
 	}
-	encoded, err := json.Marshal(metadata)
+	encoded, err := json.Marshal(metadata, json.Deterministic(true))
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}

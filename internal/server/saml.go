@@ -275,16 +275,17 @@ func (s *Server) samlManagement(w http.ResponseWriter, r *http.Request, i store.
 			fail(w, 409, "saml_encryption_unavailable", "Configure cratectld with a SAML encryption key and certificate before requiring encrypted assertions.")
 			return true
 		}
-		stored, err := s.DB.SetSAML(r.Context(), i, o)
+		err = s.changed(w, r, func(ctx context.Context) error {
+			_, err := s.DB.SetSAML(ctx, i, o)
+			return err
+		})
 		if errors.Is(err, store.ErrConflict) {
 			fail(w, 400, "invalid_saml", "Use an http(s) metadata URL, 300-43200 max_session_seconds and groups mapped to reader, writer or admin.")
 			return true
 		}
 		if err != nil {
 			respondErr(w, err)
-			return true
 		}
-		writeJSON(w, 200, stored)
 	default:
 		fail(w, 405, "method_not_allowed", "Read the SAML provider with GET; replace it with PUT.")
 	}

@@ -360,10 +360,7 @@ func (s *Store) AttachSBOM(ctx context.Context, i Identity, repo, path string, r
 	if err != nil {
 		return out, err
 	}
-	_, err = s.Mutate(ctx, i, "", "", "artifact.sbom.attached", func(tx pgx.Tx) (any, int, error) {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
-			return nil, 0, err
-		}
+	_, err = s.mutateIntentChecked(ctx, i, "", "", "artifact.sbom.attached", true, writableRepository(ctx, i, repo), func(tx pgx.Tx) (any, int, error) {
 		// Assessment evidence attaches to stored bytes whatever their
 		// current decision, so content under review can be assessed.
 		err := tx.QueryRow(ctx, `SELECT digest FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&out.ArtifactDigest)

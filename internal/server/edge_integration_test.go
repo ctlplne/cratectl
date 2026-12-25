@@ -19,6 +19,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/jackc/pgx/v5"
 )
 
 // An edge installation (here, the replica tenant) is kept in step by the
@@ -27,7 +28,9 @@ import (
 // trusted key and the source records the edge's exact receipt; a repeated
 // pass changes nothing; a bundle signed by another key is refused and stays
 // unacknowledged; and a withdrawal at the source retires the files on the
-// edge so its clients can no longer fetch them.
+// edge so its clients can no longer fetch them. A new release arrives however
+// many came before it, and one that the edge's credential may not read is
+// counted without its name and does not stop the others.
 func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) { edgeSyncJourney(t, false) }
 
 // The same journey with the edge as a separate installation: its own
@@ -76,29 +79,34 @@ func edgeSyncJourney(t *testing.T, installations bool) {
 	run(true, openssl, "pkey", "-in", path("rogue.pem"), "-pubout", "-out", path("rogue.pub"))
 	payload := make([]byte, 200<<10)
 	rand.New(rand.NewSource(11)).Read(payload)
-	release := func(version string, files map[string]string, key string) {
+	releaseOf := func(repository, name, version string, files map[string]string, key string) {
 		t.Helper()
 		artifacts := []map[string]string{}
-		for name, body := range files {
-			mavenPut(t, p.s, p.sourceOwner, "builds", "app/"+version+"/"+name, body)
-			artifacts = append(artifacts, map[string]string{"repository": "builds", "path": "app/" + version + "/" + name})
+		for file, body := range files {
+			mavenPut(t, p.s, p.sourceOwner, repository, name+"/"+version+"/"+file, body)
+			artifacts = append(artifacts, map[string]string{"repository": repository, "path": name + "/" + version + "/" + file})
 		}
-		request, _ := json.Marshal(map[string]any{"name": "app", "version": version, "artifacts": artifacts})
-		if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases", string(request), "Idempotency-Key", "edge-release-"+version); w.Code != 201 {
+		request, _ := json.Marshal(map[string]any{"name": name, "version": version, "artifacts": artifacts})
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases", string(request), "Idempotency-Key", "edge-release-"+name+version); w.Code != 201 {
 			t.Fatal("release", w.Code, w.Body.String())
 		}
-		document := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/releases/app/"+version+"/bundle-document", "").Body.String()
+		at := "/api/v1/releases/" + name + "/" + version
+		document := mavenHTTP(t, p.s, p.sourceOwner, "GET", at+"/bundle-document", "").Body.String()
 		pae := "DSSEv1 " + strconv.Itoa(len(store.ReleaseBundlePayloadType)) + " " + store.ReleaseBundlePayloadType + " " + strconv.Itoa(len(document)) + " " + document
 		os.WriteFile(path("pae"), []byte(pae), 0600)
 		signature := run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", path(key), "-in", path("pae"))
 		envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString([]byte(document)), "payloadType": store.ReleaseBundlePayloadType,
 			"signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
-		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/releases/app/"+version+"/bundle-signature", string(envelope), "Idempotency-Key", "edge-sign-"+version); w.Code != 200 {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", at+"/bundle-signature", string(envelope), "Idempotency-Key", "edge-sign-"+name+version); w.Code != 200 {
 			t.Fatal("attach signature", w.Code, w.Body.String())
 		}
-		if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/app/"+version+"/distributions", `{"destination": "edge-1", "wave": 1}`, "Idempotency-Key", "edge-dist-"+version); w.Code != 201 {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", at+"/distributions", `{"destination": "edge-1", "wave": 1}`, "Idempotency-Key", "edge-dist-"+name+version); w.Code != 201 {
 			t.Fatal("distribute", w.Code, w.Body.String())
 		}
+	}
+	release := func(version string, files map[string]string, key string) {
+		t.Helper()
+		releaseOf("builds", "app", version, files, key)
 	}
 	release("1.0", map[string]string{"app.tar": string(payload), "notes.txt": "edge release notes\n"}, "signer.pem")
 
@@ -140,6 +148,40 @@ func edgeSyncJourney(t *testing.T, installations bool) {
 	}
 	if out := sync(true, "signer.pub", "2m"); strings.Contains(out, "app@1.0") {
 		t.Fatal("a repeated pass changed something", out)
+	}
+	// 1,100 releases that this destination received earlier, and one of a
+	// repository that the edge's credential may not read.
+	const earlier = 1100
+	if err := p.s.DB.Tx(context.Background(), p.source, true, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(context.Background(), `INSERT INTO cratectl.releases(tenant,name,version,manifest,manifest_digest,creator) SELECT tenant,'earlier',n::text,manifest,manifest_digest,creator FROM cratectl.releases,generate_series(1,$1::int) n WHERE name='app' AND version='1.0'`, earlier); err != nil {
+			return err
+		}
+		_, err := tx.Exec(context.Background(), `INSERT INTO cratectl.release_distributions(tenant,name,version,destination,wave,state,created_by) SELECT tenant,name,version,'edge-1',1,'acknowledged',creator FROM cratectl.releases WHERE name='earlier'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "closed", Format: "generic", Mode: "hosted", Access: "restricted"})
+	releaseOf("closed", "hidden-app", "1.0", map[string]string{"plan.txt": "not for this edge\n"}, "signer.pem")
+	release("1.2", map[string]string{"notes.txt": "edge release 1.2\n"}, "signer.pem")
+	if out := sync(true, "signer.pub", "2m"); !strings.Contains(out, `"acknowledged":["app@1.2"]`) || !strings.Contains(out, `"hidden":1`) || strings.Contains(out, "hidden-app") {
+		t.Fatal("edge-sync after many releases", out)
+	}
+	if w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/r/edge-apps/app/1.2/notes.txt", ""); w.Code != 200 {
+		t.Fatal("the edge does not serve the newest release", w.Code)
+	}
+	var all struct {
+		Items []store.DestinationDistribution
+		Pages int
+	}
+	if out := run(true, cli, "--config", sourceConfig, "--all-pages", "--path", "/api/v1/distributions?destination=edge-1&limit=500"); json.Unmarshal([]byte(out), &all) != nil || len(all.Items) != earlier+2 || all.Pages != 3 {
+		t.Fatal("every page of the distributions", len(all.Items), all.Pages)
+	}
+	for query, want := range map[string]int{"": 400, "destination=edge-1&limit=0": 400, "destination=edge-1&limit=1001": 400, "destination=edge-1&cursor=words": 400,
+		"destination=edge-1&destination=edge-2": 400, "destination=edge-1&state=pending": 400, "destination=edge-1&limit=1000": 200} {
+		if w := mavenHTTP(t, p.s, link, "GET", "/api/v1/distributions?"+query, ""); w.Code != want {
+			t.Error("distributions", query, w.Code, w.Body.String())
+		}
 	}
 	// A bundle signed by another key is refused and stays unacknowledged.
 	release("1.1", map[string]string{"notes.txt": "edge release 1.1\n"}, "rogue.pem")

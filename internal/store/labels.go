@@ -81,19 +81,21 @@ func (s *Store) SetRepositoryLabels(ctx context.Context, i Identity, repo string
 		return ErrConflict
 	}
 	// Labels apply to every repository mode, so this is not a content write.
-	_, err := s.Mutate(ctx, i, "", "", "repository.labels.changed", func(tx pgx.Tx) (any, int, error) {
+	authorize := func(tx pgx.Tx) error {
 		// Administrators and the repository's owners label it. Ownership
 		// delegates management, not content access, so an owner needs no read
 		// grant.
 		if i.Role == "admin" {
-			if _, err := repositoryInTx(ctx, tx, i, repo, "read"); err != nil {
-				return nil, 0, err
-			}
-		} else if owner, err := ownsRepositoryInTx(ctx, tx, i, repo); err != nil {
-			return nil, 0, err
-		} else if !owner {
-			return nil, 0, ErrDenied
+			_, err := repositoryInTx(ctx, tx, i, repo, "read")
+			return err
 		}
+		owner, err := ownsRepositoryInTx(ctx, tx, i, repo)
+		if err == nil && !owner {
+			err = ErrDenied
+		}
+		return err
+	}
+	_, err := s.mutateIntentChecked(ctx, i, "", "", "repository.labels.changed", true, authorize, func(tx pgx.Tx) (any, int, error) {
 		if _, err := tx.Exec(ctx, `DELETE FROM cratectl.repository_labels WHERE repository=$1`, repo); err != nil {
 			return nil, 0, err
 		}
@@ -132,9 +134,6 @@ func (s *Store) SetArtifactProperties(ctx context.Context, i Identity, repo, pat
 		return ErrConflict
 	}
 	_, err := s.MutateRepository(ctx, i, repo, "", "", "artifact.properties.changed", func(tx pgx.Tx) (any, int, error) {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
-			return nil, 0, err
-		}
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE repository=$1 AND path=$2)`, repo, path).Scan(&exists); err != nil {
 			return nil, 0, err

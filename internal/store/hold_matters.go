@@ -131,8 +131,11 @@ func (s *Store) SetHoldMatter(ctx context.Context, i Identity, name, key, fp str
 	})
 }
 
-// A preservation decision needs only a bounded immutable coordinate. Package
-// metadata is neither fetched nor interpreted while authorizing a hold.
+// holdReferenceInTx reads the file that a hold is to protect: any that the
+// lifecycle knows, in a repository of any state. Indexes and catalogs, which
+// change with every publication, are not among them. The name of a container
+// image or layer is its digest, so its metadata is neither fetched nor
+// interpreted.
 func holdReferenceInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path string) (Artifact, error) {
 	if i.Role != "admin" {
 		return Artifact{}, ErrDenied
@@ -144,7 +147,10 @@ func holdReferenceInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path st
 	if e != nil {
 		return Artifact{}, e
 	}
-	if r.Format != "oci" || r.Mode == "group" {
+	if r.Format != "oci" {
+		return artifactLifecycleRecordRetained(ctx, tx, i, repo, path)
+	}
+	if r.Mode == "group" || !lifecycleOCIPath(path) {
 		return Artifact{}, ErrConflict
 	}
 	a := Artifact{Repository: repo, Path: path}

@@ -41,10 +41,12 @@ func TestRepositoryLabelsAndArtifactPropertiesWithCurl(t *testing.T) {
 	}
 	reader := provisionReader(t, p, "labels-reader")
 	private := t.TempDir()
+	calls := 0
 	call := func(token, method, target, body string) (int, string) {
 		t.Helper()
+		calls++
 		header := filepath.Join(private, token[:8]+".header")
-		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: "+strconv.Itoa(len(body))+method+"\n"), 0600); err != nil {
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: labels-journey-"+strconv.Itoa(calls)+"\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
 		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}

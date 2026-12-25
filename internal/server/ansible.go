@@ -380,7 +380,7 @@ func (s *Server) ansiblePublish(w http.ResponseWriter, r *http.Request, i store.
 		fail(w, 422, "invalid_collection", "Publish an artifact built by ansible-galaxy collection build: MANIFEST.json and FILES.json must describe every member with its SHA-256, and members must be contained regular files, directories or relative symlinks.")
 		return
 	}
-	metadata, err := json.Marshal(store.AnsibleCollection{Collection: collection, Validated: true})
+	metadata, err := json.Marshal(store.AnsibleCollection{Collection: collection, Validated: true}, json.Deterministic(true))
 	if err == nil {
 		err = s.DB.PublishAnsibleCollection(ctx, i, repo.Name, store.Artifact{Path: galaxy.ArtifactPath(collection.Namespace, collection.Name, collection.Version),
 			Digest: object.Digest, Size: object.Size, MediaType: store.AnsibleCollectionMedia, Metadata: metadata})
@@ -439,7 +439,7 @@ func (s *Server) ansibleSigning(w http.ResponseWriter, r *http.Request, i store.
 			fail(w, 422, "invalid_signing_key", "Send the repository's armored OpenPGP public key.")
 			return
 		}
-		metadata, _ := json.Marshal(store.AnsibleSigningKey{KeyID: id, Validated: true})
+		metadata, _ := json.Marshal(store.AnsibleSigningKey{KeyID: id, Validated: true}, json.Deterministic(true))
 		a = store.Artifact{Path: store.AnsibleSigningKeyPath, MediaType: store.AnsibleSigningKeyMedia, Metadata: metadata}
 	} else {
 		file, ok := strings.CutSuffix(strings.TrimPrefix(p, ansibleSignatureURL), ".asc")
@@ -486,7 +486,7 @@ func (s *Server) ansibleSigning(w http.ResponseWriter, r *http.Request, i store.
 			fail(w, 422, "invalid_signature", "Sign this version's MANIFEST.json with the repository's published key (gpg --armor --detach-sign).")
 			return
 		}
-		metadata, _ := json.Marshal(store.AnsibleSignature{Collection: resolved.artifact.Digest, Manifest: crypt.Digest(manifest), KeyID: signer, Validated: true})
+		metadata, _ := json.Marshal(store.AnsibleSignature{Collection: resolved.artifact.Digest, Manifest: crypt.Digest(manifest), KeyID: signer, Validated: true}, json.Deterministic(true))
 		a = store.Artifact{Path: store.AnsibleSignaturePath(namespace, name, version), MediaType: store.AnsibleSignatureMedia, Metadata: metadata}
 	}
 	object, err := s.Blobs.Put(r.Context(), i.Tenant, bytes.NewReader(body), "", int64(len(body)))
@@ -576,7 +576,7 @@ func (s *Server) publishAnsibleRole(w http.ResponseWriter, r *http.Request, i st
 		respondErr(w, err)
 		return
 	}
-	metadata, _ := json.Marshal(store.AnsibleRole{Namespace: namespace, Name: name, Version: version, Validated: true})
+	metadata, _ := json.Marshal(store.AnsibleRole{Namespace: namespace, Name: name, Version: version, Validated: true}, json.Deterministic(true))
 	if err := s.DB.PublishAnsibleRole(ctx, i, repo.Name, store.Artifact{Path: galaxy.RolePath(namespace, name, version), Digest: object.Digest,
 		Size: object.Size, MediaType: store.AnsibleCollectionMedia, Metadata: metadata}); err != nil {
 		respondErr(w, err)

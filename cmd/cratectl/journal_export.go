@@ -112,9 +112,9 @@ func collectJournal(ctx context.Context, client *http.Client, base, token string
 		if err != nil {
 			return crypt.JournalVerification{}, err
 		}
-		raw, readErr := io.ReadAll(io.LimitReader(response.Body, crypt.MaxJournalPageBytes+1))
+		raw, readErr := io.ReadAll(io.LimitReader(response.Body, crypt.MaxJournalLargePageBytes+1))
 		response.Body.Close()
-		if readErr != nil || response.StatusCode != 200 || len(raw) > crypt.MaxJournalPageBytes || !bytes.HasSuffix(raw, []byte{'\n'}) {
+		if readErr != nil || response.StatusCode != 200 || len(raw) > crypt.MaxJournalLargePageBytes || !bytes.HasSuffix(raw, []byte{'\n'}) {
 			return crypt.JournalVerification{}, crypt.ErrJournalEvidence
 		}
 		if int64(len(raw)) > budget-size {

@@ -36,6 +36,18 @@ type ArtifactStatePreview struct {
 	ActiveRetrievals int           `json:"active_retrievals"`
 	RetainedBytes    bool          `json:"retained_bytes"`
 	DryRun           bool          `json:"dry_run"`
+	// Releases counts, in the preview of a deletion, the releases that need the
+	// file. Without it they cannot be promoted, distributed or rolled back to.
+	Releases *int `json:"releases,omitempty"`
+}
+
+// A journal record names at its top what the change is about. The index of
+// activity and webhooks for single repositories look for it there.
+type artifactStateRecord struct {
+	Repository string `json:"repository"`
+	Path       string `json:"path"`
+	Digest     string `json:"digest"`
+	ArtifactStatePreview
 }
 
 func artifactLifecycleRecord(ctx context.Context, tx pgx.Tx, i Identity, repo, path string) (Artifact, error) {
@@ -495,13 +507,18 @@ func (s *Store) ChangeArtifactState(ctx context.Context, i Identity, repo, key, 
 		var out ArtifactStatePreview
 		e := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 			var e error
-			out, e = artifactStatePreview(ctx, tx, i, repo, input, budget)
+			if out, e = artifactStatePreview(ctx, tx, i, repo, input, budget); e != nil || input.Action != "delete" {
+				return e
+			}
+			releases, e := releasesNamingInTx(ctx, tx, repo, input.Path, input.Digest)
+			out.Releases = &releases
 			return e
 		})
 		return jsonResult(out, 200, e)
 	}
 	return s.mutateIntentChecked(ctx, i, key, fp, "artifact.lifecycle.changed", true, func(tx pgx.Tx) error { return authorizeArtifactLifecycle(ctx, tx, i, repo, input) }, func(tx pgx.Tx) (any, int, error) {
-		return changeArtifactState(ctx, tx, i, repo, input, budget, verified)
+		out, e := changeArtifactState(ctx, tx, i, repo, input, budget, verified)
+		return answered{artifactStateRecord{repo, input.Path, input.Digest, out}, out}, 200, e
 	})
 }
 
@@ -519,7 +536,7 @@ func authorizeArtifactLifecycle(ctx context.Context, tx pgx.Tx, i Identity, repo
 func (s *Store) ReplayArtifactLifecycle(ctx context.Context, i Identity, repo, key, fp string, input ArtifactStateRequest) (Result, bool, error) {
 	return s.replayMutationChecked(ctx, i, key, fp, func(tx pgx.Tx) error { return authorizeArtifactLifecycle(ctx, tx, i, repo, input) })
 }
-func changeArtifactState(ctx context.Context, tx pgx.Tx, i Identity, repo string, input ArtifactStateRequest, budget int, verified []Artifact) (any, int, error) {
+func changeArtifactState(ctx context.Context, tx pgx.Tx, i Identity, repo string, input ArtifactStateRequest, budget int, verified []Artifact) (ArtifactStatePreview, error) {
 	return changeArtifactStateReferenced(ctx, tx, i, repo, input, budget, verified, false)
 }
 
@@ -528,33 +545,33 @@ func changeArtifactState(ctx context.Context, tx pgx.Tx, i Identity, repo string
 // replica mirrors a state its source already reached, whose feed can present
 // a child's withdrawal before its parent's, or a denied child under a live
 // index.
-func changeArtifactStateReferenced(ctx context.Context, tx pgx.Tx, i Identity, repo string, input ArtifactStateRequest, budget int, verified []Artifact, referenced bool) (any, int, error) {
+func changeArtifactStateReferenced(ctx context.Context, tx pgx.Tx, i Identity, repo string, input ArtifactStateRequest, budget int, verified []Artifact, referenced bool) (ArtifactStatePreview, error) {
 	out, e := artifactStatePreview(ctx, tx, i, repo, input, budget)
 	if e != nil {
-		return nil, 0, e
+		return out, e
 	}
 	state := out.Current
 	if state.Held && (input.Action == "delete" || input.Action == "restore") {
-		return nil, 0, ErrHeld
+		return out, ErrHeld
 	}
 	switch input.Action {
 	case "delete":
 		if len(out.StrongParents) > 0 && !referenced {
-			return nil, 0, ErrReferenced
+			return out, ErrReferenced
 		}
 		state.Deleted = true
 	case "restore":
 		if !state.Deleted {
-			return nil, 0, ErrConflict
+			return out, ErrConflict
 		}
 		current, e := restorationGraph(ctx, tx, repo, input.Path)
 		if e != nil {
-			return nil, 0, e
+			return out, e
 		}
 		left, _ := json.Marshal(current)
 		right, _ := json.Marshal(verified)
 		if len(verified) == 0 || !bytes.Equal(left, right) {
-			return nil, 0, ErrLifecycleRevision
+			return out, ErrLifecycleRevision
 		}
 		state.Deleted = false
 	case "hold":
@@ -566,20 +583,20 @@ func changeArtifactStateReferenced(ctx context.Context, tx pgx.Tx, i Identity, r
 	}
 	sequence, e := nextEventSequence(ctx, tx, i)
 	if e != nil {
-		return nil, 0, e
+		return out, e
 	}
 	_, e = tx.Exec(ctx, `INSERT INTO cratectl.artifact_lifecycle(tenant,repository,path,digest,deleted,revision,hold_reason,hold_until,reason,actor,change_sequence) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(tenant,repository,path) DO UPDATE SET deleted=excluded.deleted,revision=excluded.revision,hold_reason=excluded.hold_reason,hold_until=excluded.hold_until,reason=excluded.reason,actor=excluded.actor,change_sequence=excluded.change_sequence,changed_at=clock_timestamp()`, i.Tenant, repo, input.Path, input.Digest, state.Deleted, state.Revision+1, state.HoldReason, state.HoldUntil, input.Reason, i.Actor, sequence)
 	if e != nil {
-		return nil, 0, e
+		return out, e
 	}
 	if input.Action == "delete" {
 		_, e = tx.Exec(ctx, `UPDATE cratectl.retrievals SET generation=generation+1,state='failed',lease_until='epoch',fresh_until='epoch',stale_until='epoch',last_error='artifact_deleted',changed_at=clock_timestamp(),change_sequence=$3 WHERE repository=$1 AND path=$2 AND state='fetching'`, repo, input.Path, sequence)
 		if e != nil {
-			return nil, 0, e
+			return out, e
 		}
 	}
 	out.Current, e = artifactStateInTx(ctx, tx, repo, input.Path)
-	return out, 200, e
+	return out, e
 }
 
 // Native OCI deletion resolves the current revision atomically. Tags retain a
@@ -626,7 +643,8 @@ func (s *Store) DeleteOCI(ctx context.Context, i Identity, repo, image, kind, re
 		if e != nil {
 			return nil, 0, e
 		}
-		out, _, e := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: path, Digest: strings.TrimPrefix(ref, "sha256:"), ExpectedRevision: state.Revision, Action: "delete", Reason: "native OCI DELETE"}, budget, nil)
-		return out, 202, e
+		digest := strings.TrimPrefix(ref, "sha256:")
+		out, e := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: path, Digest: digest, ExpectedRevision: state.Revision, Action: "delete", Reason: "native OCI DELETE"}, budget, nil)
+		return answered{artifactStateRecord{repo, path, digest, out}, out}, 202, e
 	})
 }

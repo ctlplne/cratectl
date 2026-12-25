@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"net/url"
 	"os"
@@ -97,19 +98,13 @@ func runEdgeSync(args []string, out io.Writer) error {
 	}
 	save := func() error { return writeState(*stateDir, "edge-state.json", state) }
 
-	raw, status, err := source.do(ctx, "GET", "/api/v1/distributions?"+url.Values{"destination": {*destination}}.Encode(), nil, 16<<20)
-	if err != nil || status != 200 {
-		return fmt.Errorf("cannot list this destination's distributions at the source (HTTP %d)", status)
-	}
-	var listing struct {
-		Items []store.DestinationDistribution `json:"items"`
-	}
-	if json.Unmarshal(raw, &listing) != nil {
-		return errors.New("unreadable distribution list")
-	}
+	hidden := 0
 	report := map[string]any{"destination": *destination, "imported": []string{}, "acknowledged": []string{}, "retired": []string{}, "waiting": []string{}}
 	add := func(field, value string) { report[field] = append(report[field].([]string), value) }
-	for _, d := range listing.Items {
+	for d, err := range distributionsTo(ctx, source, *destination, &hidden) {
+		if err != nil {
+			return err
+		}
 		id := d.Name + "@" + d.Version
 		r := state.Releases[id]
 		if r == nil {
@@ -173,7 +168,41 @@ func runEdgeSync(args []string, out io.Writer) error {
 			return err
 		}
 	}
+	// Releases that this credential may not read stay pending at the source.
+	report["hidden"] = hidden
 	return json.NewEncoder(out).Encode(report)
+}
+
+// distributionsTo reads the releases distributed to a destination page by
+// page, and counts those that the credential may not read.
+func distributionsTo(ctx context.Context, source agentClient, destination string, hidden *int) iter.Seq2[store.DestinationDistribution, error] {
+	return func(yield func(store.DestinationDistribution, error) bool) {
+		query := url.Values{"destination": {destination}}
+		for {
+			raw, status, err := source.do(ctx, "GET", "/api/v1/distributions?"+query.Encode(), nil, 16<<20)
+			var page store.DestinationPage
+			switch {
+			case err != nil || status != 200:
+				err = fmt.Errorf("cannot list this destination's distributions at the source (HTTP %d)", status)
+			case json.Unmarshal(raw, &page) != nil:
+				err = errors.New("unreadable distribution list")
+			}
+			if err != nil {
+				yield(store.DestinationDistribution{}, err)
+				return
+			}
+			*hidden += page.Hidden
+			for _, d := range page.Items {
+				if !yield(d, nil) {
+					return
+				}
+			}
+			if page.Next == "" {
+				return
+			}
+			query.Set("cursor", page.Next)
+		}
+	}
 }
 
 func safeName(s string) string {

@@ -1,7 +1,8 @@
 # Find, inspect and recover reference holds
 
-A hold protects one exact canonical OCI manifest/blob or materialized generic,
-Maven, npm or PyPI reference from deletion, restore and changed-byte replacement.
+A hold protects one stored file of any format, such as a package archive or a
+container image, from deletion, restore and changed-byte replacement. Indexes and
+catalogs, which change with every publication, cannot be held.
 Downloads keep their existing repository, cache freshness and content-policy checks.
 Release preserves the reference, bytes and earlier journal receipts.
 [Retention](retention.md#other-formats) also keeps the other files of a held file's version.
@@ -34,16 +35,17 @@ The original per-reference API retains one hold slot. A new placement replaces
 that slot's reason/expiry under the exact lifecycle revision. Independent named
 cases now provide additional protection for the same reference. Releasing the
 original slot or any one case leaves every other active protection in force.
-Independent cases and matters currently require canonical OCI subjects. Other
-formats use the original slot; see [native reference lifecycle](native-lifecycle.md).
-Canonical OCI cross-reference matters and reviewed bulk changes are in development
-below. Complete other-format legal/bulk policy, physical GC and full production recovery remain required. This feature is not a
-legal-compliance verdict. An omitted expiry requires explicit administrator release.
+Cases and matters take files of every format
+([ADR 0258](../adr/0258-holds-for-every-format.md)). A version of several files,
+such as a Maven POM with its jars, needs a hold on each file that nobody may
+delete; [retention](retention.md#other-formats) keeps the whole version as soon as
+one file is held. This feature is not a legal-compliance verdict. An omitted
+expiry requires explicit administrator release.
 
 ## Independent named cases
 
 Storage → Reference holds includes **Independent hold cases**. Choose **Place
-independent hold**, enter the repository, canonical digest path and case name,
+independent hold**, enter the repository, the exact path of the file and a case name,
 then read the current case before previewing. Each case has its own revision.
 Names start with a lowercase letter and contain at most 63 lowercase letters,
 digits or hyphens; `legacy` is reserved. A name identifies a case for that exact
@@ -96,8 +98,8 @@ its original historical scope.
 
 In **Storage → Reference holds → Cross-reference hold matters**, create an open
 matter with its purpose and reason. Inspect the matter and choose **Preview
-membership change**. Supply one repository and canonical digest path per line,
-separated by a space. For example, a manifest reference is
+membership change**. Supply one repository and one exact path per line,
+separated by a space: `packages com/example/app/1.0/app-1.0.jar`, or for an image
 `example app/manifests/sha256:EXACT_DIGEST`. The server resolves each immutable
 reference; it rejects duplicates and a complete list that exceeds its configured
 target or metadata budget. A matter can span repositories within one tenant.

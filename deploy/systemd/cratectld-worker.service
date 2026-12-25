@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: BUSL-1.1
+[Unit]
+Description=cratectl worker
+Documentation=https://github.com/ctlplne/cratectl/blob/main/docs/operator/systemd.md
+Wants=network-online.target
+After=network-online.target postgresql.service cratectld.service
+# The database may come later than this service.
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+User=cratectl
+Group=cratectl
+# CRATECTL_WORKER_FLAGS holds more flags of "cratectld worker".
+Environment=CRATECTL_WORKER_FLAGS=
+EnvironmentFile=-/etc/cratectl/worker.env
+ExecStart=/usr/local/lib/cratectl/current/cratectld worker --config /var/lib/cratectl/installation/runtime.json $CRATECTL_WORKER_FLAGS
+Restart=always
+RestartSec=1
+# A job that is cut off is taken up again after its lease.
+TimeoutStopSec=30
+LimitNOFILE=65536
+StateDirectory=cratectl
+StateDirectoryMode=0700
+UMask=0077
+
+# The worker needs its state, the network and nothing else.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+PrivateUsers=yes
+ProcSubset=pid
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallErrorNumber=EPERM
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+
+[Install]
+WantedBy=multi-user.target

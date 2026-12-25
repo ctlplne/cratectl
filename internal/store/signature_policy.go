@@ -152,6 +152,7 @@ func (s *Store) SetSignaturePolicy(ctx context.Context, i Identity, repo string,
 			if value, err = json.Marshal(policy); err != nil {
 				return nil, 0, err
 			}
+			summary["policy"] = policy
 			switch r.Format {
 			case SwiftFormat:
 				summary["swift_certificates"], summary["require_signed"] = len(policy.SwiftCertificates), policy.RequireSigned
@@ -164,7 +165,7 @@ func (s *Store) SetSignaturePolicy(ctx context.Context, i Identity, repo string,
 		if _, err := tx.Exec(ctx, `UPDATE cratectl.repositories SET settings=CASE WHEN $2::jsonb='null'::jsonb THEN settings-'signature_policy' ELSE jsonb_set(settings,'{signature_policy}',$2::jsonb,true) END WHERE name=$1`, repo, value); err != nil {
 			return nil, 0, err
 		}
-		return summary, 200, nil
+		return answered{summary, map[string]any{"repository": repo, "enforced": policy != nil}}, 200, nil
 	})
 	return err
 }

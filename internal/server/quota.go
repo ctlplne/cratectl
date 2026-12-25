@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -39,12 +40,10 @@ func (s *Server) quotaManagement(w http.ResponseWriter, r *http.Request, i store
 			fail(w, 400, "invalid_quota", "Send {\"max_bytes\": N, \"max_artifacts\": N}; zero removes a limit.")
 			return true
 		}
-		usage, err := s.DB.SetRepositoryQuota(r.Context(), i, repo, q)
-		if err != nil {
-			respondErr(w, err)
-			return true
-		}
-		writeJSON(w, http.StatusOK, usage)
+		s.change(w, r, func(ctx context.Context) error {
+			_, err := s.DB.SetRepositoryQuota(ctx, i, repo, q)
+			return err
+		})
 	default:
 		fail(w, 405, "method_not_allowed", "Read usage with GET; set the quota with PUT.")
 	}

@@ -175,7 +175,7 @@ func TestProjectionsLagWithoutGatingAccess(t *testing.T) {
 	if pending, lag := backlog(); pending != otherPending() || (pending == 0) != (lag == 0) {
 		t.Fatal("installation backlog after this tenant caught up", pending, lag)
 	}
-	if _, body := get("/api/v1/activity?limit=1000"); !strings.Contains(body, `"kind":"artifact.published"`) {
+	if _, body := get("/api/v1/activity?limit=1000"); !strings.Contains(body, `"kind":"artifact.published","repository":"files","path":"tool/1.0/tool.bin"`) {
 		t.Fatal("the index lacks the published package after catching up", body)
 	}
 }

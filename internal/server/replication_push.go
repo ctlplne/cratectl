@@ -460,21 +460,24 @@ func (s *Server) replicationPushRun(w http.ResponseWriter, r *http.Request, i st
 		respondErr(w, store.ErrDenied)
 		return
 	}
-	outcome, result, err := s.pushReplication(r.Context(), i, repo)
-	if replicationBusy(w, err) {
-		return
-	}
-	result.Failure = map[bool]string{true: "", false: outcome}[outcome == "complete" || outcome == "partial"]
-	writeJSON(w, 200, result)
+	err := s.changed(w, r, func(answering context.Context) error {
+		made, err := s.DB.Repeated(answering, i)
+		if !made && err == nil {
+			_, err = s.pushReplication(r.Context(), answering, i, repo)
+		}
+		return err
+	})
+	replicationBusy(w, err)
 }
 
 // pushReplication leases the source repository, pushes pages until the
 // target completes the pass or the run's bounds are reached, and records the
-// run's failure on the source.
-func (s *Server) pushReplication(ctx context.Context, i store.Identity, repo string) (string, replicationRunResult, error) {
+// run's failure on the source. Its summary answers the request that the
+// answering context carries, if any.
+func (s *Server) pushReplication(ctx, answering context.Context, i store.Identity, repo string) (string, error) {
 	token, err := crypt.Token()
 	if err != nil {
-		return "", replicationRunResult{}, err
+		return "", err
 	}
 	pass, err := s.DB.AcquireReplicationPass(ctx, i, repo, token, replicationLease)
 	if err == nil && pass.Repository.Settings.ReplicationPush == nil {
@@ -482,21 +485,21 @@ func (s *Server) pushReplication(ctx context.Context, i store.Identity, repo str
 		err = store.ErrConflict
 	}
 	if err != nil {
-		return "", replicationRunResult{}, err
+		return "", err
 	}
 	result := s.pushPass(ctx, i, pass.Repository)
-	release, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	release, stop := context.WithTimeout(context.WithoutCancel(answering), 3*time.Second)
 	defer stop()
-	if err := s.DB.ReleaseReplicationPass(release, i, pass, result.Failure); err != nil {
-		return "", result, err
+	if err := s.DB.AnswerReplicationRun(release, i, pass, result.Failure, result); err != nil {
+		return "", err
 	}
 	switch {
 	case result.Failure != "":
-		return result.Failure, result, nil
+		return result.Failure, nil
 	case result.Complete:
-		return "complete", result, nil
+		return "complete", nil
 	default:
-		return "partial", result, nil
+		return "partial", nil
 	}
 }
 

@@ -53,13 +53,7 @@ func (s *Server) purgeManagement(w http.ResponseWriter, r *http.Request, i store
 	}
 	fp := crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), data...))
 	if !input.DryRun {
-		prior, found, e := s.DB.ReplayMutation(r.Context(), i, key, fp)
-		if e != nil {
-			respondErr(w, e)
-			return true
-		}
-		if found {
-			writeLifecycleResult(w, prior)
+		if s.replayed(w, r, i, key, fp) {
 			return true
 		}
 	}
@@ -127,13 +121,7 @@ func (s *Server) purgeScheduleManagement(w http.ResponseWriter, r *http.Request,
 			return true
 		}
 		fp := crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), data...))
-		prior, found, e := s.DB.ReplayMutation(r.Context(), i, key, fp)
-		if e != nil {
-			respondErr(w, e)
-			return true
-		}
-		if found {
-			writeLifecycleResult(w, prior)
+		if s.replayed(w, r, i, key, fp) {
 			return true
 		}
 		result, e := s.DB.SetPurgeSchedule(r.Context(), i, bits[1], key, fp, input)

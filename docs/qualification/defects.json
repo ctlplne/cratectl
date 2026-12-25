@@ -2745,6 +2745,246 @@
       "replay": "evidence/2026-12-25/fuzz-long-local.json",
       "limits": "Found after four seconds of fuzzing with two workers. The repaired test ran with the input as a seed in the campaign accepted at 0fd67eb0, and for 90 seconds on this Mac.",
       "native_replay": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "DEFECT.0270",
+      "summary": "41 management changes ignored the Idempotency-Key that the console, the Go client and the agents sent. A repeated request made its change again, undid a later one, or was refused although the change had been made.",
+      "state": "repaired and replayed locally",
+      "candidate": "b7b5346f10e408defe813a7bf8a0a754bf2573ae",
+      "first_failure": "evidence/2026-12-25/repeatable-changes-local.json",
+      "repair": "Every management change records its answer in its own transaction, under the caller's key and a fingerprint of the request. A repeat gets that answer after the permission check and writes nothing (ADR 0254).",
+      "replay": "evidence/2026-12-25/repeatable-changes-local.json",
+      "limits": "Found by comparing the goal with the API description. The changes that required a key before, such as creating a repository or a purge, had worked."
+    },
+    {
+      "id": "DEFECT.0271",
+      "summary": "A writer without a grant could withdraw the distribution of a release that they may not see, and could name it with a receipt. The list for a destination named such releases to every member of the tenant.",
+      "state": "repaired and replayed locally",
+      "candidate": "b7b5346f10e408defe813a7bf8a0a754bf2573ae",
+      "first_failure": "evidence/2026-12-25/repeatable-changes-local.json",
+      "repair": "Withdrawal, acknowledgment, rollback and the list check that the caller may read every repository of the release. The outsider test now also tries each of the 207 operations as a writer without a grant.",
+      "replay": "evidence/2026-12-25/repeatable-changes-local.json",
+      "limits": "Within one tenant. The writer had to know or guess the release's name, version and destination, which the list gave. No file and no manifest was shown."
+    },
+    {
+      "id": "DEFECT.0272",
+      "summary": "An edge received no new release once its destination had 1,000 earlier ones, because the list ended there without saying so.",
+      "state": "repaired and replayed locally",
+      "candidate": "b7b5346f10e408defe813a7bf8a0a754bf2573ae",
+      "first_failure": "evidence/2026-12-25/repeatable-changes-local.json",
+      "repair": "The list has pages and cratectl edge-sync reads all of them.",
+      "replay": "evidence/2026-12-25/repeatable-changes-local.json",
+      "limits": "No installation had so many. The journey adds 1,100 earlier releases by SQL."
+    },
+    {
+      "id": "DEFECT.0273",
+      "summary": "16 management operations and 25 request bodies were missing from the API description.",
+      "state": "repaired and replayed locally",
+      "candidate": "b7b5346f10e408defe813a7bf8a0a754bf2573ae",
+      "first_failure": "evidence/2026-12-25/repeatable-changes-local.json",
+      "repair": "They are described. The server embeds and serves the description, and answers only what it describes, so an operation without one cannot work.",
+      "replay": "evidence/2026-12-25/repeatable-changes-local.json",
+      "limits": "Responses are described in words. Most have no schema."
+    },
+    {
+      "id": "DEFECT.0274",
+      "summary": "Release evidence was refused offline once 64 later scans or documents of the same file had been journaled, or when it held more than 256 journal records. It left out builds beyond 256 without saying so.",
+      "state": "repaired and replayed locally",
+      "candidate": "7bd71799657bbce4ac497a8d8589c6389d339694",
+      "first_failure": "evidence/2026-12-25/bounded-lists-local.json",
+      "repair": "The event that recorded each SBOM, scan and VEX document is found by what it recorded. The exporter and the verifier now share one bound, 5,000 records, which fits every file of the largest release. The newest 256 builds are included and the others counted.",
+      "replay": "evidence/2026-12-25/bounded-lists-local.json",
+      "limits": "Nightly scans reach 64 in two months, and a release of 130 files with an SBOM and a VEX document each has 261 records. The exported release and its files were right; only the proof was refused."
+    },
+    {
+      "id": "DEFECT.0275",
+      "summary": "Files that a caller may not read used up the bound of a search. A build was refused although its output was stored where the caller could read it, and dependency graphs and the administrators' passkey list ended without saying so.",
+      "state": "repaired and replayed locally",
+      "candidate": "7bd71799657bbce4ac497a8d8589c6389d339694",
+      "first_failure": "evidence/2026-12-25/bounded-lists-local.json",
+      "repair": "The searches look only where the caller may read. A graph says when it is cut, and the passkey list has pages.",
+      "replay": "evidence/2026-12-25/bounded-lists-local.json",
+      "limits": "It took 64 unreadable places of the same bytes, 500 consumers of one file, or 1,000 passkeys."
+    },
+    {
+      "id": "DEFECT.0276",
+      "summary": "A waiver whose ID was used again for a second repository vanished from the first, whose files stayed allowed until something else evaluated them. Waivers beyond 1,000 in a repository had no effect.",
+      "state": "repaired and replayed locally",
+      "candidate": "7bd71799657bbce4ac497a8d8589c6389d339694",
+      "first_failure": "evidence/2026-12-25/bounded-lists-local.json",
+      "repair": "An ID that another repository uses is refused, and so is a waiver beyond the 1,000 that an evaluation reads.",
+      "replay": "evidence/2026-12-25/bounded-lists-local.json",
+      "limits": "Administrators only. Each answer named the repository that it had changed."
+    },
+    {
+      "id": "DEFECT.0277",
+      "summary": "Nothing bounded a journal record when it was written, but the export and the audit list refused any above 256 KiB. After a release of 1,000 files with paths of 200 characters, a tenant's history could not be exported or listed past it.",
+      "state": "repaired and replayed locally",
+      "candidate": "7bd71799657bbce4ac497a8d8589c6389d339694",
+      "first_failure": "evidence/2026-12-25/bounded-lists-local.json",
+      "repair": "A record of up to 8 MiB has a page of its own, and a change whose record would be larger is refused. The live list leaves out payloads above 1 MiB and says so.",
+      "replay": "evidence/2026-12-25/bounded-lists-local.json",
+      "limits": "The documents had named the bound as unfinished work, but not that ordinary releases reach it. No record was lost: the chain in the database was complete, and an existing journal can be exported now."
+    },
+    {
+      "id": "DEFECT.0278",
+      "summary": "On a page longer than the window, the last links of the console's navigation could not be reached with a mouse.",
+      "state": "repaired and replayed locally",
+      "candidate": "7bd71799657bbce4ac497a8d8589c6389d339694",
+      "first_failure": "evidence/2026-12-25/bounded-lists-local.json",
+      "repair": "The navigation scrolls.",
+      "replay": "evidence/2026-12-25/bounded-lists-local.json",
+      "limits": "At 1280 by 720 an administrator with a long repository list could not open Passkeys, Notifications or Audit from there."
+    },
+    {
+      "id": "DEFECT.0279",
+      "summary": "The journal record of a published generic or Maven file did not name its repository, and the index of activity had neither repository nor path for it.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe8f4522b0437162b1b1a73c3d0611f3a715fbb9",
+      "first_failure": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "repair": "The record names the repository of each artifact, and the index reads a publication of one artifact.",
+      "replay": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "limits": "Found by the webhook test. The path, digest and actor were recorded. Earlier records stay as they are."
+    },
+    {
+      "id": "DEFECT.0280",
+      "summary": "A webhook receiver that did not answer held the worker's event slot for each attempt and so delayed the index of activity of every tenant.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe8f4522b0437162b1b1a73c3d0611f3a715fbb9",
+      "first_failure": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "repair": "Deliveries have a lane of their own, and the last free slot of a lane goes only to a tenant that holds none (ADR 0256).",
+      "replay": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "limits": "Only two kinds of event could be delivered before, so a receiver had to be configured for one of them."
+    },
+    {
+      "id": "DEFECT.0281",
+      "summary": "An inventory, a sweep, a repair or a reclamation waited behind the check of every file that had been published before it was asked for.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe8f4522b0437162b1b1a73c3d0611f3a715fbb9",
+      "first_failure": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "repair": "They have a lane of their own beside the checks of new content.",
+      "replay": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "limits": "It mattered during a migration, when content arrives faster than it is checked."
+    },
+    {
+      "id": "DEFECT.0282",
+      "summary": "Each claim of a job read and sorted all that wait, and each publication counted through every job that the tenant ever had. Beside 100,000 waiting jobs a claim took half a second inside the tenant's write lock.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe8f4522b0437162b1b1a73c3d0611f3a715fbb9",
+      "first_failure": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "repair": "The queries spell out the condition of the index that was made for them. A claim now takes 0.1 milliseconds there. A test reads PostgreSQL's plans.",
+      "replay": "evidence/2026-12-25/webhooks-and-lanes-local.json",
+      "limits": "The capacity check still counts what waits, about 20 milliseconds for 100,000 jobs."
+    },
+    {
+      "id": "DEFECT.0283",
+      "summary": "The journal recorded that a vulnerability or signature policy, an intelligence feed, an OpenID Connect or SAML provider or a directory was changed, but not what it was changed to. A group that got the administrator role through sign-in left no trace of it, and a scan named a policy whose text nobody could find after the next change.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe8f4522b0437162b1b1a73c3d0611f3a715fbb9",
+      "first_failure": "evidence/2026-12-25/audit-records-local.json",
+      "repair": "The record holds the whole configuration, and a vulnerability policy has the digest that scans name it by. None of them contains a secret. A test compares every value of each change's request with its record.",
+      "replay": "evidence/2026-12-25/audit-records-local.json",
+      "limits": "The directory's role mappings and most other settings were recorded before. Earlier records stay as they are."
+    },
+    {
+      "id": "DEFECT.0284",
+      "summary": "A repeated request to move local copies to the object store, or to repair copies in the bucket, did the work again before it answered with the first result. Files that had become old enough since then were moved without a record. An administrator who had become a reader could still read the first answer to a schedule of tiering or reclamation by repeating its request.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe8f4522b0437162b1b1a73c3d0611f3a715fbb9",
+      "first_failure": "evidence/2026-12-25/maintenance-changes-local.json",
+      "repair": "Both operations look for the recorded answer first and mark it as repeated. The two schedules check the role before the key.",
+      "replay": "evidence/2026-12-25/maintenance-changes-local.json",
+      "limits": "Two copies of one tiering request that arrive at the same moment can both move files. The answer and the record are those of the first."
+    },
+    {
+      "id": "DEFECT.0285",
+      "summary": "A webhook limited to some repositories never heard of deleted, restored or held files, archived or removed repositories, changed sources and retention runs, and the index of activity listed those changes without their repository. Their journal records named it only inside another object. The reason that an administrator gave for a purge, a reclamation or a new source was not in the journal record either.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe8f4522b0437162b1b1a73c3d0611f3a715fbb9",
+      "first_failure": "evidence/2026-12-25/maintenance-changes-local.json",
+      "repair": "Each record about a repository names it at its top, with the path and digest of a file, and holds the reason. Every integration test now ends with a check of its journal for records that do not.",
+      "replay": "evidence/2026-12-25/maintenance-changes-local.json",
+      "limits": "Earlier records stay as they are."
+    },
+    {
+      "id": "DEFECT.0286",
+      "summary": "A retention policy retired files that releases name, also those of the release that a stage was serving, and a purge then closed their paths for good. Such a release could no longer be promoted, distributed or rolled back to, although its bytes were kept.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/releases-keep-files-local.json",
+      "repair": "A policy treats a version as referenced when a release names one of its files, or when the release that a stage serves now has its copy there. A purge skips every file and copy that any release needs. The preview of a deletion by hand counts the releases (ADR 0257).",
+      "replay": "evidence/2026-12-25/releases-keep-files-local.json",
+      "limits": "Files that were purged before cannot be restored."
+    },
+    {
+      "id": "DEFECT.0287",
+      "summary": "Chocolatey could publish to a NuGet repository and search it, but installed nothing from it. It does not know the resource name RegistrationsBaseUrl/3.6.0 and found no registrations in the service index.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/more-clients-local.json",
+      "repair": "The service indexes of hosted repositories, groups and proxies with registrations also name them RegistrationsBaseUrl/Versioned, as nuget.org does.",
+      "replay": "evidence/2026-12-25/more-clients-local.json",
+      "limits": "Chocolatey on Windows has not run. On Linux it installs only packages of templates."
+    },
+    {
+      "id": "DEFECT.0288",
+      "summary": "knife could not search, list, download or install from a Chef repository. The search refused the number of results that knife asks for, the list was missing, and the addresses in the answers needed a credential that knife does not send with them. Groups and proxies answered none of these pages.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/more-clients-local.json",
+      "repair": "All three modes answer the search, the list and the page of a cookbook, as many results as were asked for within the metadata budget, and links sealed to the credential for five minutes (ADR 0259).",
+      "replay": "evidence/2026-12-25/more-clients-local.json",
+      "limits": "knife supermarket share is not supported."
+    },
+    {
+      "id": "DEFECT.0289",
+      "summary": "The workflow that restores a package of NuGet.org through a proxy had failed since proxies list versions that nobody fetched. Its last check expected the client to miss the whole package after a denial, and the client now misses only the denied version. No campaign had selected the workflow since 2026-11-19.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/more-clients-local.json",
+      "repair": "The check expects the words of the client for a version that is missing, and that nothing of it was installed. The next campaign selects this workflow and the seven others that had been left out.",
+      "replay": "evidence/2026-12-25/more-clients-local.json",
+      "limits": "The proxy itself was right."
+    },
+    {
+      "id": "DEFECT.0290",
+      "summary": "A client that offers a file by its checksum alone, as JFrog's client does before an upload, stored an empty file at the address of the real one.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/more-clients-local.json",
+      "repair": "Such a request is answered with 404 and stores nothing, below /r/ and below the address of JFrog's client. The client then sends the file.",
+      "replay": "evidence/2026-12-25/more-clients-local.json",
+      "limits": "Files are never taken over from an equal one that is stored already."
+    },
+    {
+      "id": "DEFECT.0291",
+      "summary": "Downloads side by side through a proxy failed if the source forbids resting on earlier answers, as cratectl, Artifactory and Nexus do. Every request asked the source for its index again, and each answer voided what the others had been told. Conda and Helm failed so in a test, and stock conda could not create an environment with one dependency. CRAN, Composer, Pub, RubyGems, Ansible and NuGet had the same check.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/parallel-downloads-local.json",
+      "repair": "A request may rest on an answer that the source gave after the request arrived, and on one that it saw confirmed itself (ADR 0261).",
+      "replay": "evidence/2026-12-25/parallel-downloads-local.json",
+      "limits": "Native Linux CI has not run this."
+    },
+    {
+      "id": "DEFECT.0292",
+      "summary": "Hosted indexes and the stored catalogs of proxies were written with their entries in random order. An unchanged index had another ETag at every request, and an unchanged source seemed to have changed at every look, which broke addresses that contain the digest of a catalog.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/parallel-downloads-local.json",
+      "repair": "All JSON is written in a fixed order, and make lint refuses code that does not.",
+      "replay": "evidence/2026-12-25/parallel-downloads-local.json",
+      "limits": "Native Linux CI has not run this."
+    },
+    {
+      "id": "DEFECT.0293",
+      "summary": "A bucket that kept its connections open and answered nothing held a request for up to two hours. A database that did so held it until the operating system gave up.",
+      "state": "repaired and replayed locally",
+      "candidate": "fe4c4d32ae170f4be3acfc5f5afa188cbdf1ef4b",
+      "first_failure": "evidence/2026-12-25/cluster-failover-local.json",
+      "repair": "Connections to the database are given up after 5 seconds for each server, idle ones are tried before use, and one that brings nothing during a statement ends after 40 seconds. A request to the bucket ends when no byte has moved for 30 seconds (ADR 0262).",
+      "replay": "evidence/2026-12-25/cluster-failover-local.json",
+      "limits": "A bucket that needs longer before it answers a small request cannot be used."
     }
   ]
 }

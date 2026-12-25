@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "question": "GOAL.md section 16: what exact artifact was served, from which authority and source, under which policy, with which intelligence snapshot, to which authorized identity, and what the receiving system actually acknowledged.",
+ "found": [
+  "The record of a new vulnerability policy said only that one was enforced. The scan named the policy's digest, and nothing led from the digest to the policy.",
+  "The records of OpenID Connect and SAML providers had their address and revision, without the groups and the roles that they give.",
+  "The records of signature policies and intelligence feeds counted their keys.",
+  "The record of a scan did not say how the analyzer had been confined."
+ ],
+ "tests": {
+  "TestAuditAnswersWhatWasServed": "With the SHA-256 of a file alone, an administrator found who downloaded it and when, the retrieval and the source that it came from, the scan with its policy and snapshot, who released and approved it and the receipt of the site. The policy's text was in the journal under the digest that the scan names. The journal verified.",
+  "TestEveryManagementChangeCanBeRepeated": "For 31 of 37 kinds of change, each value of the request was in its journal record. The others carry a document, which is recorded by its digest."
+ },
+ "limits": [
+  "Native Linux CI has not run this.",
+  "The retrieval names the revision of the repository's source. The test compares it with the current source; the history of earlier ones has its own tests."
+ ]
+}
