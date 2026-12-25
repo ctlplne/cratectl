@@ -8,11 +8,19 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-25 progress
 
-314 capabilities are verified at their recorded candidates, 130 are
+328 capabilities are verified at their recorded candidates, 116 are
 implementing, 2 are planned and 4 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts and licensed comparator
 systems.
 
+- **[Campaign accepted at `2b52270`](evidence/2026-12-25/github-2b52270-exact-accepted.json).** All 53 jobs of 20 workflows
+  passed at their first attempt, macOS with Xcode among them, with 853 server tests on
+  amd64 and 844 on arm64, each plainly and under the race detector. 14 more
+  capabilities are verified: Swift with Xcode, retention of CocoaPods, OpenID
+  Connect, service credentials, search across repositories, cache freshness,
+  versioned and locked object stores, the console's setup texts, the conformance
+  suite and both license boundaries. Collection and disconnected sites were held
+  back for faults that are described below or still being repaired.
 - **[The license](evidence/2026-12-25/license-grant-local.json).** The owner chose BUSL-1.1 with conversion to
   MPL-2.0 four years after each release, similar to trstctl. [LICENSE](LICENSE) has
   the grant. Production use is free at any size and without a license key;

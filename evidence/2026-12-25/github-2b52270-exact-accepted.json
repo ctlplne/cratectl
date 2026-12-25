@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+  "observed_at": "2026-12-25T07:22:06+00:00",
+  "state": "accepted",
+  "source_schema": 23,
+  "runs": {
+    "assurance": [
+      51721075491
+    ],
+    "cargo": [
+      51721081369
+    ],
+    "ci-identity": [
+      51721087125
+    ],
+    "cocoapods-macos": [
+      51717921159
+    ],
+    "composer-hosted": [
+      51721093669
+    ],
+    "conda-hosted": [
+      51721100639
+    ],
+    "conda-proxy": [
+      51721070074
+    ],
+    "cran-hosted": [
+      51721107768
+    ],
+    "editors": [
+      51721112987
+    ],
+    "go": [
+      51721036711
+    ],
+    "jvm": [
+      51721045741
+    ],
+    "library": [
+      51721137039
+    ],
+    "linux-install": [
+      51721121184
+    ],
+    "main": [
+      51718597159
+    ],
+    "npm-search": [
+      51721129829
+    ],
+    "nuget-proxy": [
+      51721144724
+    ],
+    "oci": [
+      51721053311
+    ],
+    "portable": [
+      51721064942
+    ],
+    "terraform-provider": [
+      51721151533
+    ],
+    "upgrades": [
+      51721059498
+    ]
+  },
+  "job_count": 53,
+  "source_inventory": {
+    "integration_functions": 918,
+    "named_go_functions": 121,
+    "fuzz_targets": 116,
+    "inventory_sha256": "66785fd6bf514d5c248940b1c67ff96b7aae2429f79c1e5a7edb6de8a8dc38f1"
+  },
+  "acceptance": {
+    "run_id": 51746337766,
+    "verifier": "c74a4184107da6be6de64df371b836108a319105",
+    "url": "https://github.com/ctlplne/cratectl/actions/runs/51746337766",
+    "github_artifact_id": 17832663286,
+    "github_artifact_digest": "sha256:df2e5bc1cda9fd0a68231b8e2841676435242607f873eacab2665d199b64af54",
+    "original_verdict": {
+      "path": "evidence/2026-12-25/ci-campaign-verdict-2b52270.json",
+      "sha256": "7cf3cbf2c5e541ec91b3b4f489261e689b92f9e97a29ca91e74aa7c39885c8b4"
+    }
+  },
+  "independent_check": "A local run of the same verifier gave the same verdict apart from the verifier run ID. The native integration logs were downloaded again and match its SHA-256.",
+  "unselected_runtime": [],
+  "unselected_workflows": [
+    "browser",
+    "cargo-public",
+    "compose",
+    "debian-apt",
+    "maven-index",
+    "nuget-public",
+    "oci-catalog",
+    "offline-media",
+    "python-search",
+    "strict",
+    "windows"
+  ],
+  "whole_accepted": true,
+  "limits": [
+    "Workflows listed as unselected did not run at this commit.",
+    "Work committed after this candidate is not part of it."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

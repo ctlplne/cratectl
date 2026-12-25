@@ -5774,6 +5774,198 @@
         "The templates of 38 formats ran as copied from the console. Those of agent plugins, editor extensions and JetBrains plugins never did."
       ],
       "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "FMT.SWIFT.HOSTED",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The macOS job ran them with Xcode 16.4 and Swift 6.1.2 on macOS 15.8.3 arm64.",
+        "The last review asked for Xcode, which this campaign ran on its first attempt."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "FMT.SWIFT.PROXY",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The macOS job ran them with Xcode 16.4 and Swift 6.1.2 on macOS 15.8.3 arm64.",
+        "The last review asked for Xcode, which this campaign ran on its first attempt."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "FMT.SWIFT.GROUP",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The macOS job ran them with Xcode 16.4 and Swift 6.1.2 on macOS 15.8.3 arm64.",
+        "The last review asked for Xcode through the group, the version of the Linux toolchain and a read after a restart. All three are here."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "FMT.COCOAPODS.LIFECYCLE",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The macOS job ran the same three journeys on macOS 15.8.3 arm64.",
+        "The last review asked for a policy that keeps one version, with a stock client."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "LEGAL.CLIENT-MPL",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The source jobs ran the checks of licenses and notices on Linux and macOS, and the assurance jobs packaged the programs.",
+        "The last review found no license texts in the packaged programs. They have them since ca656cb3.",
+        "Whether the clients are published on registries is the owner's decision."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "LEGAL.EE-BOUNDARY",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The attach points that the row names are needed only when a commercial feature exists. None does."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.CONFORMANCE",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "Independent users can run the suite: it is one Python file with its own version and guide, integrations/conformance."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "REPO.CLIENT-CONFIG",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The editor client workflow ran the three new journeys on both Linux architectures, plainly and under the race detector. The database jobs ran the others.",
+        "The templates ran over HTTPS with the operator's certificate authority."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "REPO.SEARCH",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The limits named metadata search, a console page, a large tenant and Linux. Each has its evidence.",
+        "The large tenant was measured on this Mac, beside other work. The goal sets no target for search."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "STORE.VERSIONING",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The object store is Versity Gateway 1.12.0, an S3-compatible server. Amazon S3 itself was not used; it needs an account.",
+        "Access is decided above the object store by the shared repository checks, which no object store setting changes."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "STORE.RETENTION-LOCK",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The object store is Versity Gateway 1.12.0, an S3-compatible server. Amazon S3 itself was not used; it needs an account.",
+        "Access is decided above the object store by the shared repository checks, which no object store setting changes."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "AUTH.OIDC",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The limits named a browser, a production provider and Linux. Keycloak is a provider that organizations run in production. Hosted ones such as Okta and Entra ID need an account."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "AUTH.SERVICE-TOKENS",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The last review asked for the interrupted rotation with a restart. It ran on native Linux.",
+        "The first credentials of an installation come from its initialization, which the installation jobs ran on both architectures.",
+        "Another tenant can neither see nor revoke a credential."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "REPO.CACHE-FRESHNESS",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The rules are one implementation for all formats. What each format's client sees belongs to the proxy row of the format.",
+        "Denials reach cached copies at once; repair, retention and collection have rows of their own."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "REPO.GC",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "not verified",
+      "reasons": [
+        "The journeys of collection passed on both architectures: TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, TestCASReferenceFenceCoversEveryDigestColumn, TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl, TestGCSafetyHonoursReleasesAndReclaimsBucketCopies, TestPurgeLetsCASReclamationRemoveRetiredBytes, TestPurgeCollectsImagesAndUnnamedLayersWithStockORAS, TestScheduledPurgeRunsAsItsAdministratorWithStockCurl, TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain, TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess, TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval, TestGoScheduledCollectionCancelsDuringBucketRetry, TestStagingReclamationThroughCLIAndSeparateDaemonProcesses. They cover what the last review missed: retention, schedules and the bucket.",
+        "This review found that a policy can retire, and a purge can close for good, a file that a release names. The bytes stay, but the release can no longer be promoted, distributed or rolled back to."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "DIST.DISCONNECTED",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "not verified",
+      "reasons": [
+        "The journeys of signed bundles to a site without a connection passed on both architectures: TestReleaseDistributionToDisconnectedDestination, TestAcrossInstallationsReleaseDistributionToDisconnectedDestination, TestReleaseDistributionCarriesTheLargestRelease, TestReleaseDistributionCarriesVCSTagsWithStockGit, TestEdgeSyncKeepsAnEdgeInStep, TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL, TestCoreRunsWithNoNetwork. They cover what the older limits missed: many artifacts, their evidence and an import that resumes.",
+        "At this candidate a site with more than a thousand releases stopped receiving new ones, and a writer without a grant could withdraw a distribution of a release that it may not see (DEFECT.0272 and DEFECT.0271). The repairs are later than the candidate."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "REPO.SELECTORS",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "not verified",
+      "reasons": [
+        "Both selector journeys of 2026-12-25 passed on both architectures, so selectors now grant in OCI, Go, Cargo, NuGet, Composer, Conan, Hugging Face, Terraform, npm, PyPI and Maven.",
+        "Readers with selectors still get no index of their own in Helm and RubyGems, and several formats have no selectors."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
+    },
+    {
+      "id": "AUTH.CONTENT-PERMISSIONS",
+      "candidate": "2b52270497e750a4573a634db4220bf4ac74e12d",
+      "decision": "not verified",
+      "reasons": [
+        "Grants, selectors, denials and competing changes passed on both architectures.",
+        "The row still lists permissions that follow from an identity provider's groups below the level of a role, and formats without selectors."
+      ],
+      "campaign": "evidence/2026-12-25/github-2b52270-exact-accepted.json"
     }
   ],
   "amendments": [
