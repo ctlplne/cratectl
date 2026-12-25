@@ -83,7 +83,7 @@ class SafeFocusTarget(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='cratectl-browser-summary-') as directory:
             page = Path(directory) / 'error-context.md'
             page.write_text('# Test info\n- private-synthetic-value: Access denied\n# Page snapshot\n```yaml\n- heading "private-synthetic-value"\n'
-                            '- alert: Unable to load this view\n  - code: connection_lost\n```\n')
+                            '- alert: Unable to load this view\n  - code: connection_lost\n- searchbox "Search repositories" [ref=e1]: private-synthetic-value\n```\n')
             message = ('Error: locator.click: Timeout 60000ms exceeded.\nCall log:\n  - waiting for getByRole(\'button\', { name: \'private-synthetic-value\' })\n'
                        + '    - <dialog>private-synthetic-value</dialog> intercepts pointer events\n' * 3)
             report = {'stats': {}, 'suites': [{'specs': [{'file': 'operator.spec.mjs', 'line': 10, 'tests': [{'status': 'unexpected', 'results': [
@@ -92,9 +92,11 @@ class SafeFocusTarget(unittest.TestCase):
             with redirect_stdout(output):
                 diagnostics.summarize(Path(directory), report)
             self.assertIn('call log: waiting for getBy x1; intercepts pointer events x3\n', output.getvalue())
-            self.assertIn('page: Unable to load this view x1; connection_lost x1\n', output.getvalue())
+            self.assertIn('page: Unable to load this view x1; connection_lost x1; search box holds text\n', output.getvalue())
             self.assertNotIn('private-synthetic-value', output.getvalue())
             self.assertNotIn('Access denied', output.getvalue())
+            self.assertEqual(diagnostics.safe_search_box('- searchbox "Search repositories" [ref=e1]\n- button "Search"'), 'search box is empty')
+            self.assertEqual(diagnostics.safe_search_box('- heading "Packages"'), '')
 
 
 if __name__ == '__main__':

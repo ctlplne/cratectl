@@ -36,11 +36,16 @@ CALL_LOG = ('waiting for getBy', 'waiting for locator', 'locator resolved to', '
             'element was detached from the DOM', 'intercepts pointer events', 'element is outside of the viewport', 'click action done')
 PAGE = ('Loading current data', 'Unable to load this view', 'Refresh failed', 'Access denied', 'expired or was revoked', 'Under your control.',
         'Create your first repository', 'Repository ready', 'Request confirmed.', 'Original request confirmed.', 'connection_lost', 'invalid_response',
-        'dependency_failure', 'transfer_saturated', 'tenant_saturated', 'request_failed', '- dialog')
+        'dependency_failure', 'transfer_saturated', 'tenant_saturated', 'request_failed', 'Clear search', 'Change the search or return to the first page', '- dialog', '- row ')
 
 
 def safe_phrases(text, phrases):
     return '; '.join(f'{phrase.strip("- ")} x{text.count(phrase)}' for phrase in phrases if phrase in text)
+
+
+def safe_search_box(page):
+    box = re.search(r'searchbox "[^"]*"[^:\n]*(:?)', page)
+    return '' if box is None else 'search box holds text' if box.group(1) else 'search box is empty'
 
 
 def page_at_the_end(result):
@@ -153,6 +158,8 @@ def summarize(folder, report):
                 print('  focus target: ' + safe_focus_target(message))
             for title, text, phrases in (('call log', message[message.find('Call log:'):] if 'Call log:' in message else '', CALL_LOG), ('page', page_at_the_end(result), PAGE)):
                 said = safe_phrases(re.sub(r'\x1b\[[0-9;]*m', '', text), phrases)
+                if title == 'page' and text:
+                    said = '; '.join(part for part in (said, safe_search_box(text)) if part) or 'none of the known phrases'
                 if said:
                     print(f'  {title}: {said}')
     if len(failed) > 20:

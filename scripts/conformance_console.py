@@ -173,7 +173,7 @@ try:
     report={'stats':{key:0 for key in ['expected','unexpected','skipped','flaky']}}
     for n,batch in enumerate(batches):
         output=PRIVATE/f'browser-results-{n}.json'
-        command([ROOT/'web/node_modules/.bin/playwright','test','--config',ROOT/'web/playwright.config.mjs',*batch],dict(browser_env,PLAYWRIGHT_JSON_OUTPUT_NAME=str(output)))
+        command([ROOT/'web/node_modules/.bin/playwright','test','--config',ROOT/'web/playwright.config.mjs',*batch],dict(browser_env,PLAYWRIGHT_JSON_OUTPUT_NAME=str(output),CRATECTL_CONSOLE_OUTPUT=str(PRIVATE/f'browser-output-{n}')))
         stats=json.loads(output.read_text())['stats']
         for key in report['stats']:report['stats'][key]+=stats[key]
     (PRIVATE/'browser-results.json').write_text(json.dumps(report)+'\n');result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(CONSOLE_TEST_COUNT if args.workflow=='all' else 1))

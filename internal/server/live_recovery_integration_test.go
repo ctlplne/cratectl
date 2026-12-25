@@ -407,8 +407,23 @@ func TestLiveBackupRestoresToAChosenMoment(t *testing.T) {
 	copyNew(t, objects, stale, 0)
 
 	// The moment to return to, and the copy of the objects that follows it.
-	jt, sequence, hash := recoveryCheckpoint(t, f)
-	c.exec("SELECT pg_create_restore_point('before_the_mistake')")
+	// A worker is still busy, so the journal may move between the two notes; then
+	// the moment is a later one.
+	moment := ""
+	var jt string
+	var sequence int64
+	var hash string
+	for n := 0; moment == ""; n++ {
+		if n == 200 {
+			t.Fatal("the journal never stood still")
+		}
+		jt, sequence, hash = recoveryCheckpoint(t, f)
+		name := fmt.Sprintf("before_the_mistake_%d", n)
+		c.exec("SELECT pg_create_restore_point('" + name + "')")
+		if rt, rs, rh := recoveryCheckpoint(t, f); rt == jt && rs == sequence && rh == hash {
+			moment = name
+		}
+	}
 	copyNew(t, f.objects, objects, 0)
 
 	// The mistake: a file is retired and purged, and others are published.
@@ -444,7 +459,7 @@ func TestLiveBackupRestoresToAChosenMoment(t *testing.T) {
 	}
 	began := time.Now()
 	c.run("pg_verifybackup", backup)
-	restoreCluster(t, c, backup, "restore_command = 'sleep 0.3; cp \""+archive+"/%f\" \"%p\"'\nrecovery_target_name = 'before_the_mistake'\nrecovery_target_action = 'promote'\n")
+	restoreCluster(t, c, backup, "restore_command = 'sleep 0.3; cp \""+archive+"/%f\" \"%p\"'\nrecovery_target_name = '"+moment+"'\nrecovery_target_action = 'promote'\n")
 	// The database restore is cut off, and starts again.
 	interrupted := c.command("pg_ctl", "--pgdata", c.data, "--log", filepath.Join(c.private, "postgres.log"), "--no-wait", "start")
 	if out, err := interrupted.CombinedOutput(); err != nil {
