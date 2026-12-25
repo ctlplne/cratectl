@@ -6,6 +6,8 @@ package server
 import (
 	"io"
 	"net/http"
+	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -20,14 +22,7 @@ import (
 // the actor may not read at all still closes the group. The selector holds
 // across a kill and ends when it is withdrawn.
 func TestSelectorsScopeGoCargoAndNuGetPackagesWithStockClients(t *testing.T) {
-	for _, format := range []struct {
-		name, ours, theirs, selector string
-		loopback                     bool
-		client                       func(*testing.T, *reclaimProcesses) accessClient
-		// open names requests for our package, and closed others that a
-		// selected reader must not get.
-		open, closed []string
-	}{
+	selectorJourneys(t, []selectorFormat{
 		{name: "go", ours: "example.test/acme/Words", theirs: "example.test/acmeother/words", selector: "example.test/acme/", client: goAccessClient,
 			open:   []string{"example.test/acme/!words/@v/list", "example.test/acme/!words/@latest", "example.test/acme/!words/@v/v1.0.0.mod"},
 			closed: []string{"example.test/acmeother/words/@v/list", "example.test/acmeother/words/@v/v1.0.0.zip", "sumdb/sum.golang.org/latest"}},
@@ -37,9 +32,54 @@ func TestSelectorsScopeGoCargoAndNuGetPackagesWithStockClients(t *testing.T) {
 		{name: "nuget", ours: "Acme.Words", theirs: "Acme.WordSmith", selector: "acme.words/", loopback: true, client: nugetAccessClient,
 			open:   []string{"index.json", "flat/acme.words/index.json", "registration/acme.words/index.json"},
 			closed: []string{"flat/acme.wordsmith/index.json", "flat/acme.wordsmith/1.0.0/acme.wordsmith.1.0.0.nupkg", "registration/acme.wordsmith/index.json", "query?q=acme"}},
-	} {
+	})
+}
+
+// The same for Composer, Conan, Hugging Face and Terraform. A Terraform
+// client fetches archives through sealed links without its credential, so
+// this also shows that a link ends with the selection.
+func TestSelectorsScopeComposerConanHubAndTerraformPackagesWithStockClients(t *testing.T) {
+	platform := runtime.GOOS + "/" + runtime.GOARCH
+	selectorJourneys(t, []selectorFormat{
+		{name: "composer", ours: "acme/words", theirs: "acme/wordsmith", selector: "acme/words/", client: composerAccessClient,
+			open:   []string{"packages.json", "p2/acme/words.json", "dist/acme/words/1.0.0.zip"},
+			closed: []string{"p2/acme/wordsmith.json", "dist/acme/wordsmith/1.0.0.zip", "search.json?q=words", "list.json"}},
+		{name: "conan", ours: "words", theirs: "wordsmith", selector: "words/", loopback: true, client: conanAccessClient,
+			open:   []string{"v1/ping", "v2/users/check_credentials", "v2/conans/words/1.0.0/_/_/latest", "v2/conans/words/1.0.0/_/_/revisions"},
+			closed: []string{"v2/conans/wordsmith/1.0.0/_/_/latest", "v2/conans/wordsmith/1.0.0/_/_/revisions", "v2/conans/search?q=words*"}},
+		{name: "huggingface", ours: "acme/words", theirs: "acme/wordsmith", selector: "models/acme/words/", loopback: true, client: hubAccessClient,
+			open:   []string{"api/whoami-v2", "api/models/acme/words", "api/models/acme/words/tree/main", "acme/words/resolve/main/words.txt"},
+			closed: []string{"api/models/acme/wordsmith", "acme/wordsmith/resolve/main/words.txt", "api/datasets/acme/words", "api/models?search=words"}},
+		{name: "terraform modules", format: "terraform", ours: "acme/words/null", theirs: "acme/wordsmith/null", selector: "modules/acme/words/", loopback: true, client: terraformModuleAccessClient, link: "v1/modules/acme/words/null/1.0.0/download",
+			open:   []string{"v1/modules/acme/words/null/versions", "modules/acme/words/null/1.0.0.tar.gz"},
+			closed: []string{"v1/modules/acme/wordsmith/null/versions", "modules/acme/wordsmith/null/1.0.0.tar.gz", "v1/modules/search?q=words"}},
+		{name: "terraform providers", format: "terraform", ours: "words", theirs: "wordsmith", selector: "providers/words/", loopback: true, client: terraformProviderAccessClient, link: "v1/providers/vault/words/1.0.0/download/" + platform,
+			open:   []string{"v1/providers/vault/words/versions", "v1/providers/vault/words/1.0.0/download/" + platform, "mirror/registry.example.test/vault/words/index.json"},
+			closed: []string{"v1/providers/vault/wordsmith/versions", "v1/providers/vault/wordsmith/1.0.0/download/" + platform, "mirror/registry.example.test/vault/wordsmith/index.json", "v1/modules/search?q=words"}},
+	})
+}
+
+type selectorFormat struct {
+	// format is the repository's, if it differs from the name of the case.
+	name, format, ours, theirs, selector string
+	loopback                             bool
+	client                               func(*testing.T, *reclaimProcesses) accessClient
+	// open names requests for our package, and closed others that a selected
+	// reader must not get.
+	open, closed []string
+	// link names a request that is answered with a sealed link, if any.
+	link string
+}
+
+var sealedLink = regexp.MustCompile(`https?://[^"\s]+/terraform/_grant/[^"\s]+`)
+
+func selectorJourneys(t *testing.T, formats []selectorFormat) {
+	for _, format := range formats {
+		if format.format == "" {
+			format.format = format.name
+		}
 		t.Run(format.name, func(t *testing.T) {
-			tenant := format.name + "-selectors"
+			tenant := strings.ReplaceAll(format.name, " ", "-") + "-selectors"
 			f := newReclaimProcesses(t, tenant)
 			start := func(label string) func() {
 				daemon := f.serveTLS
@@ -54,7 +94,7 @@ func TestSelectorsScopeGoCargoAndNuGetPackagesWithStockClients(t *testing.T) {
 			for _, repo := range []store.Repository{{Name: "vault", Mode: "hosted", Access: "restricted"}, {Name: "closed", Mode: "hosted", Access: "restricted"},
 				{Name: "all", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"vault"}}},
 				{Name: "behind", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"closed", "vault"}}}} {
-				repo.Format = format.name
+				repo.Format = format.format
 				if code, out := f.request("POST", "/api/v1/repositories", "create-"+repo.Name, repo); code != 0 {
 					t.Fatal("create", repo.Name, string(out))
 				}
@@ -74,12 +114,12 @@ func TestSelectorsScopeGoCargoAndNuGetPackagesWithStockClients(t *testing.T) {
 			}
 			status := func(token, repo, path string) int {
 				t.Helper()
-				r, err := http.NewRequestWithContext(t.Context(), "GET", f.url()+"/"+format.name+"/"+repo+"/"+path, nil)
+				r, err := http.NewRequestWithContext(t.Context(), "GET", f.url()+"/"+format.format+"/"+repo+"/"+path, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
 				r.Header.Set("Authorization", "Bearer "+token)
-				if format.name == "cargo" {
+				if format.format == "cargo" {
 					r.Header.Set("Authorization", token)
 				}
 				w, err := f.client(30 * time.Second).Do(r)
@@ -152,7 +192,33 @@ func TestSelectorsScopeGoCargoAndNuGetPackagesWithStockClients(t *testing.T) {
 			kill()
 			start("cratectld-selectors-again")
 			check("after a kill")
+			redeem := func(string) int { return 0 }
+			if format.link != "" {
+				r, _ := http.NewRequestWithContext(t.Context(), "GET", f.url()+"/"+format.format+"/vault/"+format.link, nil)
+				r.Header.Set("Authorization", "Bearer "+reader)
+				w, err := f.client(30 * time.Second).Do(r)
+				if err != nil {
+					t.Fatal(err)
+				}
+				body, _ := io.ReadAll(io.LimitReader(w.Body, 1<<20))
+				w.Body.Close()
+				link := sealedLink.FindString(w.Header.Get("X-Terraform-Get") + " " + string(body))
+				redeem = func(stage string) int {
+					w, err := f.client(30 * time.Second).Get(link)
+					if err != nil {
+						t.Fatal(stage, "link", err)
+					}
+					w.Body.Close()
+					return w.StatusCode
+				}
+				if got := redeem("selected"); got != 200 {
+					t.Fatal("a selected reader's link", got)
+				}
+			}
 			choose("selected-reader")
+			if got := redeem("withdrawn"); got == 200 {
+				t.Fatal("a link outlived its selection")
+			}
 			for _, endpoint := range []string{"vault", "all"} {
 				expect("withdrawn", reader, endpoint, format.ours, "")
 			}

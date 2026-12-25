@@ -1,0 +1,30 @@
+{
+  "date": "2026-12-25",
+  "candidate": "The commit that adds this file",
+  "platform": "macOS 27.2 arm64 with PostgreSQL 16 and the race detector",
+  "clients": {
+    "Composer": "2.11.4",
+    "PHP": "8.6.0",
+    "Conan": "2.35.0",
+    "huggingface_hub": "2.5.0",
+    "OpenTofu": "1.12.6",
+    "curl": "8.7.1"
+  },
+  "journey": "TestSelectorsScopeComposerConanHubAndTerraformPackagesWithStockClients",
+  "shown": [
+    "Before a selector the writer published nothing.",
+    "A reading selector gave one package, through the repository and a group, and refused publication.",
+    "A writable selector published that package and no other.",
+    "A second package whose name begins like the first stayed hidden, by its metadata, its files and through the clients.",
+    "Searches, lists, the repository's record and its artifact list stayed closed.",
+    "A group whose first member the reader may not see refused it.",
+    "The selector held after the daemon was killed and ended when it was withdrawn. A Terraform link issued before that was refused afterwards."
+  ],
+  "also_run": "All other selector journeys passed again with the race detector: npm, OCI, Go, Cargo, NuGet, PyPI, Maven, generic, groups and search.",
+  "limits": [
+    "Native Linux CI has not run it.",
+    "OpenTofu ran and Terraform did not. curl uploaded the Composer and Terraform packages, because their clients publish nothing.",
+    "The network mirror was read with a plain HTTP client, not installed from.",
+    "Helm, RubyGems and the other formats still ignore selectors."
+  ]
+}

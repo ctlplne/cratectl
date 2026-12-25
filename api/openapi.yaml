@@ -1233,7 +1233,7 @@ paths:
         '200': {description: "repository, actor and selectors."}
     put:
       operationId: setPathSelectors
-      description: "Replaces one actor's path selectors (at most 32). A selector ending in / matches every path below it; any other selector matches one exact path. Selected access works for path-addressed (/r/) requests and for npm, PyPI, OCI, Go, Cargo and NuGet requests that name one package, and never through listings. An empty list revokes it."
+      description: "Replaces one actor's path selectors (at most 32). A selector ending in / matches every path below it; any other selector matches one exact path. Selected access works for path-addressed (/r/) requests and for npm, PyPI, OCI, Go, Cargo, NuGet, Composer, Conan, Hugging Face and Terraform requests that name one package, and never through listings. An empty list revokes it."
       requestBody:
         required: true
         content:

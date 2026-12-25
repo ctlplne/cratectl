@@ -45,6 +45,54 @@ func terraformAddressed(rest string) (string, string, bool) {
 	return repo, "v1/modules/" + namespace + "/" + parts[2], true
 }
 
+// terraformModulePath and terraformProviderPath are the paths selectors match:
+// modules/NAMESPACE/NAME/SYSTEM/VERSION and providers/TYPE/VERSION, in lower
+// case and without a version for a version list (ADR 0253). A provider's
+// namespace is the name of the repository or group that is asked, so it says
+// nothing about the provider and is left out.
+func terraformModulePath(a tfmodule.Address, version string) string {
+	return "modules/" + a.Key() + "/" + version
+}
+
+func terraformProviderPath(a tfprovider.Address, version string) string {
+	return "providers/" + strings.ToLower(a.Type) + "/" + version
+}
+
+// terraformRequestPath is the selector path of a request that names one module
+// or provider. A search carries none.
+func terraformRequestPath(p string) string {
+	if a, version, ok := tfmodule.ParseArchivePath(p); ok {
+		return terraformModulePath(a, version)
+	}
+	if a, version, _, ok := tfprovider.ParseFilePath(p); ok {
+		return terraformProviderPath(a, version)
+	}
+	parts := strings.Split(p, "/")
+	version := func(at string, valid func(string) bool) (string, bool) {
+		if at == "versions" {
+			return "", true
+		}
+		return at, valid(at)
+	}
+	switch {
+	case len(parts) >= 6 && parts[0] == "v1" && parts[1] == "modules":
+		a, ok := tfmodule.ParseAddress(parts[2], parts[3], parts[4])
+		if v, valid := version(parts[5], tfmodule.ValidVersion); ok && valid {
+			return terraformModulePath(a, v)
+		}
+	case len(parts) >= 5 && parts[0] == "v1" && parts[1] == "providers":
+		a, ok := tfprovider.ParseAddress(parts[2], parts[3])
+		if v, valid := version(parts[4], tfprovider.ValidVersion); ok && valid {
+			return terraformProviderPath(a, v)
+		}
+	case len(parts) == 5 && parts[0] == "mirror":
+		if a, ok := tfprovider.ParseAddress(parts[2], parts[3]); ok {
+			return terraformProviderPath(a, "")
+		}
+	}
+	return ""
+}
+
 // terraform serves the module registry protocol (modules.v1), a search
 // listing, direct archive reads and, for a hosted repository, publication. A
 // group serves each module and provider type from the member that owns it; a
@@ -334,7 +382,7 @@ func (s *Server) serveTerraformGrant(w http.ResponseWriter, r *http.Request, res
 		fail(w, 404, "not_found", "Request a new download location from the registry.")
 		return
 	}
-	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3], Path: terraformRequestPath(fields[5])}
 	if !s.admitTenant(w, r, i.Tenant) {
 		return
 	}

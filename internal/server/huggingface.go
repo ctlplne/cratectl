@@ -80,6 +80,40 @@ func (t hfTarget) webPath() string {
 	return t.plural + "/" + t.id
 }
 
+// selectorPath is the path selectors match for a request about one model or
+// dataset: models/NAMESPACE/NAME/ or datasets/NAMESPACE/NAME/ (ADR 0253).
+func (t hfTarget) selectorPath() string { return t.plural + "/" + t.id + "/" }
+
+// hfRequestPath is the selector path of a request that names one model or
+// dataset. A creation names it only in its body, so hfCreate sets the path.
+// Listings carry none.
+func hfRequestPath(method, p string) string {
+	switch {
+	case p == "api/whoami-v2":
+		return store.ServiceDocument
+	case method == http.MethodPost && (p == "api/repos/create" || p == "api/validate-yaml"):
+		return store.UnnamedUpload
+	}
+	parts, plural := strings.Split(p, "/"), "models"
+	switch {
+	case len(parts) >= 4 && parts[0] == "api":
+		plural, parts = parts[1], parts[2:]
+	case len(parts) >= 5 && parts[0] == "datasets":
+		plural, parts = "datasets", parts[1:]
+	case len(parts) < 4 || parts[0] == "api":
+		return ""
+	}
+	name := parts[1]
+	if strings.Join(parts[2:], "/") == "info/lfs/objects/batch" {
+		name = strings.TrimSuffix(name, ".git")
+	}
+	target, ok := hfRepoTarget(plural, parts[0], name)
+	if !ok {
+		return ""
+	}
+	return target.selectorPath()
+}
+
 // huggingFace serves the Hugging Face Hub API subset huggingface_hub uses
 // for model and dataset repositories, for a hosted repository at
 // /huggingface/REPOSITORY: repository creation, revision and tree reads,
@@ -536,6 +570,7 @@ func (s *Server) hfCreate(w http.ResponseWriter, r *http.Request, i store.Identi
 		fail(w, 400, "invalid_repository", "Create a model or dataset repository as NAMESPACE/NAME; name the namespace explicitly.")
 		return
 	}
+	i.Path = target.selectorPath()
 	url := endpoint + "/" + target.webPath()
 	prefix, _ := store.HFPrefix(target.kind, target.id)
 	initial, _, err := s.hfStageCommit(r.Context(), i, prefix, hfhub.Commit{Format: 1, Type: target.kind, Repo: target.id, Branch: hfhub.Branch,
@@ -741,7 +776,7 @@ func (s *Server) serveHFGrant(w http.ResponseWriter, r *http.Request, rest strin
 		fail(w, 404, "not_found", "Request a new transfer action from the batch API.")
 		return
 	}
-	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3], Path: target.selectorPath()}
 	if !s.admitTenant(w, r, i.Tenant) {
 		return
 	}

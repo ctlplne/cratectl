@@ -54,6 +54,26 @@ func conanArchive(file string) bool { return store.ConanMedia(file) == store.Con
 // visible only when its manifest verifies against every stored file of the
 // revision. A proxy fills revisions from its remote (ADR 0101); a group serves
 // each recipe name from the member that owns it.
+// conanRequestPath is the path selectors match for a request that names one
+// reference: NAME/VERSION/USER/CHANNEL, with _ for an absent user and channel
+// (ADR 0253). A client first asks for the server's capabilities and confirms
+// its login, which name no reference. A search carries none.
+func conanRequestPath(p string) string {
+	switch p {
+	case "v1/ping", "v1/users/authenticate", "v2/users/authenticate", "v2/users/check_credentials":
+		return store.ServiceDocument
+	}
+	rest, ok := strings.CutPrefix(p, "v2/conans/")
+	parts := strings.Split(rest, "/")
+	if !ok || len(parts) < 4 {
+		return ""
+	}
+	if _, ok := conanpkg.ParseReference(parts[0], parts[1], parts[2], parts[3]); !ok {
+		return ""
+	}
+	return strings.Join(parts[:4], "/")
+}
+
 func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
 	if repo.Mode != "hosted" && repo.Mode != "group" && repo.Mode != "proxy" {
 		respondErr(w, store.ErrNotFound)

@@ -31,6 +31,25 @@ type composerDist struct {
 	SHA1      string `json:"shasum"`
 }
 
+// composerRequestPath is the path selectors match for a request that names one
+// package: VENDOR/NAME/ for its metadata and VENDOR/NAME/VERSION for an
+// archive (ADR 0253). Search and the package list carry none.
+func composerRequestPath(p string) string {
+	if p == "packages.json" {
+		return store.ServiceDocument
+	}
+	if coordinate, ok := composer.ParseDistribution(p); ok {
+		return coordinate.Name + "/" + coordinate.Version
+	}
+	name, metadata := strings.CutPrefix(p, "p2/")
+	name, suffix := strings.CutSuffix(name, ".json")
+	name = strings.TrimSuffix(name, "~dev")
+	if !metadata || !suffix || !composer.ValidName(name) {
+		return ""
+	}
+	return name + "/"
+}
+
 func (s *Server) composer(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
 	if request == "search.json" || request == "list.json" {
 		s.serveComposerSearch(w, r, i, repo, request == "list.json")

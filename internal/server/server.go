@@ -728,8 +728,9 @@ func repositoryRoute(urlPath string) ([]string, bool) {
 
 // repositoryPath is the path a request reads or writes, so that a
 // path-selector grant can admit it: a generic or Maven path, or the one
-// package that an npm, PyPI, OCI, Go, Cargo or NuGet request names. Every other
-// route carries none.
+// package that a request of an npm, PyPI, OCI, Go, Cargo, NuGet, Composer,
+// Conan, Hugging Face or Terraform client names. Every other route carries
+// none.
 func repositoryPath(method string, parts []string) string {
 	switch {
 	case len(parts) != 3:
@@ -751,6 +752,14 @@ func repositoryPath(method string, parts []string) string {
 		return cargoRequestPath(method, parts[2])
 	case parts[0] == "nuget":
 		return nugetRequestPath(method, parts[2])
+	case parts[0] == "composer":
+		return composerRequestPath(parts[2])
+	case parts[0] == "conan":
+		return conanRequestPath(parts[2])
+	case parts[0] == "huggingface":
+		return hfRequestPath(method, parts[2])
+	case parts[0] == "terraform":
+		return terraformRequestPath(parts[2])
 	}
 	return ""
 }

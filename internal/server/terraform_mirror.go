@@ -167,7 +167,8 @@ func (s *Server) serveTerraformMirrorGrant(w http.ResponseWriter, r *http.Reques
 		fail(w, 404, "not_found", "Request a new archive location from the mirror.")
 		return
 	}
-	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3],
+		Path: terraformProviderPath(tfprovider.Address{Type: fields[5]}, fields[6])}
 	if !s.admitTenant(w, r, i.Tenant) {
 		return
 	}
