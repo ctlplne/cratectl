@@ -87,6 +87,7 @@ storage.schedule.configured storage.schedule.deferred storage.staging.reclaim.re
 storage.staging.reclaimed storage.sweep. storage.tier.evicted storage.tier_schedule.changed
 storage.tier_schedule.disabled
 swift.release.published
+tenant.export.started
 terraform.module.published terraform.provider.published
 vagrant.box.published
 vcs.tags.published

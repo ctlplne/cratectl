@@ -101,7 +101,8 @@ func TestObjectStoreJourneysOnSeaweedFS(t *testing.T) {
 // file whose local copy moved out is read back from its class.
 func TestObjectStoreKeepsTheChosenStorageClass(t *testing.T) {
 	onSeaweedFS(t)
-	const access, secret, bucket = "cratectl-test-access", "cratectl-test-secret-key-0123456789", "/cratectl-classes"
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	const bucket = "/cratectl-classes"
 	endpoint, stop := objectStoreGateway(t, access, secret)
 	defer stop()
 	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+bucket); code != "200" {

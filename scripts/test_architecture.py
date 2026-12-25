@@ -31,6 +31,11 @@ class ArchitectureBoundary(unittest.TestCase):
    with self.subTest(call=call,imported=imported):
     self.write('internal/words/words.go',body%(imported,call))
     self.assertEqual(architecture_errors(self.root),[] if allowed else ['internal/words/words.go: JSON written without a fixed order; use Deterministic(true)'])
+ def test_a_table_that_can_scroll_is_reached_with_the_keyboard(self):
+  for tag,allowed in (('<div className="table-wrap">',False),('<div className="table-wrap"role="region"aria-label="Words">',False),('<div className="table-wrap"tabIndex={0}role="region"aria-label={more?"Words":"Word"}>',True)):
+   with self.subTest(tag=tag):
+    self.write('web/src/words.tsx','export const Words=()=>'+tag+'<table/></div>;')
+    self.assertEqual(architecture_errors(self.root),[] if allowed else ['web/src/words.tsx: a table that can scroll needs role="region", a label and tabIndex={0}'])
  def test_every_module_and_lock_file_is_scanned(self):
   self.write('go.mod','module words\n');self.write('integrations/words/LICENSE','MPL-2.0');self.write('integrations/words/go.mod','module more\n');self.write('web/package-lock.json','{}')
   self.write('web/node_modules/other/package-lock.json','{}')

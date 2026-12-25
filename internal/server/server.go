@@ -70,6 +70,7 @@ type Server struct {
 	PrivateUpstreamNetworks []string
 	TenantProxyLimit        int
 	ProxyLease              time.Duration
+	exports                 exportGate
 	NativeVersionLimit      int
 	// PuppetProxyPageSize is the number of releases a Puppet proxy asks an
 	// upstream Forge for per page; zero means 100, the public Forge's most.
@@ -832,6 +833,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	r = fingerprinted(r)
+	if s.tenantExport(w, r, i, p) {
+		return
+	}
 	if s.goExportSetManagement(w, r, i, p) {
 		return
 	}

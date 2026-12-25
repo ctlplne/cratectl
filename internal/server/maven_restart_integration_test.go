@@ -45,6 +45,9 @@ func TestMavenSurviveDaemonRestartAndInterruptedTransfers(t *testing.T) {
 	}
 	// Maven's own plugins persist in a project-owned repository between runs.
 	plugins := filepath.Join(root, ".cache/cratectl-maven-replication-m2")
+	if err := os.MkdirAll(plugins, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	const tenant, hosted, remote = "maven-process", "dev.cratectl.hosted", "dev.cratectl.remote"
 	f := newReclaimProcesses(t, tenant)
 	serve := f.serve("cratectld-maven")

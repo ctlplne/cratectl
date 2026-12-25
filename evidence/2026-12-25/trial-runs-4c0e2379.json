@@ -1,0 +1,25 @@
+{
+ "date": "2026-12-25",
+ "candidate": "4c0e23794369a2c79f5b71b251561dc89e6bed0e",
+ "purpose": "Trial runs of new and changed workflows on GitHub, outside a campaign.",
+ "runs": {
+  "linux-service.yml 51784120203": "Passed on native Linux amd64 and arm64: 23 checks each of cratectl as systemd services, from a blank machine through a crash, an upgrade from 2b52270 and the way back.",
+  "cocoapods-macos.yml 51784133695": "Failed. On macOS 15 arm64 the blank installation with trusted TLS passed 30 checks, as did 7 CocoaPods and 2 Swift journeys and 8 of 9 journeys that restart cratectl under stock clients. TestMavenSurviveDaemonRestartAndInterruptedTransfers stopped before its first request, because a folder that other tests make was missing.",
+  "console-engines.yml 51784107458": "Failed in Firefox and WebKit on both architectures and in Chromium on arm64, after every spec had run. The workflow did not install ORAS, which the journey of a hold on images uses. The report of the failed batch was not read, so the log named no spec.",
+  "ci.yml 51784094279": "Running when this was written. Its scan of the history reports a made-up test credential in this commit, which no longer stands in the source."
+ },
+ "repairs": {
+  "maven_restart_integration_test.go": "The journey makes that folder itself.",
+  "bootstrap_linux.sh": "The workflow gets ORAS.",
+  "browser_failure_summary.py": "The summary reads the report of the batch that failed, and of every browser of the job.",
+  "DEFECT.0294": "Found while reading the console's changes for the cause: the table of who has access to a repository could scroll and was not reachable with the keyboard."
+ },
+ "replays": {
+  "Console in Chromium on macOS arm64": "With the repaired table, 24 of the 25 specs of the first batch and both of the second passed on one installation. The run was cut off after 20 specs when the desktop application was closed and went on afterwards. The spec of native lifecycles could not start a second time in the same folder; it had passed in the complete run just before, with the table as it was.",
+  "scripts/test_architecture.py": "scripts/check_architecture.py refuses a table that can scroll without a name, a role and the focus."
+ },
+ "limits": [
+  "The repaired workflows have not run on GitHub.",
+  "The console's specs use a screen of 1440 pixels, on which the table does not scroll."
+ ]
+}

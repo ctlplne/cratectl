@@ -41,6 +41,10 @@ systems.
   its network to the database or the bucket says so and recovers by itself. One whose
   bucket fell silent had held requests for up to two hours (DEFECT.0293, ADR 0262).
   One machine, local evidence only.
+- **[A tenant can leave](evidence/2026-12-25/tenant-export-local.json).** `cratectl export` makes a folder with every file, record
+  and the journal, and `export-verify` checks it without a server (ADR 0264). pip, npm, Go and
+  container tools read the folder as it is. [The guide](docs/operator/export.md) describes the form. Local
+  evidence only.
 - **[Teams have access](evidence/2026-12-25/team-grants-local.json).** A grant can name a group that the identity
   provider keeps through SCIM (ADR 0263). Whoever joins or leaves it gains or loses the
   access with the next request, for downloads, lists and searches of every format. An
@@ -57,7 +61,8 @@ systems.
 - **[Wider tests](evidence/2026-12-25/restart-more-formats-local.json).** Kills and contested uploads are now tested for Composer,
   NuGet, CRAN, Chef and APT too, and nine journeys of the object store also run on
   [SeaweedFS](evidence/2026-12-25/second-object-store-local.json). The console's workflows pass in WebKit; a new workflow will run them
-  in Firefox and WebKit on both architectures.
+  in Firefox and WebKit on both architectures. Its [first trial](evidence/2026-12-25/trial-runs-4c0e2379.json) failed for
+  want of ORAS, which it installs now. The systemd journey passed on both architectures.
 - **[Releases keep their files](evidence/2026-12-25/releases-keep-files-local.json).** A retention policy had retired files that
   releases name, also those that a stage was serving, and a purge made that final
   (DEFECT.0286). Policies and purges now leave them (ADR 0257). Deleting one by hand

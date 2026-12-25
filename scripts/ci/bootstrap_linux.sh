@@ -40,7 +40,8 @@ if test "$client_set" = all || test "$client_set" = jvm; then
   mkdir -p .cache/jdk-21.0.13+9/Contents
   ln -s "$JAVA_HOME" .cache/jdk-21.0.13+9/Contents/Home
 fi
-if test "$client_set" = all || test "$client_set" = upgrades; then
+# The console's journey of a hold on images pushes them with ORAS too.
+if test "$client_set" = all || test "$client_set" = upgrades || test "$client_set" = identity; then
   case "$architecture" in
     amd64) oras_sha=66fb0ad7206f3f6fa77ed5b552049d364ccf4b50b1684554f731f76302b52ca0 ;;
     arm64) oras_sha=b84269e78dfc2d5329a4aab373da3200de95e6c138338cf6c66c10c0a3f248c1 ;;

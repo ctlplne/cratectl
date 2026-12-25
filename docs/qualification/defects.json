@@ -2985,6 +2985,16 @@
       "repair": "Connections to the database are given up after 5 seconds for each server, idle ones are tried before use, and one that brings nothing during a statement ends after 40 seconds. A request to the bucket ends when no byte has moved for 30 seconds (ADR 0262).",
       "replay": "evidence/2026-12-25/cluster-failover-local.json",
       "limits": "A bucket that needs longer before it answers a small request cannot be used."
+    },
+    {
+      "id": "DEFECT.0294",
+      "summary": "The console's table of who has access to a repository could not be scrolled with the keyboard where it is wider than its dialog, as on a small screen.",
+      "state": "repaired and replayed locally",
+      "candidate": "4c0e23794369a2c79f5b71b251561dc89e6bed0e",
+      "first_failure": "evidence/2026-12-25/trial-runs-4c0e2379.json",
+      "repair": "The table is a region that has a name and takes the focus. scripts/check_architecture.py demands this of every table that can scroll.",
+      "replay": "evidence/2026-12-25/trial-runs-4c0e2379.json",
+      "limits": "The checked screen is 1440 pixels wide, where the table does not scroll."
     }
   ]
 }

@@ -1,0 +1,17 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16",
+ "before": "Single Go modules, single releases and the journal could be exported. Nothing took out a whole tenant.",
+ "tests": {
+  "TestTenantLeavesWithEverythingItHas": "Passed. An administrator exported eleven repositories of seven formats with cratectl export: files, grants of an actor and a team, labels, a hold, a release, a build, an SBOM, schedules and the journal. The answers broke off twice and the client was killed while files waited; the next run asked for no file twice. Stock pip, npm, Go and ORAS installed or read packages from the folder alone. Denied, unreviewed and deleted files and those of a removed repository stayed behind and were listed, also a deleted path whose bytes exist elsewhere. No credential, no digest of one and nothing of another tenant was in the folder. A second run fetched only the one new file. A file damaged in storage was named, the rest arrived, and the earlier export stayed complete. export-verify found a changed file, record, journal, image index and receipt, and a missing record. A reader, another administrator with a borrowed number and another tenant got no file, and the journal named who took the export.",
+  "TestAnExport*, TestExportRecordsAreReadWhole, FuzzExportRecords, TestTenantsReadExportsInTurn": "Passed. The client takes only a new folder or its own, keeps a second export out, outlasts a silent server, receives damaged leftovers again, refuses other bytes, and links nothing outside the folder.",
+  "TestAnExportNamesEveryTable": "Passed. Each of the 101 tables of a tenant is a kind of record, or is left out for a reason that the export states, and docs/operator/export.md names every kind."
+ },
+ "measured": "The records of 200,000 files, 87 MiB, left the store in 16 s on a busy machine, one row in memory at a time.",
+ "limits": [
+  "One machine with small files. A large tenant over a slow network was not measured.",
+  "The command needs Linux or macOS. Bringing an export into another cratectl is not automatic.",
+  "Native Linux CI has not run this."
+ ]
+}

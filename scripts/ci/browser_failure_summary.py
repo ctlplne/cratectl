@@ -81,68 +81,73 @@ def safe_nuget_progress(proof):
     return lines
 
 
-def main():
-    root = Path(__file__).resolve().parents[2]
-    reports = list((root / '.private/console-conformance').glob('*/browser-results.json'))
-    if not reports:
-        print('No private Playwright JSON report was produced; inspect the preceding CI step.')
-        raise SystemExit(0)
+def specs(suite):
+    yield from suite.get('specs', [])
+    for child in suite.get('suites', []):
+        yield from specs(child)
 
-    report_path = max(reports, key=lambda path: path.stat().st_mtime)
-    report = json.loads(report_path.read_text())
-    proof_path = report_path.parent / 'repair-browser-proof.json'
-    if proof_path.is_file() and proof_path.stat().st_size <= 1 << 20:
-        proof = json.loads(proof_path.read_text())
+
+def nonpassing(report):
+    return [(spec, test) for suite in report.get('suites', []) for spec in specs(suite)
+            for test in spec.get('tests', []) if test.get('status') != 'expected']
+
+
+def proof_of(folder, name):
+    path = folder / name
+    return json.loads(path.read_text()) if path.is_file() and path.stat().st_size <= 1 << 20 else None
+
+
+def summarize(folder, report):
+    proof = proof_of(folder, 'repair-browser-proof.json')
+    if proof is not None:
         if proof.get('phase') in ('fixture', 'connect', 'open_repair', 'create_operation', 'source_focus', 'source_accessibility', 'navigate_jobs', 'resume_source', 'wrong_source', 'exact_source', 'credential_checks', 'complete'):
             print('Repair workflow phase: ' + proof['phase'])
         if isinstance(proof.get('checks'), list):
             print(f'Repair workflow progress: {len(proof["checks"])} completed checks')
         for finding in safe_axe_findings(proof):
             print('Repair accessibility finding: ' + finding)
-    nuget_path = report_path.parent / 'nuget-browser-proof.json'
-    if nuget_path.is_file() and nuget_path.stat().st_size <= 1 << 20:
-        for line in safe_nuget_progress(json.loads(nuget_path.read_text())):
-            print(line)
-    export_path = report_path.parent / 'go-export-browser-proof.json'
-    if export_path.is_file() and export_path.stat().st_size <= 1 << 20:
-        for line in safe_go_export_progress(json.loads(export_path.read_text())):
+    for name, safe in [('nuget-browser-proof.json', safe_nuget_progress), ('go-export-browser-proof.json', safe_go_export_progress)]:
+        proof = proof_of(folder, name)
+        for line in safe(proof) if proof is not None else []:
             print(line)
     stats = report.get('stats', {})
     print('Playwright counts: ' + ', '.join(f'{key}={int(stats.get(key, 0))}' for key in ('expected', 'unexpected', 'skipped', 'flaky')))
+    failed = nonpassing(report)
+    for spec, test in failed[:20]:
+        source = Path(str(spec.get('file', 'unknown'))).name
+        line = int(spec.get('line', 0))
+        print(f'Nonpassing test: {source}:{line}; status={test.get("status", "unknown")}')
+        for result in test.get('results', [])[-2:]:
+            print(f'  attempt={result.get("retry", 0)} status={result.get("status", "unknown")}')
+            message = ''
+            for error in result.get('errors', [])[:3]:
+                location = error.get('location') or {}
+                if location:
+                    print(f'  error location: {Path(str(location.get("file", "unknown"))).name}:{int(location.get("line", 0))}:{int(location.get("column", 0))}')
+                message = str(error.get('message', ''))
+            kind = safe_error_kind(message)
+            print('  error kind: ' + kind)
+            if kind == 'assert_focus':
+                print('  focus target: ' + safe_focus_target(message))
+    if len(failed) > 20:
+        print(f'{len(failed) - 20} more nonpassing tests omitted.')
 
 
-    def specs(suite):
-        yield from suite.get('specs', [])
-        for child in suite.get('suites', []):
-            yield from specs(child)
-
-
-    shown = 0
-    for suite in report.get('suites', []):
-        for spec in specs(suite):
-            for test in spec.get('tests', []):
-                if test.get('status') == 'expected':
-                    continue
-                shown += 1
-                if shown > 20:
-                    continue
-                source = Path(str(spec.get('file', 'unknown'))).name
-                line = int(spec.get('line', 0))
-                print(f'Nonpassing test: {source}:{line}; status={test.get("status", "unknown")}')
-                for result in test.get('results', [])[-2:]:
-                    print(f'  attempt={result.get("retry", 0)} status={result.get("status", "unknown")}')
-                    message = ''
-                    for error in result.get('errors', [])[:3]:
-                        location = error.get('location') or {}
-                        if location:
-                            print(f'  error location: {Path(str(location.get("file", "unknown"))).name}:{int(location.get("line", 0))}:{int(location.get("column", 0))}')
-                        message = str(error.get('message', ''))
-                    kind = safe_error_kind(message)
-                    print('  error kind: ' + kind)
-                    if kind == 'assert_focus':
-                            print('  focus target: ' + safe_focus_target(message))
-    if shown > 20:
-        print(f'{shown - 20} more nonpassing tests omitted.')
+def main():
+    root = Path(__file__).resolve().parents[2]
+    # The merged report is written once every batch has passed. A failed one leaves
+    # its own. A job can run the console in several browsers.
+    runs = {}
+    for path in sorted((root / '.private/console-conformance').glob('*/browser-results*.json'), key=lambda path: path.stat().st_mtime):
+        runs[path.parent] = path
+    if not runs:
+        print('No private Playwright JSON report was produced; inspect the preceding CI step.')
+        raise SystemExit(0)
+    reports = [(folder, json.loads(path.read_text())) for folder, path in runs.items()]
+    failed = [entry for entry in reports if nonpassing(entry[1])]
+    for number, (folder, report) in enumerate((failed or reports)[-4:], 1):
+        print(f'Browser run {number}')
+        summarize(folder, report)
 
 
 if __name__ == '__main__':

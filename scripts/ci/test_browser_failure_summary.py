@@ -67,7 +67,11 @@ class SafeFocusTarget(unittest.TestCase):
                       'suites': [{'specs': [{'file': 'go-exports.spec.mjs', 'line': 7,
                                             'tests': [{'status': 'unexpected', 'results': [
                                                 {'status': 'failed', 'retry': 0, 'errors': [], 'error': 'private-synthetic-value'}]}]}]}]}
-            (folder / 'browser-results.json').write_text(json.dumps(report))
+            # A batch that failed leaves its own report, beside other runs that passed.
+            (folder / 'browser-results-0.json').write_text(json.dumps(report))
+            other = root / '.private/console-conformance/later'
+            other.mkdir()
+            (other / 'browser-results.json').write_text(json.dumps({'stats': {'expected': 25, 'unexpected': 0, 'skipped': 0, 'flaky': 0}}))
             output = io.StringIO()
             with patch.object(diagnostics, '__file__', str(root / 'scripts/ci/browser_failure_summary.py')), redirect_stdout(output):
                 diagnostics.main()

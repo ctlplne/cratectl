@@ -2642,6 +2642,28 @@ paths:
         '409': {description: "Generation or source changed."}
         '410': {description: "Session no longer serves objects."}
         '503': {description: "Stored integrity or database unavailable."}
+  /api/v1/export/records:
+    get:
+      operationId: exportTenantRecords
+      description: "Every record of the tenant from one snapshot, as one JSON document a line, for cratectl export. The first line, of kind export, names the journal's head at that moment, the kinds of records and what is left out. The last, of kind end, counts the records; without it the answer is incomplete. Holds no credentials. The journal records who took them. Administrators only. A node answers one such request of a tenant at a time, and ends it after an hour."
+      responses:
+        '200': {description: The records., content: {application/x-ndjson: {schema: {type: string}}}}
+        '403': {description: Tenant administrator required.}
+        '503': {description: "Another export reads its records (export_running), or the database is unavailable."}
+  /api/v1/export/objects/{digest}:
+    get:
+      operationId: exportTenantObject
+      description: "The bytes of one stored file by its SHA-256, if current policy lets people have it in at least one repository. Files can be read for a week after the same account read the records. They are not in the list of downloads. Administrators only."
+      parameters:
+        - {name: digest, in: path, required: true, schema: {type: string, pattern: '^[a-f0-9]{64}$'}}
+        - {name: export, in: query, required: true, description: The number of the export in the first line of its records., schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: The bytes., content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+        '206': {description: A range of the bytes.}
+        '400': {description: The number of the export is missing.}
+        '403': {description: "Tenant administrator required, or policy withholds the file."}
+        '404': {description: The tenant names no such file.}
+        '409': {description: "This account has not read the records in the last week (export_expired)."}
   /api/v1/audit:
     get:
       operationId: listAuditEvents

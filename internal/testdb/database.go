@@ -82,7 +82,7 @@ func reportPublicSourceFailures(ctx context.Context, t *testing.T, owner *pgx.Co
 // tenantRecords matches the kinds of journal records that are not about one
 // repository: about identities, releases, storage and other things of a tenant,
 // and the records that fixtures make up.
-var tenantRecords = regexp.MustCompile(`^(identity|release|build|hold\.matter|intelligence|queue|scim|maintenance|projections|job|notification|storage|repository\.template|go\.export-set|go\.requirement-export|go\.checksum\.legacy|owned|words)\.`)
+var tenantRecords = regexp.MustCompile(`^(identity|release|build|hold\.matter|intelligence|queue|scim|tenant|maintenance|projections|job|notification|storage|repository\.template|go\.export-set|go\.requirement-export|go\.checksum\.legacy|owned|words)\.`)
 
 // checkRecords fails a test whose journal has a record about a repository that
 // does not name it at the top of its data, or in each published artifact. The

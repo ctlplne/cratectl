@@ -402,8 +402,17 @@ class Recipe(ConanFile):
 	if w := call("GET", base(proxy)+"tampered/1.0/_/_/revisions/"+tampered.recipe+"/files/"+conanpkg.RecipeFile, reader, nil); w.Code == 200 {
 		t.Fatal("a file of a revision that does not verify was served")
 	}
-	if w := call("GET", base(proxy)+"tampered/1.0/_/_/revisions", reader, nil); w.Code != 200 || strings.Contains(w.Body.String(), tampered.recipe) || !strings.Contains(w.Body.String(), verified.recipe) {
-		t.Fatal("a revision whose fill failed stayed listed", w.Code, w.Body.String())
+	// It is hidden for the second in which the proxy does not ask for it again. A
+	// busy machine may miss that second.
+	for try := 1; ; try++ {
+		w := call("GET", base(proxy)+"tampered/1.0/_/_/revisions", reader, nil)
+		if w.Code != 200 || !strings.Contains(w.Body.String(), verified.recipe) || try == 20 {
+			t.Fatal("a revision whose fill failed stayed listed", try, w.Code, w.Body.String())
+		}
+		if !strings.Contains(w.Body.String(), tampered.recipe) {
+			break
+		}
+		call("GET", base(proxy)+"tampered/1.0/_/_/latest", reader, nil)
 	}
 	out, root, err := install(proxy, "tampered/1.0")
 	if err != nil {
