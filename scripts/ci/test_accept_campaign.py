@@ -591,6 +591,19 @@ class CampaignAcceptance(unittest.TestCase):
         self.assertEqual(acceptance.native_file_cases('server', '//go:build integration && github_oidc\n' + body), set())
         with self.assertRaises(EvidenceError):
             acceptance.native_file_cases('server', '//go:build windows\n' + body)
+        # What the editor journeys share may hold helpers and no test, which no
+        # step would be seen to run.
+        shared = '//go:build integration && (vsce || jetbrains_ide || jf_agent)\n'
+        self.assertEqual(acceptance.native_file_cases('server', shared + 'func runTemplate(t *testing.T) {}\n'), set())
+        for refused in (shared + body, shared.replace('vsce || ', '') + 'func helper() {}\n'):
+            with self.assertRaises(EvidenceError):
+                acceptance.native_file_cases('server', refused)
+
+    def test_every_test_file_has_a_reviewed_build_constraint(self):
+        for package in ('store', 'server', 'conformance', 'observability'):
+            for path in sorted((ROOT / 'internal' / package).glob('*_test.go')):
+                with self.subTest(path=path.name):
+                    acceptance.native_file_cases(package, path.read_text())
 
         class Scoped(Source):
             paths = {'.github/workflows/ci.yml'}

@@ -239,7 +239,10 @@ def safe_artifact(client, artifact, candidate, run_id, member):
 
 # Journeys that need clients the main workflow does not install. Each tag's
 # file runs in editor-clients.yml, never in the ordinary integration steps.
-EDITOR_CONSTRAINTS = [['integration && ' + tag] for tag in ('vsce', 'jetbrains_ide', 'jf_agent')]
+EDITOR_TAGS = ('vsce', 'jetbrains_ide', 'jf_agent')
+EDITOR_CONSTRAINTS = [['integration && ' + tag] for tag in EDITOR_TAGS]
+# What those files share is built with any of the tags and holds no test.
+EDITOR_HELPERS = ['integration && (' + ' || '.join(EDITOR_TAGS) + ')']
 EDITOR_CLIENTS = {arch: Counter([
     f'VSCodium 1.143.17232 c072cf642cbbadabefa22f39c58cc902a8b7427f {machine} ', 'vsce 4.1.1',
     'IntelliJ IC 2025.2.6.6 252.28539.187', 'jf version 2.121.0']) for arch, machine in (('amd64', 'x64'), ('arm64', 'arm64'))}
@@ -255,6 +258,9 @@ def native_file_cases(package, body):
     if constraints == ['integration && github_oidc'] or constraints in EDITOR_CONSTRAINTS:
         # Separate workflows run these: one holds a live Actions identity,
         # the other installs the stock editors and the JFrog CLI.
+        return set()
+    if constraints == EDITOR_HELPERS:
+        require(not file_tests(package, body), 'editor_helper_test')
         return set()
     require(constraints in ([], ['integration'], ['integration && (darwin || linux)']),
             'native_build_constraint')
