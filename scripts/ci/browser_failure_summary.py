@@ -30,6 +30,28 @@ def safe_error_kind(message):
     return 'unclassified'
 
 
+# Phrases of Playwright's call log and of the console itself. They are the same in
+# every run, so they say why a click never happened without showing the page.
+CALL_LOG = ('waiting for getBy', 'waiting for locator', 'locator resolved to', 'element is not visible', 'element is not enabled', 'element is not stable',
+            'element was detached from the DOM', 'intercepts pointer events', 'element is outside of the viewport', 'click action done')
+PAGE = ('Loading current data', 'Unable to load this view', 'Refresh failed', 'Access denied', 'expired or was revoked', 'Under your control.',
+        'Create your first repository', 'Repository ready', 'Request confirmed.', 'Original request confirmed.', 'connection_lost', 'invalid_response',
+        'dependency_failure', 'transfer_saturated', 'tenant_saturated', 'request_failed', '- dialog')
+
+
+def safe_phrases(text, phrases):
+    return '; '.join(f'{phrase.strip("- ")} x{text.count(phrase)}' for phrase in phrases if phrase in text)
+
+
+def page_at_the_end(result):
+    for attachment in result.get('attachments', [])[:20]:
+        path = Path(str(attachment.get('path') or ''))
+        if attachment.get('name') == 'error-context' and path.is_file() and path.stat().st_size <= 4 << 20:
+            text = path.read_text(errors='replace')
+            return text[text.find('# Page snapshot'):] if '# Page snapshot' in text else ''
+    return ''
+
+
 def safe_axe_findings(proof, states=None):
     if states is None:
         states = {'exact byte repair form', 'byte repair impact preview', 'repair awaiting source', 'repair rejects incorrect source digest', 'repair verified with immutable observation'}
@@ -129,6 +151,10 @@ def summarize(folder, report):
             print('  error kind: ' + kind)
             if kind == 'assert_focus':
                 print('  focus target: ' + safe_focus_target(message))
+            for title, text, phrases in (('call log', message[message.find('Call log:'):] if 'Call log:' in message else '', CALL_LOG), ('page', page_at_the_end(result), PAGE)):
+                said = safe_phrases(re.sub(r'\x1b\[[0-9;]*m', '', text), phrases)
+                if said:
+                    print(f'  {title}: {said}')
     if len(failed) > 20:
         print(f'{len(failed) - 20} more nonpassing tests omitted.')
 

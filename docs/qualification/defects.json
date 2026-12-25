@@ -3006,6 +3006,16 @@
       "repair": "A dialog gives up the focus before it leaves the page, so that the browser takes its message down. The journey of automatic retirement checks this in every engine.",
       "replay": "evidence/2026-12-25/trial-runs-686aa88e.json",
       "limits": "Seen in one form in Firefox for Linux. Every dialog of the console closes the same way."
+    },
+    {
+      "id": "DEFECT.0296",
+      "summary": "The console refused its own seventh simultaneous request. On a slow connection a view could show an error for that until somebody asked again.",
+      "state": "repaired and replayed locally",
+      "candidate": "84c28a197e66a5d0cf7531b499a12fbb157e26ac",
+      "first_failure": "evidence/2026-12-26/console-amd64-trial.json",
+      "repair": "Requests beyond the sixth wait their turn. A read whose connection breaks is asked once more, and a change is not.",
+      "replay": "evidence/2026-12-26/console-amd64-trial.json",
+      "limits": "Found by reading. Whether the failed WebKit journeys on amd64 met it is not known."
     }
   ]
 }

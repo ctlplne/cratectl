@@ -8,21 +8,49 @@ export type Page<T>={items:T[];next?:string;previous?:string;more?:boolean;limit
 export type RequestSpec={method:'POST'|'PUT'|'PATCH'|'DELETE';path:string;body:unknown};
 export type PendingRequest={method:'POST'|'PUT'|'PATCH'|'DELETE';path:string;body:string;key:string};
 export class ApiError extends Error {
-  constructor(public status:number,public code:string,message:string){super(message)}
+  // broken means that the connection was lost before the answer was complete.
+  constructor(public status:number,public code:string,message:string,readonly broken=false){super(message)}
 }
+type RequestOptions={signal?:AbortSignal;mutation?:PendingRequest;upload?:{file:File;key:string}};
+type Answer<T>={value:T;replayed:boolean;status:number};
 export class Client {
   private controller=new AbortController();
   private active=0;
+  private waiting:(()=>void)[]=[];
   readonly id=crypto.randomUUID();
   constructor(private token:string,private unauthorized:()=>void){}
   get closed(){return this.controller.signal.aborted}
   dispose(){this.controller.abort();this.token=''}
-  async request<T>(path:string,options:{signal?:AbortSignal;mutation?:PendingRequest;upload?:{file:File;key:string}}={}):Promise<{value:T;replayed:boolean;status:number}>{
+  // At most six requests are under way. A view that needs more waits its turn; a
+  // request that is cancelled meanwhile is never sent.
+  private turn(cancelled:AbortSignal){
+    if(cancelled.aborted)return Promise.reject(cancelled.reason);
+    if(this.active<6){this.active++;return Promise.resolve()}
+    return new Promise<void>((resolve,reject)=>{
+      const start=()=>{cancelled.removeEventListener('abort',stop);resolve()};
+      const stop=()=>{this.waiting=this.waiting.filter(other=>other!==start);reject(cancelled.reason)};
+      this.waiting.push(start);cancelled.addEventListener('abort',stop,{once:true});
+    });
+  }
+  private finished(){const next=this.waiting.shift();if(next)next();else this.active--}
+  async request<T>(path:string,options:RequestOptions={}):Promise<Answer<T>>{
     if(!path.startsWith('/api/v1/')||path.length>8192)throw new ApiError(0,'invalid_path','Use a management endpoint on this server.');
-    if(this.active>=6)throw new ApiError(0,'client_busy','Wait for a current request to finish, then refresh.');
     if(options.mutation&&options.upload)throw new ApiError(0,'invalid_request','Send a JSON plan or a repair source file in one request.');
-    this.active++;
-    const signal=AbortSignal.any([this.controller.signal,AbortSignal.timeout(options.upload?600000:20000),...(options.signal?[options.signal]:[])]);
+    const cancelled=AbortSignal.any([this.controller.signal,...(options.signal?[options.signal]:[])]);
+    try{await this.turn(cancelled)}catch{throw new DOMException('Request cancelled','AbortError')}
+    try{
+      try{return await this.send<T>(path,options,cancelled)}
+      catch(e){
+        // A server or a proxy may close an idle connection just as it is used
+        // again. A read is asked once more then. A change is not: it may have
+        // happened, and its form offers to repeat the same request.
+        if(!(e instanceof ApiError)||!e.broken||options.mutation||options.upload)throw e;
+      }
+      return await this.send<T>(path,options,cancelled);
+    }finally{this.finished()}
+  }
+  private async send<T>(path:string,options:RequestOptions,cancelled:AbortSignal):Promise<Answer<T>>{
+    const late=AbortSignal.timeout(options.upload?600000:20000),signal=AbortSignal.any([cancelled,late]);
     try{
       const headers:Record<string,string>={Authorization:`Bearer ${this.token}`};
       const mutation=options.mutation;
@@ -44,9 +72,9 @@ export class Client {
       return {value:data as T,replayed:response.headers.get('Idempotent-Replayed')==='true',status:response.status};
     }catch(e){
       if(e instanceof ApiError)throw e;
-      if(this.closed||options.signal?.aborted)throw new DOMException('Request cancelled','AbortError');
-      throw new ApiError(0,'connection_lost','The response was not confirmed. Check connectivity and service health; a mutation may already have committed.');
-    }finally{this.active--}
+      if(cancelled.aborted)throw new DOMException('Request cancelled','AbortError');
+      throw new ApiError(0,'connection_lost','The response was not confirmed. Check connectivity and service health; a mutation may already have committed.',!late.aborted);
+    }
   }
 }
 export function pending(spec:RequestSpec):PendingRequest{return {method:spec.method,path:spec.path,body:JSON.stringify(spec.body),key:'console-'+crypto.randomUUID()}}
