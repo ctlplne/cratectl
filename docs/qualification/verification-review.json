@@ -5630,6 +5630,119 @@
         "DEFECT.0265, which the wider scan found, is repaired in the candidate."
       ],
       "campaign": "evidence/2026-12-24/github-9db54a1-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GO.PROXY",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "TestGoProxiesAndGroupsWithStockGo covers denial, review, grants, two tenants, an outage and a kill of the server.",
+        "Three limits stay and are stated: archives above 16,384 files need a setting, branch and commit queries are refused, and a version that is no longer fresh is fetched whole."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GO.GROUP",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "Hosted groups were verified before at 809e826."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "FMT.GO.AUTHORIZATION",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "Competing changes to grants on two servers are shown by TestCompetingGrantChangesAcrossServers.",
+        "curl published the module, because the go command publishes nothing."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "FMT.JETBRAINS.AUTHORIZATION",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The editor client workflow ran the journey on both Linux architectures, plainly and under the race detector. The database jobs do not run it.",
+        "Competing changes to grants on two servers are shown by TestCompetingGrantChangesAcrossServers."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "FMT.AGENT-PLUGINS.AUTHORIZATION",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The editor client workflow ran the journey on both Linux architectures, plainly and under the race detector. The database jobs do not run it.",
+        "Competing changes to grants on two servers are shown by TestCompetingGrantChangesAcrossServers."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "MIGRATE.PULP",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The last review found no evidence for the other Pulp content types. Each now has a journey with its stock client."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "SEC.CODE-ANALYSIS",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The analyzers also ran inside the scanner sandbox on both architectures (TestScannerSandboxRunsStockAnalyzers, in the source job)."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "SEC.LICENSES",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The journeys ran on both Linux architectures, plainly and under the race detector.",
+        "The stock analyzers ran inside the scanner sandbox on both architectures (TestScannerSandboxRunsStockAnalyzers, in the source job).",
+        "License policy reads the SBOM and needs no advisory feed."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "LEGAL.CLIENT-MPL",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "not verified",
+      "reasons": [
+        "The client code carries its license, and the SDK works against a real server. The Linux archives of the candidate hold no license texts of the Go modules in their binaries, which this row lists as open."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.RACE",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The Terraform provider, which the last review found missing, ran in all three source jobs.",
+        "Journeys whose stock tools have no arm64 build ran on amd64."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
+    },
+    {
+      "id": "QUAL.FUZZ",
+      "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+      "decision": "verified",
+      "reasons": [
+        "The two fuzz jobs and the macOS source job passed.",
+        "It runs parsers on bytes in memory. Tenants, permissions and recovery do not apply.",
+        "The console parses with the browser, and its journeys have their own rows."
+      ],
+      "campaign": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
     }
   ],
   "amendments": [

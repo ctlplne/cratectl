@@ -2726,22 +2726,24 @@
     {
       "id": "DEFECT.0268",
       "summary": "CI took the JDK that Adoptium's API offered, without a digest, and failed when that API was offline.",
-      "state": "repaired, native replay pending",
+      "state": "repaired and replayed on native Linux",
       "candidate": "40117cd79e17e8691003360784e1917f3473a22d",
       "first_failure": "evidence/2026-12-25/adoptium-api-offline.json",
       "repair": "The five workflows fetch the release file pinned by SHA-256.",
       "replay": "evidence/2026-12-25/adoptium-api-offline.json",
-      "limits": "A test covers the digest check. CI has not run the new step."
+      "limits": "Every workflow that needs Java took the pinned release file on Linux amd64, Linux arm64 or both in the campaign accepted at 0fd67eb0. A test covers the digest check.",
+      "native_replay": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
     },
     {
       "id": "DEFECT.0269",
       "summary": "The fuzz test of the agent plugin catalog refused harmless file names with two dots, so CI could fail at random.",
-      "state": "repaired and replayed locally",
+      "state": "repaired and replayed on native Linux",
       "candidate": "40117cd79e17e8691003360784e1917f3473a22d",
       "first_failure": "evidence/2026-12-25/fuzz-long-local.json",
       "repair": "The test looks for a parent directory, not for two dots. The input is now a seed. The parser was right.",
       "replay": "evidence/2026-12-25/fuzz-long-local.json",
-      "limits": "Found after four seconds of fuzzing with two workers."
+      "limits": "Found after four seconds of fuzzing with two workers. The repaired test ran with the input as a seed in the campaign accepted at 0fd67eb0, and for 90 seconds on this Mac.",
+      "native_replay": "evidence/2026-12-25/github-0fd67eb-exact-accepted.json"
     }
   ]
 }

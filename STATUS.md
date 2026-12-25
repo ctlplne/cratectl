@@ -8,11 +8,28 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-25 progress
 
-302 capabilities are verified at their recorded candidates, 142 are
+312 capabilities are verified at their recorded candidates, 132 are
 implementing, 3 are planned and 3 are implemented pending verification.
 The planned ones wait on the owner: Windows hosts, licensed comparator
 systems and the Additional Use Grant wording.
 
+- **[Campaign accepted at `0fd67eb`](evidence/2026-12-25/github-0fd67eb-exact-accepted.json).** All 52 jobs of 19 workflows
+  passed at their first attempt, with 849 server tests on amd64 and 840 on
+  arm64, each plainly and under the race detector. 10 more capabilities are
+  verified: Go proxies, groups and access rules, access rules with a
+  JetBrains IDE and the JFrog CLI, migration from Pulp, code analysis,
+  license policy, the race gate and the fuzz gate. LEGAL.CLIENT-MPL is not:
+  that candidate's archives lacked the notices described next.
+- **[License notices in both programs](evidence/2026-12-25/license-notices-local.json).** The Linux archives held programs
+  without the license texts of the Go modules inside them. Both programs now
+  carry and print them, and the packager refuses one with a module that they
+  do not name (ADR 0252). Local evidence only.
+- **[Selectors for Composer, Conan, Hugging Face and Terraform](evidence/2026-12-25/package-selectors-more-formats-local.json).** An actor can
+  now be given one package of a restricted repository of these formats too
+  (ADR 0253). Helm and RubyGems need an index for each reader first. Local
+  evidence only.
+- **[Every parser fuzzed for 90 seconds](evidence/2026-12-25/fuzz-long-local.json).** 116 targets read 78 million inputs
+  on this Mac. The only failure was a fault in a test, which is repaired.
 - **[Campaign accepted at `9db54a1`](evidence/2026-12-24/github-9db54a1-exact-accepted.json).** All 52 jobs of 19 workflows
   passed at their first attempt, with 842 server tests on amd64 and 833 on
   arm64, each plainly and under the race detector. 37 more capabilities are
@@ -31,8 +48,8 @@ systems and the Additional Use Grant wording.
   report and guide, and a plugin author can add a format in one file. It
   finds planted faults. Local evidence only.
 - **[Selectors for Go, Cargo and NuGet](evidence/2026-12-25/package-selectors-local.json).** An actor can now be given
-  one package of a restricted repository of these formats (ADR 0251).
-  Local evidence only.
+  one package of a restricted repository of these formats (ADR 0251). The
+  journey passed in the campaign accepted at `0fd67eb`.
 - **The campaign verifier had not learned schema 23 (DEFECT.0267).** The
   first campaign to reach acceptance since then showed it. No check was
   removed. The fix had to be pushed first, so CocoaPods and Swift on macOS
@@ -43,10 +60,11 @@ systems and the Additional Use Grant wording.
   cratectl as its only source, because cratectl relays that database. Trials
   with public modules found six gaps that the closed code had not shown; all
   are repaired. Large graphs take two to four times as long as directly when
-  nothing is stored yet. Local evidence only (ADR 0249 and 0250).
+  nothing is stored yet (ADR 0249 and 0250). Verified at `0fd67eb`.
 - **[Access rules with four more clients](evidence/2026-12-25/access-journeys-more-formats-local.json).** dotnet, the go command,
   the JFrog CLI and a JetBrains IDE behind a gateway passed the journey that
-  Maven, ORAS and Cargo passed before. Local evidence only.
+  Maven, ORAS and Cargo passed before. Verified at `0fd67eb`, except NuGet,
+  which has other work open.
 
 ## 2026-12-24 progress
 

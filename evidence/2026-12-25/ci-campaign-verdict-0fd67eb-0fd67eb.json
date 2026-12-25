@@ -1,0 +1,1502 @@
+{
+  "schema": 1,
+  "profile": "cratectl-ci-campaign-v1",
+  "status": "passed",
+  "candidate": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+  "verifier": "0fd67eb08a1e0b90db7f072209eecb29970e4a3e",
+  "source_schema": 23,
+  "run_ids": [
+    51668375409,
+    51671801167,
+    51671805706,
+    51671810240,
+    51671814833,
+    51671819576,
+    51671824111,
+    51671828324,
+    51671832726,
+    51671836990,
+    51671841063,
+    51671845065,
+    51671849424,
+    51671853727,
+    51671858197,
+    51671862456,
+    51671867117,
+    51671871263,
+    51671875299
+  ],
+  "jobs": [
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159714352312,
+      "name": "Scoped source, binary and history scans",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 36162,
+      "log_sha256": "386df3a5c521b4febbac5ab0af194b09833a2fd5ec2708567de53ec1ca75dcd7",
+      "artifact": {
+        "artifact_id": 17801398314,
+        "archive_sha256": "0f9a44a2e0270391117957dd5dd7321ac1e3578c077d9c511d5b354fda826216",
+        "member_sha256": "689924e6ae88cbce2a3ad5479a36e4d8c1a97c98bafa9c7cc76634567c8f3026"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 342,
+        "raw_report_sha256": [
+          "0374fdd1a5ef274c91fe2bfd3ce03a8498a3a33965ae0c75dd467cf68a54fd74"
+        ]
+      }
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159714352616,
+      "name": "Select runtime qualification inputs",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 20691,
+      "log_sha256": "fcaa8a2c0fed8780cef73ed2bf128c904a35bca682facf6537d9367263d2f0c1"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159714445150,
+      "name": "Bounded native Go fuzz (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 92135,
+      "log_sha256": "faf413a51dd9d7165cee0dd5c6a7cc54333a8a96a723d45b2a549de9a14d55c1"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159714445151,
+      "name": "Source and unit (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 81848,
+      "log_sha256": "121ba96144d61c31e797fd41cf284e9b792f53f70fd63f878a966b5e86c8b8ed"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159714445154,
+      "name": "Bounded native Go fuzz (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 92820,
+      "log_sha256": "424967491610ff905d06c775e57892c4598df5e48d40998e0c954c2f629442e2"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159714445191,
+      "name": "Source and unit (darwin-arm64)",
+      "platform": [
+        "macos-15",
+        "macOS",
+        "ARM64"
+      ],
+      "log_bytes": 150306,
+      "log_sha256": "264ddd593e6c168344a83393020f5f2e541cbfd21682abf9bf07fc88d6a89763"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159714445355,
+      "name": "Source and unit (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 82427,
+      "log_sha256": "809eda0a5efeb80a17e299ee50bb3e3da17f2f49facc70e27b7eccf868abad11"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159725575875,
+      "name": "Real PostgreSQL with Go race detector (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 1797155,
+      "log_sha256": "96dcd10a5534cb836631ea214671d05bf30238fe8155202aa456ccea35edcae7"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159725575881,
+      "name": "Real PostgreSQL with Go race detector (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 1807175,
+      "log_sha256": "ef2150905c96811316c07fc13a0dbf9144aa1368eb7348a075691a44a63f718b"
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159725575930,
+      "name": "Real PostgreSQL and stock clients (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 1877862,
+      "log_sha256": "591aaadb11ae5d51aee92c88826d8a060b638d4fc418a8c31ab73d66ad786aa5",
+      "artifact": {
+        "artifact_id": 17812634853,
+        "archive_sha256": "1ef42d045f6bec5f5022be5ea8468d68ec6f158ea2f3ca7247d1c2c88a158501",
+        "member_sha256": "a88e21ec87337e210713ca95562a84f36eb11dfa0021f82fc49b45ac97e44b56"
+      },
+      "report_counts": {
+        "records": 9,
+        "checks": 1575,
+        "raw_report_sha256": [
+          "bd8c2eb726c762b73f0cbd7e459fe7d88dcb1e7a871c589d948bd89ce9488777",
+          "3dc802ed798d3417b8c599d9bb952c4ea0d31a52550f2499fca4bc377edad628",
+          "624a48629d2876487e35948d27dfb7a03774369b1630a16db9bb879daa540229",
+          "980a64966eb3d050066ba090f0351dc67b8ab37e7858c06d1660e4f87bc37c4b",
+          "3463b7c52237998922979f215914c2949a39a29df442692a9533dcab35b71919",
+          "b6bb7602a6585921084fc6a93f9a618dfe10e95905f28f228d888c78977f0b95",
+          "03a99a493b968f51db66a320dca79832198838564b4e4461ddb930ac6ef55ee7",
+          "258de3c994cc198c39a01918e750fdaeeae11f0261b5f520e3d4a2bf9d503d4a",
+          "3a395d240be12aa1a65cfd098d671bf5c86e44bd82761fb1e3337bf746d35397"
+        ]
+      }
+    },
+    {
+      "family": "main",
+      "run_id": 51668375409,
+      "job_id": 159725575980,
+      "name": "Real PostgreSQL and stock clients (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 1884991,
+      "log_sha256": "8460f34f5f95dd758a70debec7b4374428f367dd7fac867a149369293fce791d",
+      "unselected": [
+        "chromium"
+      ],
+      "artifact": {
+        "artifact_id": 17811174577,
+        "archive_sha256": "dff8f103020d3787e8041434a711244b82cb0e392aa20408049ada7a6cba3ebb",
+        "member_sha256": "f553678bd52fbbe5c03132081ec193a502c5950f89e52be471aab0ce431ad5c0"
+      },
+      "report_counts": {
+        "records": 8,
+        "checks": 1363,
+        "raw_report_sha256": [
+          "9d7d07e6c3d2ff9c30ee7ffa3e8cbfd800ee2e7f3d14b25fba7744fae95ded9a",
+          "475330aac9ad1941781dde0811910afece89b5fa6a3aff5f7a0b157f14ffba18",
+          "4c4a95323b25329c3f3e1f69a7787d012e44dc58c3dd64aa38afe10697fb7210",
+          "efb5a602d0d0afa42ecde88f9fd06f52e93dc521e0b6658199fc23afea088070",
+          "bdab278b77ba2c0e832a63e71caaecca2253b628dc077744f1e4d4d985195504",
+          "9e81549308990b6030fd3246f828a42b7a9aefb4d793d06fad917b970b8ac17c",
+          "0d4eab6d4876953cc0bb8d615b26a5a7009b945755929bfd8525bb664c1b25fd",
+          "a32733ddfaf2c81faa300dedcc50640df3d239f8a1a4f1c8caa1afab3af750c6"
+        ]
+      }
+    },
+    {
+      "family": "go",
+      "run_id": 51671801167,
+      "job_id": 159725750318,
+      "name": "Stock Go hosted and group modules (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 447004,
+      "log_sha256": "d24d5d8b1b471fa4e094abf375b252dcd986907f084827cbfa19ba76e6466ac1",
+      "artifact": {
+        "artifact_id": 17805077082,
+        "archive_sha256": "250042027627ee9385d56a1fea161e7ff0a10447ea797d86b08cae9d72dc3d3b",
+        "member_sha256": "b8c3735369a0078fa99e5fa101e8864adda0a53f0ccdf479e64fe62a9399b69f"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 312,
+        "raw_report_sha256": [
+          "5019377f437ff04cb563fc0671f736e78fc1877e72e221d12c8be1033e731aea"
+        ]
+      }
+    },
+    {
+      "family": "go",
+      "run_id": 51671801167,
+      "job_id": 159725750881,
+      "name": "Stock Go hosted and group modules (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 449093,
+      "log_sha256": "a9b216684ececc7e8a1cd4465d4c27dd3e19f1aa9352aa8acc91c03373970bbb",
+      "artifact": {
+        "artifact_id": 17804788197,
+        "archive_sha256": "53328cb4c4bd90522832b27021fb8bb85412923eaed4ddc35daf48865d755a42",
+        "member_sha256": "6a407165ea7d20da22ac2a5d16649c2169dec4549652e6bfeed38060e4aa1e5d"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 312,
+        "raw_report_sha256": [
+          "42255090925b643b028bb2fbe13fa70d808c9d727227eba8947c19807bfdb54a"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725765569,
+      "name": "Real Gradle publication and resolution (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 50451,
+      "log_sha256": "c488ae679e5af45091cb698b81a5f42392dab4490b4e9ecf5549ba7720125d7b",
+      "artifact": {
+        "artifact_id": 17803211900,
+        "archive_sha256": "cb3fa685576e022085c2a9b12e8a8197d8e7329d5babba8b048a85d2a397c07e",
+        "member_sha256": "230d146bef658cf9b2c628fc864dd457239e59cdb4c71bdb4ec0df550ca68c7e"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 199,
+        "raw_report_sha256": [
+          "56b238f6fa0bd3f7fa53d9276523a1a82475d7cb9e9cd612dcf271e3bc5265ee"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725765895,
+      "name": "Real Ant and Ivy publication and resolution (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 54095,
+      "log_sha256": "5374b0f65a75e835f45ad1484325461ec16c5060e211cf4c4b7866410269d5d4",
+      "artifact": {
+        "artifact_id": 17804861946,
+        "archive_sha256": "afc2214e48aa39210bb3c19630d56005085110cc8f07b71abb100214557678d7",
+        "member_sha256": "a4d9120ed9baca47fb3db90920c665385e18deade0ab346cbf1055035d4e5163"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 666,
+        "raw_report_sha256": [
+          "75057bca68e0e2c520cfac830b3d84d747af06edc56a890ce383edd8703299fd"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725765937,
+      "name": "Real SBT publication and resolution (sbt1 amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 51137,
+      "log_sha256": "935fba4f852ca8d983c163b63ddaf0cbea89a74ae35a688a2808779dd0726bdc",
+      "artifact": {
+        "artifact_id": 17803237999,
+        "archive_sha256": "af78dd5776baf780a87e50136cd76e84d7e38204f080a5553e1d20391e548d42",
+        "member_sha256": "6969fd221d96bcf75189eefb6dced71a46f4a791a77da94d046fb0dcf2c8488d"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 269,
+        "raw_report_sha256": [
+          "1614c6fa715d209c36fbcb8f29c90bf1a13c93362bef8a4bbfbcbaa2fc8fbce0"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725765940,
+      "name": "Real SBT publication and resolution (sbt1 arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 50194,
+      "log_sha256": "dc6f9367ffbb88dc8dcdcff87d7483d2eeb1b396028e297b6facb23fa64d3e33",
+      "artifact": {
+        "artifact_id": 17805016913,
+        "archive_sha256": "083f909ea31b9be9abdd3aa250ac5e92a4d0f3ce2a805e69005d364e6531a871",
+        "member_sha256": "37f3592d68ca4dfc4f437a503c2104d31ccb059a113b1db4bd13e44d5d4a4e63"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 269,
+        "raw_report_sha256": [
+          "3ab040aea4303937694116a92338eb6dc022e11bcc797d77acf692e022d595fb"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725765973,
+      "name": "Real Ant and Ivy publication and resolution (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 53170,
+      "log_sha256": "cfc4dc86bae998466243f8e41510c10f7e024132306fa6d908a0433d65d06f54",
+      "artifact": {
+        "artifact_id": 17802838651,
+        "archive_sha256": "667adf9643dd17a928366d1305bad71e8d95d2cffd6702e1776f6fa8d94ab063",
+        "member_sha256": "d352808149f6501e24e0ba72bf88ae05dcabe518e598344c59e796a16d2ac36e"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 666,
+        "raw_report_sha256": [
+          "313807354045d62cdbbf8abf27f39bd7b8dd30470454d808514524ab538d0357"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725765980,
+      "name": "Real Gradle publication and resolution (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 51084,
+      "log_sha256": "e9bdfdb86887f4d5320a6223ae47eb46f3f338223ff3baa3d8745ab2bda45d3c",
+      "artifact": {
+        "artifact_id": 17803394534,
+        "archive_sha256": "1b80613fe2b4135b030002c52df981a1c71ee1b56ad4837958e4d77a5efa00b3",
+        "member_sha256": "5a2b72fd6af62cbe44320c0f1e46131d2a1a07a31b2f4b0299d5d0ac91def217"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 199,
+        "raw_report_sha256": [
+          "731c4293e227bcda6d4698133a61dbbf522e13c6b43b144a1f372a385dc849d1"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725766000,
+      "name": "Real SBT publication and resolution (sbt2 amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 51968,
+      "log_sha256": "79030146ea82ff25f7ff535b3643bff9c8da5d1f47adddaed3c6fa3fab94cb68",
+      "artifact": {
+        "artifact_id": 17805532471,
+        "archive_sha256": "934ce9c36d99800dbd1b169db8650dfaef8acbecfcc3197655aae90eeefe9dd0",
+        "member_sha256": "b2aac7cc14fb69b9a856d52221f767994b884fc2c53ec396ab348df68d9707a7"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 269,
+        "raw_report_sha256": [
+          "362f9c2e1a359de4775359425b61afd6e44c13221843307e7be79d61b747448a"
+        ]
+      }
+    },
+    {
+      "family": "jvm",
+      "run_id": 51671805706,
+      "job_id": 159725766026,
+      "name": "Real SBT publication and resolution (sbt2 arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 51040,
+      "log_sha256": "f6c96d669b5aa37a43f29de8ebdc3b963c99021a1af7e04c82bc68b23985c28e",
+      "artifact": {
+        "artifact_id": 17805761136,
+        "archive_sha256": "032e3a45ea79ec952f93652bf01a5a81ec20e9acbeba1638027e2667a1c93351",
+        "member_sha256": "42bbcf3a4371e606ad443b2f124c8cd7f8cf617c32a497beb8133a7fa2c4af22"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 269,
+        "raw_report_sha256": [
+          "f2cc7a69e5f55c2765dbd0d4f23f382a92aa982681ba3d644e2ee28ae88a3391"
+        ]
+      }
+    },
+    {
+      "family": "oci",
+      "run_id": 51671810240,
+      "job_id": 159725777968,
+      "name": "Docker, Podman and Helm (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 74365,
+      "log_sha256": "3bf75d4f96ec7a6cba0f3ec4a30a3a8d814f940e96ddb65bff3cc5e3b801ac28",
+      "artifact": {
+        "artifact_id": 17803406156,
+        "archive_sha256": "672f7afe99ab5ef5af9e30876d972b8f0b41c5a0fd38480cf0a2af0915bb2bc2",
+        "member_sha256": "e66c071f74e3649ac5945ff1808845d4689111f6a0569eb48c58928bc89d78b4"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 219,
+        "raw_report_sha256": [
+          "bf769a68ab67ae78be9897b899121a076ac7cc6578129a9ff31185ae1c4c01c9"
+        ]
+      }
+    },
+    {
+      "family": "oci",
+      "run_id": 51671810240,
+      "job_id": 159725778434,
+      "name": "Docker, Podman and Helm (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 75269,
+      "log_sha256": "d68dfee3a5df1f10757c69fc647ac96ed653df941f32aac7f09f71aa52efd0c8",
+      "artifact": {
+        "artifact_id": 17803092051,
+        "archive_sha256": "ae7020c1a7fd3bbc9e4a25bcffd017bacea8b8d4c95f1578149171b3426f6de8",
+        "member_sha256": "1ea45ebd8f75554b06defcb37d7c76e1b70cd1365e05951777b7d0587699cac0"
+      },
+      "report_counts": {
+        "records": 1,
+        "checks": 219,
+        "raw_report_sha256": [
+          "63aad1c638df8bc25a9ee4fc70425d6bcb00b2c7898e23335bb19aece6198670"
+        ]
+      }
+    },
+    {
+      "family": "upgrades",
+      "run_id": 51671814833,
+      "job_id": 159725792561,
+      "name": "Real PostgreSQL controlled upgrades (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 84447,
+      "log_sha256": "897c387e82d9950c1bbed81722ae79f82d7cd936ccd2af86948e38ca2ffdfea0",
+      "artifact": {
+        "artifact_id": 17804400956,
+        "archive_sha256": "edaf90c83b4b794a00c6619a5cd9a2242554099bf66222b5686e1b3496df7cee",
+        "member_sha256": "d925a26ebbb9d23f9a85d44aeda95108bd4519e48ef0cbc01b08956777684c55"
+      },
+      "report_counts": {
+        "records": 27,
+        "checks": 1887,
+        "raw_report_sha256": [
+          "12f8b725a177a155c4c9aa0ba31e543a5e8829cc8b235df39005657cac862280",
+          "e7327000252f12d6ed1835882e5bf4c33f7434b38f7621e1a6a87782fb4ea27d",
+          "82ace0bb50eeb40acc7853df48e0145d33183005faa06a8b9751061e8f2eded1",
+          "c08dccc78417752078b0c1f4c80c63d554b3c921988a490ad961e95b6ecfd3b4",
+          "41240f98dd15717b083cce6693fb295eaede2168e9d16baeb1a487cc5e1a6200",
+          "f201a71ca1f488595a7a4b31fcb67301038fa544ad1eb5307e385a085ef773bd",
+          "9aa47b6a42a714ca5462f67f21b2ae62834a62499de0f4d621922bdc8549b942",
+          "7444894bc0e4833d8a9197c857434da2fe69f47ec1b43a80e03fd535c9f70a93",
+          "16fa09faf8d349f74ba3970a20d45ccc4a8a237fbb7ccc5785b0c0660c774569",
+          "26cec1dd2dbe7c9698466b881ffe4d3fa8fee2eb7eae3241813c54a9c579575c",
+          "0d33fb0d4cb6f8d3b5a504f70b7446537eff5e1144e32acd5640d33755aed4ed",
+          "6bbebddd58df2c3a50653727dea9bb9ac7d0bde177f5b47989e687e853962ac0",
+          "965c37e08fb1871899da0ea04cfe2f744ff3f761b063605f98b8e6dad003822e",
+          "9cf8f9b44af1b5d7cdd310c701fa340a6657d5b530648255794bb644912795ee",
+          "df017f12a2e0958d47dfd858d8018405a2eadb7529d6e84c682cd99cb8698088",
+          "813fd812210a44264740aa768dc87de06b33e5e6583b020e5048f206997badde",
+          "b2e5d371662165b8db747a46546d7913e427c6f2ea9c404477a2740647171f4b",
+          "d460dc014be6d6eda93ab85f9b0fcf936e1f03da47e79fd3d9cc962604005811",
+          "822147d597597bcf6179ca7d2ab7d8da2415250a95f1c9e01b0498b35e19c736",
+          "25ae2c803aa0d4c9475afdbfdf91333a7e2d44066188af504f73d72447741101",
+          "eb1baa808eb24ddf77aa0e9a42a7c61348ed9195b473848ddcada93401d1a913",
+          "d409b7a31c5f4c6d6f58192817adf890d160c0aa0d8b530576764a558504544d",
+          "1a323e77a26c8ff74af070ce2b2c475358ec017309aa1d65ebf4e94e235e76ba",
+          "e332f868df2b0543ab523b810960ceaf54edbbaccdaffb6f8c50979b315836f5",
+          "23bc20a0c881fe31c5c62a6c66695d652891a0d0e5103908f8377d03621c2f06",
+          "2890805146c973197fbc7d7cb8e827a89207e8628971c5e4eadcad190e1e93da",
+          "d68c13f6a67954612cc8b22a65b078929f2e6e183b516aacabf338ede5445478"
+        ]
+      }
+    },
+    {
+      "family": "upgrades",
+      "run_id": 51671814833,
+      "job_id": 159725792834,
+      "name": "Real PostgreSQL controlled upgrades (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 84518,
+      "log_sha256": "2055bd5fa88867de590df75c9996bf00b59b8afeb5dd787268789335230ff077",
+      "artifact": {
+        "artifact_id": 17803152948,
+        "archive_sha256": "38fec2c692163c69b71f7f7b1c00eab9fe40984f43626765d79cbcee7d05b2aa",
+        "member_sha256": "e38a2e82e208d480fc974af2c565072726c0f6fe036d14d567abda18ea2b36f0"
+      },
+      "report_counts": {
+        "records": 27,
+        "checks": 1887,
+        "raw_report_sha256": [
+          "65239a2218f1fa83b03401057ac58e21ff8e478ce2cddb696b47ebf1cc128172",
+          "6f15433da73d0b086363951443463c81b58deaee3ba5e9e579d6fd6ddb1561d6",
+          "6a639b814ec1c3d89753db8b7ae6a0db195c13accb24dc21e114b0529ea755c6",
+          "9b8140b18db2d0376bc88d368761948dbbdd4c822a42128611a33e0c600d0819",
+          "d1b91de352c18ba8423c4424feddfb1726d19d35bca1edf214eacea85d3ad575",
+          "777b1d57368f8fac58be3af97354b630c9b2b6e3292906887bc534e58203fdc7",
+          "3a4808f9b1b8f9ad1b53d7c16e33ca831f3067dd3ac174b5e419702496152c1f",
+          "de676ed2282c1668147c19b75b9128d86a0da7615e3f211b66b311c7a62b017f",
+          "018aa9683cd30c4b77ebd0c20b7b4e46f68c360007bae4085f7d876ed69d2f05",
+          "700fe12ef4f07073460bbbf1e9e5bc1acc0d148c71b6d8f055c5b37408488ca3",
+          "6c6f12f2cdf1272148377131704d0d05e9cac31f1f8ef22307a58681243c09aa",
+          "60cfa13da836dcc88f518d9426d2daa2ba442d5ed4d0fa378a7fd92acdc0bfd9",
+          "f223e9c2f7ed0964d97fe76a08e4d34b0d71438693aa56ea42d15d3e916e37a7",
+          "490da6bb0ce37f1fce9c536486387355e3d11b82e20ebe7654dae728f5c9b51c",
+          "5a2f9ee68c4b0f4ab399fd4d20395b415baef047ae444a316626f78b82272061",
+          "e1f942dd0e55f72efcdeaa36809d8cfd2ae15e05878d41db29153609bf45f980",
+          "11b690aa356b6b4bd22007319eec5fb9216ad8ed711f137272b9f012f8c38e2c",
+          "a7757db017b8b55e82c4074376f56b2c16052037e11711cd4649c3fa4dd9df5e",
+          "63f7d6236fbbdf26c3240b99d77c23cba1317044cbc9404e76359431cab7a7ac",
+          "744313aa4eb9006e64e4928d20d28f29c36e24ac3dfdb979347e8a2b23a88933",
+          "9df6bcb7776a85f898b715d9bede5c667ab99d5c2259f9f4bbfccddf0ca6b180",
+          "c6069c40948c314db214938b93589dfe3b3c955331d5ad6124327fd1f37f8980",
+          "26680eb2993201a67bba71a50c103a33a0b1b8ac62bafd82d3a6859cc2867b38",
+          "113d7e89240dbff9052a36925742252743e717ad43c7f2bc70a8639dd5975261",
+          "bd9131b19fbe3b350f618aeae622e4a715096cae383b57bdbe9bfdbe2998eafe",
+          "9acf968ff47a54642dd9c12bbc83fcdcc605287b55d22542371073044b8e24f6",
+          "0fbe29e033d9d52a02cd43ac0e26cbb8d22ac40661f1d34ccd85c6f67941daaa"
+        ]
+      }
+    },
+    {
+      "family": "portable",
+      "run_id": 51671819576,
+      "job_id": 159725808689,
+      "name": "Real PostgreSQL signed export source (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 63688,
+      "log_sha256": "b0a8ef1199a5e99b3b4f7dd844de7a5c6c6a058bef6d52940fdcf7aa01299a53",
+      "artifact": {
+        "artifact_id": 17803935930,
+        "archive_sha256": "b3150ed8e72b082ede96975b3716f8a63492c72e84797a1976276669106183f8",
+        "member_sha256": "d50a292273bb51684f03ea9b75dce5119b740065225c994a4e3f6cb1bf7c7736"
+      },
+      "report_counts": {
+        "records": 3,
+        "checks": 11,
+        "raw_report_sha256": [
+          "dee5de32afe8de2d30118cdb2934f7246b93e5c85adeaeee0ee1bb8fa9c77144",
+          "7d45df2d474ed537baab602281443e450129209a8dfa6b6cbb7dc99f5e737537",
+          "d11b6d7d1b05afde814966a9f51fb5fa6998c7b454093e1cd5952cae7961c0d2"
+        ]
+      }
+    },
+    {
+      "family": "portable",
+      "run_id": 51671819576,
+      "job_id": 159729588559,
+      "name": "Independent signed export consumer (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 57234,
+      "log_sha256": "05889d7062c70cd91260a6aec41cc1679b14b56702d49fab6d96897b16fb759d",
+      "artifact": {
+        "artifact_id": 17804473816,
+        "archive_sha256": "e14896fc509201f6a1d9ba891641868fde1de903a71d96e7bf9eb680b48bc7a7",
+        "member_sha256": "98c772e53190b8456557b16031f821899c76ee2616874044d3e9ea9e5ac6a515"
+      },
+      "report_counts": {
+        "records": 3,
+        "checks": 41,
+        "raw_report_sha256": [
+          "bbe0ed0fbe561e92dd4ac0248c997ee8b4071b9096515b597cf4223e2e1b5c00",
+          "bed147466a785f90b9dc7d505d7c3b826798c05f6bc63736531dbcfbe5438e58",
+          "5f7f376dfcc3afee96f5c9c34d514cc19acba9ab13e99daec47347d8feaf7ea9"
+        ]
+      }
+    },
+    {
+      "family": "conda-proxy",
+      "run_id": 51671824111,
+      "job_id": 159725823924,
+      "name": "Stock micromamba proxy and real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 61167,
+      "log_sha256": "596ea5e06557a865ccfc43ed2b38d1393ad9afefc1ff2c88e1ddf1398121a1c6",
+      "artifact": {
+        "artifact_id": 17803154188,
+        "archive_sha256": "9d91759a1158c84a4e8f0f684a1a5bd4c8d075787110ce92cd5aa8a318dc4248",
+        "member_sha256": "1bed156ee9ce2e81abc58d43ef38be6f05a5999469d4386232a4ed3acae15e28"
+      },
+      "report_counts": {
+        "checks": 10,
+        "records": 1
+      }
+    },
+    {
+      "family": "conda-proxy",
+      "run_id": 51671824111,
+      "job_id": 159725824300,
+      "name": "Stock micromamba proxy and real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 62224,
+      "log_sha256": "96341c8bccf85533adbc67a3eff72f9fc11080d44c2fac6d7a18e99b1436c2a7",
+      "artifact": {
+        "artifact_id": 17803498841,
+        "archive_sha256": "6e3281a5edb7a0ecb06493de5a50641fb22f41b83bc61d8b079b126500afe5a9",
+        "member_sha256": "7d89d958e5c1553b3595d8a90f1af4efd9d0febeb86350e5f359faa95ec9612d"
+      },
+      "report_counts": {
+        "checks": 10,
+        "records": 1
+      }
+    },
+    {
+      "family": "assurance",
+      "run_id": 51671828324,
+      "job_id": 159725837846,
+      "name": "Scan and attest Linux candidates (ubuntu-24.04)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 27324,
+      "log_sha256": "3f92374dea1591560f0a11314c97337d40970aa410a7c0301d76389a20863639"
+    },
+    {
+      "family": "assurance",
+      "run_id": 51671828324,
+      "job_id": 159725838246,
+      "name": "Scan and attest Linux candidates (ubuntu-24.04-arm)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 26694,
+      "log_sha256": "e5fc0523043bdd3da2045843ce7ad1ac0eeecd928a57647d8817bdfc4e501092"
+    },
+    {
+      "family": "cargo",
+      "run_id": 51671832726,
+      "job_id": 159725850652,
+      "name": "Stock Cargo and real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 30698,
+      "log_sha256": "f603ea18b18c40091b13083220328c220ed01290acdc2c01f46f15498d56eef6",
+      "artifact": {
+        "artifact_id": 17804550022,
+        "archive_sha256": "ee1879318c07917926fdbe4954753a91af7397127587cee4c04d9359620d43a5",
+        "member_sha256": "18b6e4c577a27beb7d2220621939ddee353faf821748deacc0391fc61931df30"
+      },
+      "report_counts": {
+        "checks": 99,
+        "records": 1
+      }
+    },
+    {
+      "family": "cargo",
+      "run_id": 51671832726,
+      "job_id": 159725850972,
+      "name": "Stock Cargo and real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 31324,
+      "log_sha256": "277cc07d39645f9896bc029c5c88684d820f31ee7c0cff8cfb9093ea875b76f6",
+      "artifact": {
+        "artifact_id": 17803805634,
+        "archive_sha256": "ad0f0df919878432405634749394bb8743b1a24e8ddd90c607582a9055ceb25e",
+        "member_sha256": "a11cbcf6769e6a8adc603651fc9c6385d1ba01a55cb8b464026911fa0eaf709a"
+      },
+      "report_counts": {
+        "checks": 99,
+        "records": 1
+      }
+    },
+    {
+      "family": "ci-identity",
+      "run_id": 51671836990,
+      "job_id": 159725865278,
+      "name": "Live GitHub Actions identity exchange with real PostgreSQL",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 45237,
+      "log_sha256": "c9012a362317d717587a36602c3c19a8564112a5f90da3ff84957847abbe410c"
+    },
+    {
+      "family": "composer-hosted",
+      "run_id": 51671841063,
+      "job_id": 159725878697,
+      "name": "Stock Composer and real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 32198,
+      "log_sha256": "d540f124e8b5b1cd6f29884b35c466a7117e4d3fe59700896fa9a9e8dad7ed98",
+      "artifact": {
+        "artifact_id": 17803691325,
+        "archive_sha256": "61932464fc6d70a2a3e2550f20a7820dd7e1fa08e6a3b4c8d47a71e5716cae54",
+        "member_sha256": "6f96ddd175589a5ea7bbb11253f4d24e45afd48a45c700db8b64d9ef2b0b8bf8"
+      },
+      "report_counts": {
+        "checks": 85,
+        "records": 1
+      }
+    },
+    {
+      "family": "composer-hosted",
+      "run_id": 51671841063,
+      "job_id": 159725879232,
+      "name": "Stock Composer and real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 31577,
+      "log_sha256": "85ba479209271971b0954a10cdbf91f858864fc2da3e0cb2378a5fe2662512c7",
+      "artifact": {
+        "artifact_id": 17805415006,
+        "archive_sha256": "d276f82ab1f5d168da3192fdc21d745f28f157c5e6cbae2d798b2b53ffe25dc1",
+        "member_sha256": "db42eef1fbdc7e78e65e4b20282c16da4e9ff377aa034e50b6ed9793b7a4e35e"
+      },
+      "report_counts": {
+        "checks": 85,
+        "records": 1
+      }
+    },
+    {
+      "family": "conda-hosted",
+      "run_id": 51671845065,
+      "job_id": 159725890023,
+      "name": "Stock micromamba and real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 31940,
+      "log_sha256": "8d9e963a1e6ca4b81f1cbd03f1e42364bae2c36b159cc04fe776649c34142c35",
+      "artifact": {
+        "artifact_id": 17803562559,
+        "archive_sha256": "68a6f427f88da5c1bb91909d103fe7982bca6579bf07e8b77c5c01c22717cf0f",
+        "member_sha256": "a9640f3b87d50f9bcf6b123c54e94afbaccb98226b07f44ea604008fb6d340ae"
+      },
+      "report_counts": {
+        "checks": 63,
+        "records": 1
+      }
+    },
+    {
+      "family": "conda-hosted",
+      "run_id": 51671845065,
+      "job_id": 159725890342,
+      "name": "Stock micromamba and real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 31329,
+      "log_sha256": "eabcc6860afacbca38970bedb6797d4e54f4e9cc84d0b518095bf328a6f448b3",
+      "artifact": {
+        "artifact_id": 17803474280,
+        "archive_sha256": "fa3edf9ea17305d395de47ae696051f9c1a364018d603ceddef921f22ed66101",
+        "member_sha256": "f549638e42f4f9af62d0c8149031ff179ab91699e42fd31354f015cca771fa1d"
+      },
+      "report_counts": {
+        "checks": 63,
+        "records": 1
+      }
+    },
+    {
+      "family": "cran-hosted",
+      "run_id": 51671849424,
+      "job_id": 159725903935,
+      "name": "Stock R and real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 35449,
+      "log_sha256": "e3340f0e415cc10a5d92a6f0e67fda1f8aafffe2fc249601e093f33661611ae6",
+      "artifact": {
+        "artifact_id": 17803867945,
+        "archive_sha256": "b480f5722162d3a4f0f97a8e29a6ba2b3c3c9336ebaf024206980cae721b6737",
+        "member_sha256": "9345e8e4402f3401e45c342cbfb0d050233b93652b14465ea49209b43b67a603"
+      },
+      "report_counts": {
+        "checks": 57,
+        "records": 1
+      }
+    },
+    {
+      "family": "cran-hosted",
+      "run_id": 51671849424,
+      "job_id": 159725904492,
+      "name": "Stock R and real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 34748,
+      "log_sha256": "660a3be5aeabf870b9ddd01a6c68e647a64d25a1e49ab93887ef1829ec5c3a4c",
+      "artifact": {
+        "artifact_id": 17803768319,
+        "archive_sha256": "85794fa2ebd19d1245adc9a0abcd8a33b3d54b334ceb45c48b107c48c125840a",
+        "member_sha256": "2b0cf8ccf853c97ef497332e7d12b75ee426ea1ef64f253554597ffc159f475f"
+      },
+      "report_counts": {
+        "checks": 57,
+        "records": 1
+      }
+    },
+    {
+      "family": "editors",
+      "run_id": 51671853727,
+      "job_id": 159725919013,
+      "name": "Stock editor and plugin clients with real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 87680,
+      "log_sha256": "d7f31265f7b8232e691ab1555e0440fbf898cf2389fd61ebf209821d775a8791"
+    },
+    {
+      "family": "editors",
+      "run_id": 51671853727,
+      "job_id": 159725919411,
+      "name": "Stock editor and plugin clients with real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 81926,
+      "log_sha256": "42b9a8bd28eef17450501288f60034fb20e0c8c0d0e712f49b555b69aa9f041a"
+    },
+    {
+      "family": "linux-install",
+      "run_id": 51671858197,
+      "job_id": 159725934481,
+      "name": "Network-isolated Linux binary installation (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 26298,
+      "log_sha256": "0bbbe64dc6bdf6ce390f053f8753d92df1730aefa76083bf3f9d033d49b7ffee",
+      "artifact": {
+        "artifact_id": 17803717530,
+        "archive_sha256": "e9cf61797a70c52778c907cb985c3840cd6f23276a0aa2b5db2a41da35c054f5",
+        "member_sha256": "60b7af9d50318f6109c2491396a7d2ed562762d896a361ecbb13a28c7b41ad48"
+      },
+      "report_counts": {
+        "checks": 12,
+        "records": 1
+      }
+    },
+    {
+      "family": "linux-install",
+      "run_id": 51671858197,
+      "job_id": 159725934719,
+      "name": "Network-isolated Linux binary installation (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 26887,
+      "log_sha256": "0685261935fd630bcfa8d6893046ce16d1fa197b5ed26c578849da5b6cae2214",
+      "artifact": {
+        "artifact_id": 17803783861,
+        "archive_sha256": "fc39c21d6119ed295f08aea07ecac25429814d38bf5df8c6fa5089ceda7c2e7b",
+        "member_sha256": "1722e8ca7d498419bd2db4ca4e1995d496b4a824ff293da92073ef5d4632a94c"
+      },
+      "report_counts": {
+        "checks": 12,
+        "records": 1
+      }
+    },
+    {
+      "family": "npm-search",
+      "run_id": 51671862456,
+      "job_id": 159725948370,
+      "name": "Stock npm search and real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 29253,
+      "log_sha256": "9f73b8a60d79958685581e8424a104b3ff6d34825b5dfd6388819d7baea5a24f",
+      "artifact": {
+        "artifact_id": 17804021976,
+        "archive_sha256": "a87f9cec0d82533df7c786c30cc7c289693bebdf46e88d6018909346050c59bb",
+        "member_sha256": "761322b1fecbe4565c98d1882f7dbf9e48aa06735befbd969dde2679de364c59"
+      },
+      "report_counts": {
+        "checks": 37,
+        "records": 1
+      }
+    },
+    {
+      "family": "npm-search",
+      "run_id": 51671862456,
+      "job_id": 159725948707,
+      "name": "Stock npm search and real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 29882,
+      "log_sha256": "c519640b928ef69c8d51c245a6135f5a19a682e8327cb2f13fb66cc5f33ad49a",
+      "artifact": {
+        "artifact_id": 17804307549,
+        "archive_sha256": "3e719399b5fe5e2bf05d39b39293d57f57a74b36b7c20c673bd8fef96617e3d8",
+        "member_sha256": "39675ae8fd6a3882a1057fbbc839b852b7e6ac498576574f3f25926c5f7d1a58"
+      },
+      "report_counts": {
+        "checks": 37,
+        "records": 1
+      }
+    },
+    {
+      "family": "library",
+      "run_id": 51671867117,
+      "job_id": 159725963610,
+      "name": "Actual NuGet libraries versus Go (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 32655,
+      "log_sha256": "50eea9d99b790b62eb9889432d22a6e3a05f5256c0a5da3c6492feb44192526b",
+      "artifact": {
+        "artifact_id": 17803398186,
+        "archive_sha256": "687f9e5a0e41de0ab40cebc5f7322d7b9a562ae1e56c30e75cd5bb2e938f1e80",
+        "member_sha256": "451cd0e23bb53b087084cd7975d74a59472760338e31946ced94556938b203e7"
+      },
+      "report_counts": {
+        "checks": 37,
+        "records": 1
+      }
+    },
+    {
+      "family": "library",
+      "run_id": 51671867117,
+      "job_id": 159725964046,
+      "name": "Actual NuGet libraries versus Go (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 30810,
+      "log_sha256": "23712a82e111e6c72c4ce09618a759a15b8bb5d5451469e87c5394adb4c4d37a",
+      "artifact": {
+        "artifact_id": 17804825838,
+        "archive_sha256": "f4a011753c974defd1fb95210dd3cf555be361b07cbe09ddb3e3141254776e16",
+        "member_sha256": "6d20cc43f6ea5b74674dc2af4c3b36fc0aaf840700b1534fb9c00fcf509d3046"
+      },
+      "report_counts": {
+        "checks": 37,
+        "records": 1
+      }
+    },
+    {
+      "family": "nuget-proxy",
+      "run_id": 51671871263,
+      "job_id": 159725975980,
+      "name": "Stock NuGet proxy and real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 30166,
+      "log_sha256": "9a18b505cdb368bb433eb3fba900393e0f732db1b729f8ca9a6fefeb9d3af72e",
+      "artifact": {
+        "artifact_id": 17804296048,
+        "archive_sha256": "d63ead34dd4aad04a6afed2aa0a2f01bd409550eef9111c509509df421d36535",
+        "member_sha256": "98c8a38b0038101d8ca6875f01493e872d25a4000d9c4d4567dbbad40967957c"
+      },
+      "report_counts": {
+        "checks": 69,
+        "records": 1
+      }
+    },
+    {
+      "family": "nuget-proxy",
+      "run_id": 51671871263,
+      "job_id": 159725976249,
+      "name": "Stock NuGet proxy and real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 32026,
+      "log_sha256": "1a90db03dbb099f6b0febbfeb2df5cc97bfdfd181ea9db746eeb6b043acae797",
+      "artifact": {
+        "artifact_id": 17804796024,
+        "archive_sha256": "76e53d41c0c44683b4dd60c1a45abf9eafbe56f5da45b222331d70d526dbe341",
+        "member_sha256": "6ff3ac96d444b262f97fd79ad6b778028ec7ddabafd0fdfd051b2cf18122bb06"
+      },
+      "report_counts": {
+        "checks": 69,
+        "records": 1
+      }
+    },
+    {
+      "family": "terraform-provider",
+      "run_id": 51671875299,
+      "job_id": 159725990224,
+      "name": "Terraform and OpenTofu with real PostgreSQL (amd64)",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "log_bytes": 34740,
+      "log_sha256": "c0ed89f92185573c1ec0e7f09bf21a857c89d1ae19c75eb3b78a337445d0156f",
+      "artifact": {
+        "artifact_id": 17804440799,
+        "archive_sha256": "b73cb633dfb371fadeea7bb714f62636c5dec53fe99d23b58beb27e8a6f1af11",
+        "member_sha256": "34c72b66feef6209a98a7c06ad5c43653253df256c1354c25faf7a09d0ca4d2c"
+      },
+      "report_counts": {
+        "checks": 38,
+        "records": 1
+      }
+    },
+    {
+      "family": "terraform-provider",
+      "run_id": 51671875299,
+      "job_id": 159725990542,
+      "name": "Terraform and OpenTofu with real PostgreSQL (arm64)",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "log_bytes": 34125,
+      "log_sha256": "6f7755e5d2b29657630b461bfaf27211ac5231ac91d36b16582195b5f0b2010d",
+      "artifact": {
+        "artifact_id": 17803890854,
+        "archive_sha256": "5483e79e09e76611a54c7eef6ad83fc8f05f0dd8f23932bb182a2c0705aac917",
+        "member_sha256": "b47cc8ac33e448c46cbff8fc6f5f6fb0a7dda8457f04ad1d41a0f68ab6572d4d"
+      },
+      "report_counts": {
+        "checks": 38,
+        "records": 1
+      }
+    }
+  ],
+  "unselected_runtime": [],
+  "portable_transfer_artifacts": [
+    {
+      "run_id": 51671819576,
+      "artifact_id": 17802982556,
+      "reported_archive_sha256": "1519289684ec9038718188ee427236261c2c79cb257d36be84a1bc751f00a19c",
+      "archive_bytes": 5279
+    },
+    {
+      "run_id": 51671819576,
+      "profile": "hosted-common-export-cross-runner-v1",
+      "artifact_id": 17803971727,
+      "reported_archive_sha256": "5bc173ca0beb508529a6c62e2e8d18938725bfa49703076bed399966acfe16fa",
+      "archive_bytes": 16287
+    },
+    {
+      "run_id": 51671819576,
+      "profile": "hosted-requirement-export-cross-runner-v1",
+      "artifact_id": 17803237579,
+      "reported_archive_sha256": "b390d4f43fc63c34c530e84b4c484d706ecd50af591afad3e9f8b8dcab5731f7",
+      "archive_bytes": 189395
+    }
+  ],
+  "unselected_workflows": [
+    "browser",
+    "cargo-public",
+    "cocoapods-macos",
+    "compose",
+    "debian-apt",
+    "maven-index",
+    "nuget-public",
+    "oci-catalog",
+    "offline-media",
+    "python-search",
+    "strict",
+    "windows"
+  ],
+  "source_inventory": {
+    "integration_functions": 912,
+    "named_go_functions": 121,
+    "fuzz_targets": 116,
+    "inventory_sha256": "99144bd8ba42ba9e78bff158bf5fd41c796d1e57ae226bf61080e54d71c3cfa4"
+  },
+  "compatible_source_contracts": [
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "44695ef580fcbad147a58ca4e12faed13118d962f2f454535b9cd48667e19fd1"
+    },
+    {
+      "path": ".github/workflows/go-modules.yml",
+      "sha256": "fe4a05a924dbffd537f851d9dc48812dc528335a69cb7813fa388e20fa7df62b"
+    },
+    {
+      "path": ".github/workflows/jvm-clients.yml",
+      "sha256": "a570f7a898dfa8f60eaf7b2bf1ff990bc07d323b496827cdc776d8a614a38626"
+    },
+    {
+      "path": ".github/workflows/oci-clients.yml",
+      "sha256": "e0c9d0f91eee09b2f697e02038398c9e86d0eb25b98cb9f04226208fa633cdcc"
+    },
+    {
+      "path": ".github/workflows/upgrade-qualification.yml",
+      "sha256": "328ec22a30d3313603254114097bbc6b29bb872d9b88972b736863b79f45f121"
+    },
+    {
+      "path": ".github/workflows/go-export-portability.yml",
+      "sha256": "2ff34bea087785e1ae2dd7f49bf9873c47812ee21d7f1595819ae2670039fd49"
+    },
+    {
+      "path": ".github/workflows/nuget-contract.yml",
+      "sha256": "6f1b4443d1d58d6094eac27b6ae654ba956ff1cb5fc97bcab0a31f5e55f98e88"
+    },
+    {
+      "path": ".github/workflows/browser-repair.yml",
+      "sha256": "33f32e3ae6ea8336ab71b5e8cb8ed929f69137bbdb2588e988b3db1a4a74d96c"
+    },
+    {
+      "path": ".github/workflows/go-checksum-client.yml",
+      "sha256": "c30c5005c4cb9aa4963bd0b84654c6d4a87819d035cf87816592c2e3fb865ee2"
+    },
+    {
+      "path": ".github/workflows/windows-cli.yml",
+      "sha256": "9a49064b1b7534634675981d2269515638b1f10438a65dd8d6fc6b6d83bbcf49"
+    },
+    {
+      "path": ".github/workflows/compose-evaluation.yml",
+      "sha256": "c16e5f7377199765016be1a233a7c0abe9e11ace105205bdfc537bae946ab619"
+    },
+    {
+      "path": ".github/workflows/cocoapods-macos.yml",
+      "sha256": "51f72ca496b4f7e38a3d175e1580da3ebf05aed3bfe93657e0ff1a62be802fd4"
+    },
+    {
+      "path": ".github/workflows/ci-identity.yml",
+      "sha256": "e3f1687b70cbb2fcf0d296f1ad7e72bf7c9b225c933d4a1cf89fa65323e908e7"
+    },
+    {
+      "path": "scripts/ci/maven_evidence.py",
+      "sha256": "4da661aa52ba1113bc91e103ca79e5d1fe22f1454da44f2b9e98b48040c77fc1"
+    },
+    {
+      "path": "scripts/ci/gradle_evidence.py",
+      "sha256": "2d743e9dd4aa7b07391c346c818053092d49c7c1a6bba649cf560682468d5c13"
+    },
+    {
+      "path": "scripts/ci/ivy_evidence.py",
+      "sha256": "63a4a6044e270eed69a75d4766d3f2b3bf1dea2df6c11bd09207de0f30a7be90"
+    },
+    {
+      "path": "scripts/ci/sbt_evidence.py",
+      "sha256": "4eaf95f93b6adab450155935491f113b23ddb445f9ee45924edca705fef31619"
+    },
+    {
+      "path": "scripts/ci/go_module_evidence.py",
+      "sha256": "9277aca3a508c065cfbbbd6082e8afe0add240e2618ac5150353092cbead6852"
+    },
+    {
+      "path": "scripts/ci/journal_evidence.py",
+      "sha256": "debdd00638f5568b94e4f3c27ba1555a3714e85db6aed4fda45be0ca51f1659a"
+    },
+    {
+      "path": "scripts/ci/go_export_portability_evidence.py",
+      "sha256": "f0cc83bbbe553a0197202eab9cb98e26a820e14b9776b5438a21afde2ae6d5aa"
+    },
+    {
+      "path": "scripts/ci/go_common_export_portability_evidence.py",
+      "sha256": "8152d46d8dab18ee58da9143a3fa496a645e9f8e1cd62dcbb0c4c951b2edf4dd"
+    },
+    {
+      "path": "scripts/ci/go_requirement_export_portability_evidence.py",
+      "sha256": "88793214e16220ba5dd9cdb659f67017ef5a67c2d6bae0039029d4c127cd3553"
+    },
+    {
+      "path": "scripts/ci/windows_cli_evidence.py",
+      "sha256": "2da00a59cbb8fa1cff301e24fcd53a771a9273469e54b5386f442cfd2bff2112"
+    },
+    {
+      "path": "scripts/ci/compose_evidence.py",
+      "sha256": "00de53f388dac2ee2ead3b2c744f2edf6742d853bd38c78d4c948d62a6a77e30"
+    },
+    {
+      "path": "scripts/ci/evidence_summary.py",
+      "sha256": "427cd3ca24616f04239ad2da1e0ea5ae1d69324fc153cedec4d57e1dcf3b9aa6"
+    },
+    {
+      "path": "scripts/conformance_go.py",
+      "sha256": "7724be2ca5dff6806e5e9dca8b4d68a699dc09b36b3bba3379a08b2045ae3184"
+    },
+    {
+      "path": ".github/workflows/linux-install.yml",
+      "sha256": "d1f1aeae96e2796fed52cec8ae5b09349b24fbc6c01af0dfd7b7d9ac1dcdf211"
+    },
+    {
+      "path": "scripts/ci/linux_install_evidence.py",
+      "sha256": "02d8f071e536ac4123b03225aaa779a77a642e1b007d5c495a29afbefa64c226"
+    },
+    {
+      "path": ".github/workflows/offline-media.yml",
+      "sha256": "d0297d17865fa8bbffbc3138648f239a58a3204fc897d4444b509e8f8c15a699"
+    },
+    {
+      "path": "scripts/ci/offline_media_evidence.py",
+      "sha256": "c9a5bb3ec8e48f7737345020e405a909445ec743e268211a8b4d240429ca13f5"
+    },
+    {
+      "path": ".github/workflows/terraform-provider.yml",
+      "sha256": "e74d27b5bf522b1ed3f2f5cc8ab77e25cc17951cdb85ab69652fff8bde0f2c21"
+    },
+    {
+      "path": "scripts/ci/terraform_provider_evidence.py",
+      "sha256": "130de2ec92ed288a6fa6c744c67003a76cafa2dfb9835e48f653abccda1a50ca"
+    },
+    {
+      "path": ".github/workflows/cargo.yml",
+      "sha256": "599a88989eb1ebbcb45222f9bc0b7d4b100b91ce6ecf200f28aa992edebcad62"
+    },
+    {
+      "path": "scripts/ci/bootstrap_cargo.py",
+      "sha256": "2e1460a56a6343a0f0375e60c32fe8c528d739406272f085bf14cd71db44c42d"
+    },
+    {
+      "path": "scripts/ci/cargo_evidence.py",
+      "sha256": "de7322f902ee73df51a8639ae54c143c3c1e6b09d12c2b4dcda6cdc8e8a8afee"
+    },
+    {
+      "path": ".github/workflows/cargo-public.yml",
+      "sha256": "84d43d4de54a1f46d764aa8a63653d0afe753f7293f4531bf9cce484610b8af7"
+    },
+    {
+      "path": "scripts/ci/cargo_public_evidence.py",
+      "sha256": "d9083f9cfb2ed1413cf06305ff700a723ea7ca867394f2cec7355cbd2b9ce2f8"
+    },
+    {
+      "path": ".github/workflows/npm-search.yml",
+      "sha256": "1e0b3ae448103fe38cc85016d0a08b0553cdf032f846f0a874ba86d41f72efad"
+    },
+    {
+      "path": "scripts/ci/npm_search_evidence.py",
+      "sha256": "d2b7c21dfef188bdd550fe605988215088cab63e26e7f373f6f515d709135ef6"
+    },
+    {
+      "path": ".github/workflows/python-search.yml",
+      "sha256": "6d5d146336df094177b5d0218dfb9378b45211a943dca74022416d2481738620"
+    },
+    {
+      "path": "scripts/ci/python_search_evidence.py",
+      "sha256": "7f8e608cc32d11dcd492366954c48be3310837a43d8884a8ecbaa3fa3171d39b"
+    },
+    {
+      "path": ".github/workflows/oci-repository-catalog.yml",
+      "sha256": "0925ab0d973ef160e32fb2c1272a2456fbfcec4e388f6f9a22c6c8979749cd01"
+    },
+    {
+      "path": "scripts/ci/oci_repository_catalog_evidence.py",
+      "sha256": "1e4d20005b5b8d03a50553e46668393306e73f0b43cdf63107809781b08e4644"
+    },
+    {
+      "path": ".github/workflows/maven-index.yml",
+      "sha256": "9e4a143bc0510071b106648a122aff29e1ab3926c4de2aae8a73799bbc140f2d"
+    },
+    {
+      "path": "scripts/ci/maven_index_evidence.py",
+      "sha256": "b5c1cb9cb21867a7c8f38afde9ed865b342f3624ca78b6a550c37ecba214efd8"
+    },
+    {
+      "path": ".github/workflows/nuget-proxy.yml",
+      "sha256": "0269b696f1c5fd8490908301aed4954d7a99c9423fb03b0ca2790b59dcbbf452"
+    },
+    {
+      "path": "scripts/ci/nuget_proxy_evidence.py",
+      "sha256": "1786555fc045bd7fb97102f11708be6fb5f54399bd352f01be78932f9353cacc"
+    },
+    {
+      "path": ".github/workflows/nuget-public.yml",
+      "sha256": "2219aa723dba7cd053c36b2854282999b6b56cbef6baea9d23c78dd18339e603"
+    },
+    {
+      "path": "scripts/ci/nuget_public_evidence.py",
+      "sha256": "e406383ff285790c208a9d2faeace5318d189165612ec2362b4eaf36a741d3ea"
+    },
+    {
+      "path": ".github/workflows/debian-apt.yml",
+      "sha256": "957d4fa8e0a0afc1390f7d7633f073bbafa197defe0499984814b64b07be81ce"
+    },
+    {
+      "path": "scripts/ci/debian_apt_evidence.py",
+      "sha256": "b76bf07c44bfb40e1f5646beb85dfc87189c79907dcf674cca1bf1dfdf7f01d1"
+    },
+    {
+      "path": ".github/workflows/composer-hosted.yml",
+      "sha256": "7fcdf1213266223410b7eccfddd501b4bc1b5f28bcee4639ce6de6ecf625ad66"
+    },
+    {
+      "path": "scripts/ci/composer_hosted_evidence.py",
+      "sha256": "d27da47b5a4308b747bdf5b2b4df87543f35b86ccfcc8cdcfdaedb5fb051e018"
+    },
+    {
+      "path": ".github/workflows/conda-hosted.yml",
+      "sha256": "950b13906a543b58654170c5c1d4adab92c05fa76f99cda453c9e4cedbaf4a0a"
+    },
+    {
+      "path": "scripts/ci/conda_hosted_evidence.py",
+      "sha256": "74214c7f7a41fde781179ebe5deb0f719b1f201d5dc68dcf67e6594f82c4bc3d"
+    },
+    {
+      "path": ".github/workflows/cran-hosted.yml",
+      "sha256": "ae78af476eccf4c2aa07acc6d83db4d6d199fa5891bdebedaac3f831639aa617"
+    },
+    {
+      "path": "scripts/ci/cran_hosted_evidence.py",
+      "sha256": "128cdc3f3809f19053bcdcbeb55df538fb0e03b922f9b6de271517c62299464f"
+    },
+    {
+      "path": ".github/workflows/conda-proxy.yml",
+      "sha256": "1f72c850b833b0f521960ee2db775b670d45109b3c25c148eaff71c9a5aef672"
+    },
+    {
+      "path": "scripts/ci/conda_proxy_evidence.py",
+      "sha256": "7c66d37178c5a74cf9d93a2691654a48497e6883e971c68dd3255948d79770c5"
+    },
+    {
+      "path": ".github/workflows/editor-clients.yml",
+      "sha256": "0d4f01aec85d2ff742ed9504aee20f63a4300872f4e5ca2185ebcb2e26d33b8d"
+    },
+    {
+      "path": "scripts/ci/editor_clients.sh",
+      "sha256": "92d25d8688a1ed17e90e65ce7ace4a9971cce265a4a8573157f61b502fe7daab"
+    },
+    {
+      "path": "scripts/ci/vsce/package-lock.json",
+      "sha256": "549380de91ef9231ef8938ef675ed3656e4af920535fe1172a7c8589caf32a6a"
+    },
+    {
+      "path": "scripts/ci/vsce/package.json",
+      "sha256": "66caa9b450baa1b338fb4a77fa35c9ead081c329a8f9c0290acc3c443b83ce77"
+    },
+    {
+      "path": ".github/workflows/candidate-assurance.yml",
+      "sha256": "26d16cf75553aba4b96401328caf138a91106440d383d56c8c4b0aee6ff0c3fe"
+    },
+    {
+      "path": "scripts/ci/candidate_assurance.sh",
+      "sha256": "5d498a5c5bba2805e0ff19466422763a652ffe339811b58181fb474ef24339e0"
+    }
+  ],
+  "goal_complete": false,
+  "broad_readiness": false,
+  "limits": [
+    "Only the exact observed run inventory and required job/report contracts are accepted. Newly dispatched runs require another verdict.",
+    "Unselected and skipped lanes are not passes; original failures and independently reviewed native records retain their scope.",
+    "This is not full450capabilities/41families/laterGOAL readiness, security, packaging or release approval."
+  ],
+  "verifier_run_id": "51696738264"
+}
