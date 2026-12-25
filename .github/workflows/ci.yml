@@ -215,19 +215,20 @@ jobs:
     needs: [changes, source, fuzz]
     if: ${{ !cancelled() && needs.changes.outputs.runtime == 'true' && (github.event_name != 'workflow_dispatch' || needs.source.result == 'success' && needs.fuzz.result == 'success') }}
     concurrency:
-      group: cratectl-ci-native-${{ github.ref }}-${{ matrix.arch }}-${{ matrix.pass }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+      group: cratectl-ci-native-${{ github.ref }}-${{ matrix.arch }}-${{ matrix.pass }}-${{ matrix.part }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
       # Bind main jobs to their source so newer pushes cannot replace pending work.
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
-    name: ${{ matrix.pass == 'race' && 'Real PostgreSQL with Go race detector' || 'Real PostgreSQL and stock clients' }} (${{ matrix.arch }})
+    name: ${{ matrix.pass == 'race' && 'Real PostgreSQL with Go race detector' || 'Real PostgreSQL and stock clients' }} (${{ matrix.arch }}, part ${{ matrix.part }})
     runs-on: ${{ matrix.runner }}
-    # Each integration pass takes 110 to 146 minutes, so the plain and race
-    # passes have a job each. In one job they needed 288 of its 330 minutes.
+    # The integration tests take more than two and a half hours, and longer under
+    # the race detector. Each pass runs them in two parts, on machines of their own.
     timeout-minutes: 270
     strategy:
       fail-fast: false
       matrix:
         arch: [amd64, arm64]
         pass: [plain, race]
+        part: [1, 2]
         include:
           - arch: amd64
             runner: ubuntu-24.04
@@ -249,7 +250,7 @@ jobs:
       NPM_CONFIG_USERCONFIG: /dev/null
     services:
       cratectl-postgres:
-        image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        image: docker.io/library/postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         env:
           POSTGRES_USER: cratectl_owner
           POSTGRES_DB: cratectl
@@ -307,13 +308,13 @@ jobs:
           # Maven Central rate-limits shared runners (HTTP 429); journeys
           # that fetch Maven and Tycho plugins use Google's mirror of it.
           CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
-        run: make integration BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
+        run: make integration BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE" INTEGRATION_PART=${{ matrix.part }}
       - name: Real PostgreSQL integration with Go race detector
         if: matrix.pass == 'race'
         env:
           CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
           CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
-        run: make integration-race BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
+        run: make integration-race BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE" INTEGRATION_PART=${{ matrix.part }}
       # A job's log is readable only when the whole job ends, hours later. This
       # is the text the step above already printed to that log.
       - name: Early outcomes of a failed integration pass
@@ -322,43 +323,43 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: integration-outcomes-${{ matrix.arch }}-${{ matrix.pass }}
+          name: integration-outcomes-${{ matrix.arch }}-${{ matrix.pass }}-${{ matrix.part }}
           path: .cache/integration-outcomes.txt
           if-no-files-found: ignore
           retention-days: 7
       - name: Stock client compatibility on real registry
-        if: ${{ !cancelled() && matrix.pass == 'plain' }}
+        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.part == 1 }}
         env:
           CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: python scripts/conformance.py all --require-clean-build
       - name: Native lifecycle with curl, npm, pip, twine and Maven
-        if: ${{ !cancelled() && matrix.pass == 'plain' }}
+        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.part == 1 }}
         env:
           CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: python scripts/conformance_native_lifecycle.py --require-clean-build
       - name: Blank database initialization and trusted TLS client journey
-        if: ${{ !cancelled() && matrix.pass == 'plain' }}
+        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.part == 1 }}
         run: python scripts/conformance_installation.py --require-clean-build
       - name: Durable jobs and interrupted upload leases
-        if: ${{ !cancelled() && matrix.pass == 'plain' }}
+        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.part == 1 }}
         run: |
           python scripts/conformance_jobs.py --require-clean-build
           python scripts/conformance_leases.py --require-clean-build
       - name: Filesystem inventory and integrity sweeps
-        if: ${{ !cancelled() && matrix.pass == 'plain' }}
+        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.part == 1 }}
         run: |
           python scripts/conformance_inventory.py --require-clean-build
           python scripts/conformance_sweeps.py --require-clean-build
       - name: Cross-reference legal-hold matters
-        if: ${{ !cancelled() && matrix.pass == 'plain' }}
+        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.part == 1 }}
         run: python scripts/conformance_hold_matters.py --require-clean-build
       - name: Chromium console workflows and accessibility
-        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.arch == 'amd64' }}
+        if: ${{ !cancelled() && matrix.pass == 'plain' && matrix.part == 1 && matrix.arch == 'amd64' }}
         run: |
           web/node_modules/.bin/playwright install --with-deps chromium
           python scripts/conformance_console.py --require-clean-build
       - name: Safe Chromium failure locations
-        if: failure() && matrix.pass == 'plain' && matrix.arch == 'amd64'
+        if: failure() && matrix.pass == 'plain' && matrix.part == 1 && matrix.arch == 'amd64'
         run: python3 scripts/ci/browser_failure_summary.py
       - name: Encrypt bounded native failure observations for owner diagnosis
         if: failure()
@@ -366,17 +367,17 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: encrypted-native-diagnostics-${{ matrix.arch }}-${{ matrix.pass }}
+          name: encrypted-native-diagnostics-${{ matrix.arch }}-${{ matrix.pass }}-${{ matrix.part }}
           path: |
             .cache/ci-native-diagnostics.cms
             .cache/ci-native-diagnostics.json
           if-no-files-found: error
           retention-days: 7
       - name: Prepare bounded native evidence summary
-        if: always() && matrix.pass == 'plain'
+        if: always() && matrix.pass == 'plain' && matrix.part == 1
         run: python3 scripts/ci/evidence_summary.py
       - uses: actions/upload-artifact@v7
-        if: always() && matrix.pass == 'plain'
+        if: always() && matrix.pass == 'plain' && matrix.part == 1
         with:
           name: ci-summary-${{ matrix.arch }}
           path: .cache/ci-evidence-summary.json

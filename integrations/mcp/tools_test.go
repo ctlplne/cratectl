@@ -145,7 +145,8 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 		}
 	}
 	slices.Sort(names)
-	if !reflect.DeepEqual(names, []string{"cratectl_get_artifact", "cratectl_get_artifact_lifecycle", "cratectl_get_repository", "cratectl_list_artifacts", "cratectl_list_repositories", "cratectl_session"}) {
+	if !reflect.DeepEqual(names, []string{"cratectl_find_impact", "cratectl_get_artifact", "cratectl_get_artifact_lifecycle", "cratectl_get_build", "cratectl_get_release", "cratectl_get_repository", "cratectl_get_scan",
+		"cratectl_list_artifacts", "cratectl_list_repositories", "cratectl_plan_configuration", "cratectl_search", "cratectl_session"}) {
 		t.Fatalf("unexpected tool inventory %v", names)
 	}
 	call := func(name string, arguments any, expectedError string) string {

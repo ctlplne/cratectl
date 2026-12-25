@@ -8,6 +8,8 @@ on:
       - '.github/workflows/candidate-assurance.yml'
       - 'scripts/ci/candidate_assurance.sh'
       - 'scripts/linux_candidate_attest.py'
+      - 'scripts/image_scan.py'
+      - 'deploy/compose/Dockerfile'
       - 'scripts/package_linux.py'
       - 'go.mod'
       - 'go.sum'
@@ -52,7 +54,9 @@ jobs:
         if: always()
         with:
           name: ci-candidate-assurance-${{ matrix.runner }}
-          path: .cache/ci-candidate-assurance.json
+          path: |
+            .cache/ci-candidate-assurance.json
+            .cache/ci-image-scan.json
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14

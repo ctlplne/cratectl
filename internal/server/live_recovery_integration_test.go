@@ -459,7 +459,13 @@ func TestLiveBackupRestoresToAChosenMoment(t *testing.T) {
 		t.Fatal("copied", n)
 	}
 	copyNew(t, objects, f.objects, 0)
-	daemon, worker = f.serve("restored"), f.worker()
+	// The journal is where it was. A worker goes on with the work of that moment and
+	// adds to it, so it starts after the comparison.
+	daemon = f.serve("restored")
+	if rt, rs, rh := recoveryCheckpoint(t, f); rt != jt || rs != sequence || rh != hash {
+		t.Fatal("the journal is at", rs, rh, "and was at", sequence, hash)
+	}
+	worker = f.worker()
 	read := func(name string, want int) {
 		t.Helper()
 		code, body := f.hosted("GET", "/r/files/"+name, nil)
@@ -474,9 +480,7 @@ func TestLiveBackupRestoresToAChosenMoment(t *testing.T) {
 	for _, name := range after {
 		read(name, 404)
 	}
-	if rt, rs, rh := recoveryCheckpoint(t, f); rt != jt || rs != sequence || rh != hash {
-		t.Fatal("the journal is at", rs, rh, "and was at", sequence, hash)
-	}
+
 	// The whole journal verifies against the checkpoint that was kept elsewhere,
 	// and goes on from there.
 	exportJournal(t, f, jt, sequence, hash)

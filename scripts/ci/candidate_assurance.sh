@@ -25,6 +25,10 @@ fetch osv-scanner "https://github.com/google/osv-scanner/releases/download/v2.7.
 fetch syft.tar.gz "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_$arch.tar.gz" \
   ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b 8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6
 tar -xzf "$tools/syft.tar.gz" -C "$tools" syft
+case "$arch" in amd64) trivy_asset=Linux-64bit ;; arm64) trivy_asset=Linux-ARM64 ;; esac
+fetch trivy.tar.gz "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_$trivy_asset.tar.gz" \
+  c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
+tar -xzf "$tools/trivy.tar.gz" -C "$tools" trivy
 # The OSV Go database changes daily; its digest is recorded in the report.
 curl --retry 5 --retry-all-errors --retry-delay 15 --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --max-filesize 268435456 \
   --output "$tools/osv-go.zip" https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip
@@ -44,3 +48,7 @@ for archive in report['archives']:
     assert not archive['findings'], 'known vulnerabilities in ' + archive['archive']
 print('PASS: candidate scan clean with positive control; provenance attested and verified; tampered archives refused')
 CHECK
+# The images that the evaluation, the chart and the offline media run.
+mkdir -p .cache/go/bin
+test -e .cache/go/bin/go || ln -s "$(command -v go)" .cache/go/bin/go
+python3 scripts/image_scan.py --trivy "$tools/trivy" --output .cache/ci-image-scan.json

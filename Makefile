@@ -68,6 +68,7 @@ lint:
 	python3 scripts/test_oci_client_contract.py
 	python3 scripts/test_nuget_feed_cases.py
 	python3 scripts/test_bounded_client.py
+	python3 scripts/test_image_scan.py
 	python3 scripts/test_compose_evaluation.py
 	python3 scripts/test_package_linux.py
 	python3 scripts/test_linux_candidate_sbom.py
@@ -110,6 +111,10 @@ console-check:
 # them as not run there (scripts/ci/evidence_summary.py). Empty runs all.
 INTEGRATION_SKIP ?=
 integration_skip = $(if $(value INTEGRATION_SKIP),-skip '$(value INTEGRATION_SKIP)')
+# INTEGRATION_PART names one of the parts in which CI runs the tests, each on its
+# own machine (scripts/ci/campaign_contract.py). Empty runs all.
+INTEGRATION_PART ?=
+integration_run = $(if $(value INTEGRATION_PART),-run "$$(python3 scripts/ci/campaign_contract.py integration-part $(INTEGRATION_PART))")
 # Integration runs print each top-level test's outcome, and output only for
 # tests and packages that did not pass (scripts/ci/go_test_outcomes.py).
 integration: build build-mcp-qualification
@@ -117,11 +122,11 @@ integration: build build-mcp-qualification
 	# The server package exceeds go test's default 10-minute timeout on CI runners;
 	# under the race detector on arm64 runners it now takes more than 45 minutes.
 	@mkdir -p .cache
-	$(GO) test -p=1 -count=1 -timeout=180m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
+	$(GO) test -p=1 -count=1 -timeout=180m -tags=integration -json $(integration_run) $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
 	python3 scripts/test_sql_timing.py
 integration-race: build build-mcp-qualification-race
 	@mkdir -p .cache
-	$(GO) test -p=1 -race -count=1 -timeout=180m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
+	$(GO) test -p=1 -race -count=1 -timeout=180m -tags=integration -json $(integration_run) $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
 # The editor and agent plugin journeys drive stock clients found through
 # CRATECTL_CODIUM, CRATECTL_VSCE, CRATECTL_IDEA_HOME, CRATECTL_JFROG and
 # CRATECTL_CODEX, each an absolute path. scripts/ci/editor_clients.sh installs

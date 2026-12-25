@@ -35,6 +35,8 @@ func run() error {
 			return runTenantExport(os.Args[2:], os.Stdout)
 		case "export-verify":
 			return runTenantExportVerify(os.Args[2:], os.Stdout)
+		case "configuration-read", "configuration-plan", "configuration-apply":
+			return runConfiguration(os.Args[2:], os.Args[1], os.Stdout)
 		case "repository-plan", "repository-apply", "repository-import":
 			return runRepositoryManifest(os.Args[2:], os.Args[1], os.Stdout)
 		}

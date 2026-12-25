@@ -76,9 +76,32 @@ revision-checked lifecycle API. If management of an existing repository moves
 out of Terraform/OpenTofu, confirm the bound identity before detaching it
 from state.
 
-The candidate provider has one hosted repository resource. Other
-cratectl resources, provider distribution and broader platform
-qualification remain open.
+## A whole tenant
+
+`cratectl_tenant_configuration` keeps a tenant as a [manifest](configuration.md) says:
+its repositories, access, policies, templates, release stages, webhooks, queues and how
+people and jobs sign in.
+
+```hcl
+resource "cratectl_tenant_configuration" "first_team" {
+  authority = "https://localhost:38443"
+  tenant    = "first-team"
+  manifest  = file("${path.module}/first-team.json")
+}
+```
+
+A plan shows each change in `changes`, from what is there to what the manifest says.
+Apply a saved plan. It makes exactly these changes. If the tenant has changed since,
+Terraform and OpenTofu say that the provider "produced an inconsistent final plan", and
+nothing is changed: plan again. A change by hand shows up in the next plan, and `in_sync` is false after a
+refresh. `unlisted` names what the tenant has and the manifest does not mention.
+
+`terraform import cratectl_tenant_configuration.first_team first-team` takes a tenant as
+it is and puts its manifest into the state, for you to copy. Destroying the resource ends
+the management. Nothing in cratectl is removed.
+
+Use either this resource or `cratectl_hosted_repository` for a repository, not both.
+Provider distribution and broader platform qualification remain open.
 
 The native GitHub workflow builds the same provider module and uses
 checksum-pinned stock binaries on Linux x64 and ARM64. It launches its own

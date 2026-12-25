@@ -134,6 +134,8 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			Items      []store.Grant `json:"items"`
 			Next       string        `json:"next,omitempty"`
 		}{repo, items, next})
+	case action == "selectors" && r.Method == http.MethodGet && !r.URL.Query().Has("actor"):
+		s.allSelectors(w, r, i, repo)
 	case action == "selectors" && r.Method == http.MethodGet:
 		actor := r.URL.Query().Get("actor")
 		if !store.Name.MatchString(actor) {
@@ -160,6 +162,50 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 		fail(w, 405, "method_not_allowed", "Read with GET; replace with PUT.")
 	}
 	return true
+}
+
+// allSelectors lists the selectors of every actor. An actor's name has no space,
+// so a cursor is the last actor, a space and the last selector.
+func (s *Server) allSelectors(w http.ResponseWriter, r *http.Request, i store.Identity, repo string) {
+	limit, after := 100, store.ActorSelector{}
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	for key, value := range values {
+		if len(value) != 1 || key != "cursor" && key != "limit" {
+			err = store.ErrConflict
+		}
+	}
+	if raw := values.Get("limit"); err == nil && raw != "" {
+		limit, err = strconv.Atoi(raw)
+	}
+	if cursor := values.Get("cursor"); err == nil && cursor != "" {
+		var ok bool
+		if after.Actor, after.Selector, ok = strings.Cut(cursor, " "); !ok || !store.Name.MatchString(after.Actor) {
+			err = store.ErrConflict
+		}
+	}
+	items, more := []store.ActorSelector{}, false
+	if err == nil {
+		items, more, err = s.DB.AllPathGrants(r.Context(), i, repo, after, limit)
+	} else {
+		err = store.ErrConflict
+	}
+	if errors.Is(err, store.ErrConflict) {
+		fail(w, 400, "invalid_query", "Name one actor, or send a limit from 1 to 1000 and, as cursor, the next of the page before.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	next := ""
+	if more {
+		next = items[len(items)-1].Actor + " " + items[len(items)-1].Selector
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Repository string                `json:"repository"`
+		Items      []store.ActorSelector `json:"items"`
+		Next       string                `json:"next,omitempty"`
+	}{repo, items, next})
 }
 
 // ownerMayManage lets a repository's owner change its grants and review

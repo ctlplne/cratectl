@@ -164,10 +164,12 @@ try:
         while all(p.poll()is None for p in processes.values()):worker_control();time.sleep(.05)
         raise AssertionError('owned process exited during UI review')
     browser_env=dict(runtime_env,CRATECTL_CONSOLE_FIXTURE_JSON=str(fixture_path),PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'.cache/playwright-browsers'),CRATECTL_CONSOLE_BROWSER=args.browser,PLAYWRIGHT_JSON_OUTPUT_NAME=str(PRIVATE/'browser-results.json'))
-    # The reclamation journeys inventory everything earlier workflows stored, so
-    # the full suite runs them as a second batch within the owned client bound.
+    # The full suite runs in order, in batches that a slow browser finishes within
+    # the owned client bound. The reclamation journeys inventory everything that
+    # earlier workflows stored, so they come last.
     reclaim = [CONSOLE_FOCUSED_SPECS[key] for key in ('staging-reclaim', 'cas-reclaim')]
-    batches=[['--grep-invert','previews and reclaims only'],reclaim] if args.workflow=='all' else [[CONSOLE_FOCUSED_SPECS[args.workflow]]]
+    specs = [path.name for path in sorted((ROOT/'web/tests').glob('*.spec.mjs')) if path.name not in reclaim]
+    batches=[['tests/'+name for name in names] for names in [*(specs[at:at+8] for at in range(0,len(specs),8)),reclaim]] if args.workflow=='all' else [[CONSOLE_FOCUSED_SPECS[args.workflow]]]
     report={'stats':{key:0 for key in ['expected','unexpected','skipped','flaky']}}
     for n,batch in enumerate(batches):
         output=PRIVATE/f'browser-results-{n}.json'

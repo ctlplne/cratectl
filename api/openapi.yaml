@@ -32,6 +32,12 @@ components:
       name: Idempotency-Key
       required: true
       schema: {type: string, minLength: 8, maxLength: 128}
+    UnchangedSince:
+      in: header
+      name: Cratectl-Unchanged-Since
+      required: false
+      description: "The sequence of a journal entry, such as that of the checkpoint before you read. The change is made only if nobody has changed the same thing after it, and else refused with 409 changed_since."
+      schema: {type: integer, minimum: 0}
     OptionalIdempotencyKey:
       in: header
       name: Idempotency-Key
@@ -578,6 +584,7 @@ paths:
       summary: Create or change matter metadata under its exact revision
       description: Zero revision creates an open matter. Closing requires every membership released and no pending proposal or live job. Editing metadata fences prior previews and jobs. Dry-run writes nothing. Applied metadata plus journal plus outbox plus idempotent response commit together.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - in: header
           name: Idempotency-Key
           schema: {type: string, minLength: 8, maxLength: 128}
@@ -834,6 +841,7 @@ paths:
       summary: Preview or apply a case-specific preservation decision
       description: Expected revision belongs only to this case. Placement updates or reopens that case; release retains its reason and expiry and affects no other protection. Every applied change also advances the common lifecycle revision to invalidate earlier destructive previews. Current administrator authority applies even to exact idempotent replay. Effect plus journal plus job intent plus idempotency response commit together. Dry-run changes no state. Suspended or removed repositories remain fenced from serving.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - in: header
           name: Idempotency-Key
           description: Required unless dry_run is true; reuse only for the identical request
@@ -1250,6 +1258,7 @@ paths:
       operationId: setPurgeSchedule
       description: "Replaces the schedule at its expected revision, 0 for the first. An enabled one runs in the worker with the authority of the administrator who set it, who must consent with authorize_future_purges."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -1269,6 +1278,7 @@ paths:
       operationId: setReclamationSchedule
       description: "Replaces the schedule at its expected revision, 0 for the first. An enabled one runs in the worker with the authority of the administrator who set it, who must consent with authorize_future_reclamation."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -1288,6 +1298,7 @@ paths:
       operationId: setTierSchedule
       description: "Replaces the schedule at its expected revision, 0 for the first. An enabled one runs in the worker with the authority of the administrator who set it."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -1336,6 +1347,7 @@ paths:
       operationId: setNotificationEndpoint
       description: "Creates or replaces a webhook. A worker posts each event that it selects to it, with the delivery's own key as Idempotency-Key, and retries until the receiver answers or the attempts of the events queue are used up. A selection is a kind of event, a family such as release.*, or an ending such as *.published. With repositories, only events about those are sent. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -1348,6 +1360,7 @@ paths:
       operationId: removeNotificationEndpoint
       description: "Removes a webhook. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       responses:
         '200': {description: The webhook was removed.}
@@ -1447,6 +1460,7 @@ paths:
       operationId: setRepositoryLabels
       description: "Replaces a repository's labels (at most 64; keys are lowercase letters, digits, dot, dash and underscore up to 64 bytes; values up to 256 bytes). Administrators only; journaled."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1468,6 +1482,7 @@ paths:
       operationId: setRepositoryOwners
       description: "Replaces a repository's owners (at most 32 actor names). Administrators only; journaled. Ownership delegates grant, policy and label changes for this repository and adds no content access."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1510,15 +1525,20 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: readPathSelectors
-      description: "One actor's path selectors on a restricted repository. Administrators and the repository's owners."
+      description: "The path selectors on a restricted repository: one actor's, or everybody's in pages. Administrators and the repository's owners."
       parameters:
-        - {name: actor, in: query, required: true, schema: {type: string}}
+        - {name: actor, in: query, required: false, schema: {type: string}}
+        - {name: cursor, in: query, required: false, description: "Without an actor, the next of the page before.", schema: {type: string, maxLength: 1100}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
       responses:
-        '200': {description: "repository, actor and selectors."}
+        '200': {description: "repository, actor and selectors; or, without an actor, repository, items with actor, selector and write, and next when more follow."}
+        '400': {description: "Invalid actor, cursor or limit."}
+        '403': {description: "A tenant administrator or an owner of the repository is required."}
     put:
       operationId: setPathSelectors
       description: "Replaces one actor's path selectors (at most 32). A selector ending in / matches every path below it; any other selector matches one exact path. Selected access works for path-addressed (/r/) requests and for npm, PyPI, OCI, Go, Cargo, NuGet, Composer, Conan, Hugging Face and Terraform requests that name one package, and never through listings. An empty list revokes it."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1542,6 +1562,7 @@ paths:
       operationId: setArtifactProperties
       description: "Replaces a stored artifact's properties (at most 64; values up to 1024 bytes). Repository writers only; journaled. Search filters with property=KEY=VALUE."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1570,6 +1591,7 @@ paths:
       operationId: setRepositoryTemplate
       description: "Creates or replaces a template: a repository definition without a name, plus labels. Create a repository from it with POST /api/v1/repositories {name, template}; later template changes never alter existing repositories."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1583,6 +1605,7 @@ paths:
       operationId: deleteRepositoryTemplate
       description: "Removes a template; repositories created from it are unchanged."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '200': {description: Deleted.}
@@ -1597,8 +1620,9 @@ paths:
       - {name: stage, in: path, required: true, schema: {type: string}}
     put:
       operationId: setReleaseStage
-      description: "Creates or replaces a stage: position, required_approvals and targets mapping each source repository to a hosted generic or Maven repository of the same format. Administrators only."
+      description: "Creates or replaces a stage: a position that no other stage has, required_approvals, and targets mapping each source repository to another hosted repository of the same format. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1652,6 +1676,7 @@ paths:
       operationId: attachBundleSignature
       description: "Attaches the customer's DSSE signature over the exact bundle document. Writers only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
         - {name: version, in: path, required: true, schema: {type: string}}
@@ -1787,6 +1812,7 @@ paths:
       operationId: recordBuild
       description: "Records a build-info document (name, number, started, vcs, agent, properties, modules with artifacts and dependencies by sha256); unknown fields are ignored. Outputs must already be stored and readable; secret-like properties and URL credentials are dropped; a build number is never redefined. Writers only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1823,6 +1849,7 @@ paths:
       operationId: setWorkloadPolicy
       description: "Creates or replaces a trust policy: HTTPS issuer, audience, PEM public keys (RSA 2048+, ECDSA P-256 or Ed25519), required exact claims (at least one), actor, role (reader or writer) and max_ttl_seconds (60–3600). Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: name, in: path, required: true, schema: {type: string}}
       requestBody:
@@ -1855,6 +1882,7 @@ paths:
       operationId: setSignaturePolicy
       description: "Sets or removes ({policy: null}) a repository's signature policy. For a hosted OCI repository: trusted PEM public keys, Notation root certificates and required predicate types (application/vnd.cncf.notary.signature for Notation); consumers' manifest pulls are then served only when Sigstore bundles attached as referrers verify offline for every required predicate; writers and HEAD are not gated. For a hosted or proxy Swift repository: swift_certificates, 1-16 PEM roots that cms-1.0.0 release signatures must chain to for code signing, and require_signed; signed publications and signed remote releases are verified against them, and every read applies the current policy (ADR 0160). For a hosted or proxy RubyGems repository: rubygems_certificates, 1-16 PEM roots that gem signatures (gem cert) must chain to, and require_signed; signed gems are verified as gem install -P HighSecurity verifies them when published, first cached or replicated, and every read applies the current policy (ADR 0218). Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1882,6 +1910,7 @@ paths:
       operationId: attachSBOM
       description: "Attaches an SPDX 2.x JSON, SPDX 3.0 JSON-LD or CycloneDX 1.x JSON SBOM (at most 16 MiB and 20000 components) to the artifact's exact bytes, replacing an earlier SBOM in the same format; SPDX 2.x and 3.0 are both the spdx format, told apart by spec_version. Writers only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1905,6 +1934,7 @@ paths:
       operationId: setIntelligenceFeed
       description: "Configures a feed: PEM keys that sign its manifests, the hosted generic repository holding its archives and the maximum snapshot age. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -1940,6 +1970,7 @@ paths:
       operationId: setVulnerabilityPolicy
       description: "Sets or removes ({policy: null}) the repository's assessment policy: feed, max_cvss, deny_unscored, denied_licenses, scanner_actors, min_age_seconds, deny_secrets, deny_malicious, analyze_reachability, deny_reachable_only, analyze_code and deny_code_severity; re-evaluates stored scans. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2030,6 +2061,7 @@ paths:
       operationId: setWaiver
       description: "Waives one vulnerability for packages whose purl starts with purl_prefix until expires_at (within a year) and re-evaluates. An ID is unique in the tenant, and a repository can have 1000 waivers that have not expired; a request beyond that gets 409. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2042,6 +2074,7 @@ paths:
       operationId: deleteWaiver
       description: "Removes a waiver and re-evaluates. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       responses:
         '200': {description: Deleted.}
@@ -2053,6 +2086,7 @@ paths:
       operationId: attachVEX
       description: "Attaches an OpenVEX document to the artifact's bytes; not_affected and fixed statements suppress matching findings. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2080,6 +2114,7 @@ paths:
       operationId: setDirectory
       description: "Replaces the tenant's LDAP directory: an ldaps://, StartTLS ldap:// or local ldapi:// URL, user DN template with {user}, group base and filter with {dn}, group-to-role mappings and an optional CA. Directory users then sign in with Basic USER@TENANT credentials. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2104,6 +2139,7 @@ paths:
       operationId: setSamlProvider
       description: "Replaces the SAML provider: idp_metadata_url, groups_attribute, role_mappings, max_session_seconds, enabled, and optionally actor_attribute, networks and require_encrypted_assertions, which refuses unencrypted assertions and needs cratectld's SAML encryption key. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2146,6 +2182,7 @@ paths:
       operationId: removePasskey
       description: "Removes one of the caller's passkeys; administrators may remove any."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
         - {name: id, in: path, required: true, description: The passkey credential ID (base64url)., schema: {type: string}}
       responses:
@@ -2171,6 +2208,7 @@ paths:
       operationId: setOidcProvider
       description: "Replaces the provider: issuer, client_id, client_secret_ref (a daemon credential name), scopes, actor_claim, groups_claim, role_mappings, max_session_seconds, require_mfa and enabled. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2203,6 +2241,7 @@ paths:
       operationId: setScimRoleMappings
       description: "Replaces the mappings and revokes provisioned accounts' credentials above their new role. Administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2253,6 +2292,7 @@ paths:
       operationId: setRepositoryQuota
       description: "Sets an operator safety quota on stored references and bytes; zero removes a limit. Journaled. Writes that would exceed it answer 507 repository_quota_exceeded and store nothing; lowering a quota below usage refuses growth and removes nothing. Quotas are infrastructure safety controls, never edition limits."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2275,6 +2315,7 @@ paths:
       operationId: resolveReplicationConflict
       description: "Records a replica administrator's decision on one conflict (ADR 0109), journaled with its reason. keep keeps the replica's copy and stops reporting the conflict while both digests stay the same; adopt makes the next pass fetch, verify and adopt the source's bytes at the path; an empty resolution reopens it. The digests must be the recorded ones."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2302,6 +2343,7 @@ paths:
       operationId: setReplicationSchedule
       description: "Enables or disables a replica's scheduled passes (ADR 0109). Enabling records the calling administrator; the worker runs each due pass as that administrator while their credential stays valid."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/OptionalIdempotencyKey'}
       requestBody:
         required: true
@@ -2330,6 +2372,7 @@ paths:
       operationId: setRepositoryPolicy
       description: "Sets whether content of the repository waits for a review before it is served. Tenant administrators and owners of the repository."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -2352,6 +2395,7 @@ paths:
       operationId: setManualDecision
       description: "Allows or denies one file of a repository by its digest. Tenant administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -2761,6 +2805,7 @@ paths:
       operationId: setPythonFileYank
       description: "Yanks one distribution of a hosted PyPI repository, or restores it, with a reason that pip shows. Tenant administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -2798,6 +2843,7 @@ paths:
       operationId: setRepositoryGrant
       description: "Gives one actor or one team read or write access to a restricted repository, or takes it away. A team is a SCIM group: its active members have the access for as long as they are in it. Tenant administrators and owners of the repository."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -2836,6 +2882,7 @@ paths:
       operationId: expireProxyRetrieval
       description: "Makes a proxy ask its source again at the next request for one path. Tenant administrators only."
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:
         required: true
@@ -2887,6 +2934,7 @@ paths:
       operationId: configureQueue
       description: Audited local recovery control remains available while outbox capacity is full. Reduced capacity preserves existing work.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
         - {in: path, name: queue, required: true, schema: {type: string, enum: [events, integrity, maintenance]}}
       requestBody:
@@ -3019,6 +3067,7 @@ paths:
       operationId: configureRetentionPolicy
       description: Create at revision zero or replace the complete policy at its exact revision. Preview has no effects. Apply atomically retains configuration/history with journal/outbox and idempotency response. Replacing or disabling the policy stops further effects of earlier runs. OCI hosted and proxy repositories only; physical GC and automatic scheduling remain separate.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {in: header, name: Idempotency-Key, required: false, schema: {type: string, minLength: 8, maxLength: 128}, description: Required for apply; identical replays retain their original response.}
       requestBody:
         required: true
@@ -3092,6 +3141,7 @@ paths:
       operationId: configureRetentionSchedule
       description: Explicitly approve future complete bounded target captures under exact policy/source revisions. Enabling requires authorize_future_retirements true. Preview has no effects. Apply records configuration/history with journal/outbox and idempotency. A database-clock due slot captures one immutable run; missed slots coalesce without a burst. Active runs or queue/budget pressure defer without consuming the slot. Revocation or changed policy/source blocks until reauthorized. Pausing or replacing the schedule stops unprocessed targets of its earlier runs; prior outcomes and retained bytes remain.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - {in: header, name: Idempotency-Key, required: false, schema: {type: string, minLength: 8, maxLength: 128}, description: Required for apply; preserve the identical request for retries.}
       requestBody:
         required: true
@@ -3185,6 +3235,7 @@ paths:
       operationId: configureIntegritySchedule
       description: Create or replace complete settings at an exact revision. Reapplying settings also reauthorizes future admissions with the current credential. Preview has no effects. Apply atomically retains configuration/history with journal/outbox and idempotency response. Only repository scope changes reset rotation; existing jobs have separate controls. Late slots coalesce; queue pressure and an unresolved prior run defer admission without consuming a slot. Revocation or expiry blocks new admissions. Existing captured samples remain delegated read-only integrity work under the worker credential.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - in: header
           name: Idempotency-Key
           required: false
@@ -3649,6 +3700,7 @@ paths:
       summary: Preview or replace proxy/group sources or a hosted Maven snapshot policy
       description: Every apply increments source_revision, including identical settings and historical rollback. Old source caches, validators and download locators require revalidation. Pending writers are fenced atomically with immutable history, journal, outbox and idempotency receipt. Preview checks local credential/destination bindings without contacting the upstream. A replay returns its original response without changing current settings. Hosted Maven policy changes use the same revision/history/idempotency transaction with refresh_required=false; publication checks the current policy under its write lock. The request body is limited to 64 KiB.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - in: header
           name: Idempotency-Key
           description: Required unless dry_run is true. Retry only identical request bytes.
@@ -3710,6 +3762,7 @@ paths:
       summary: Preview or apply a retained repository transition
       description: Suspension/removal atomically fences bounded active retrievals and uploads with journal, outbox and idempotency response. Bytes and references remain. Resume/restore cannot revive fenced writers. Inactive members fail group reads without fallback. Source URL/configuration changes are a separate operation.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - in: header
           name: Idempotency-Key
           description: Required unless dry_run is true. Reuse only with identical request bytes.
@@ -3757,6 +3810,7 @@ paths:
       summary: Preview or apply retained package deletion, restore or administrator hold
       description: One exact materialized reference in a generic/Maven/npm/PyPI/NuGet/Cargo or canonical OCI repository. Mutable native catalogs are excluded. Native metadata retains retired first-source identities as blocked coordinates so groups cannot fall through; native tags and Python yanks keep their independent state through restoration. A proxy refresh cannot change held bytes or resurrect a tombstone. Replacement after release or expiry advances the lifecycle revision and journals old/new identities atomically; earlier hold receipts retain their original digest. Strong active OCI manifest references block child deletion. The preview of a deletion counts in releases how many releases need the file. Holds protect deletion/restore and native OCI tag deletion. Current administrators may place or release a hold in a suspended or removed repository; deletion and restore retain the active-repository requirement. Restore verifies all retained CAS bytes and reparses manifests outside SQL, then rechecks exact graph identities and revision under the tenant write lock. It preserves security decisions and newer tag bindings. There is no physical byte reclamation. Proxy tombstones require explicit restore; refresh and group fallback cannot resurrect them. Native hosted OCI digest/tag DELETE returns 202; native proxy/group writes remain read-only.
       parameters:
+        - {$ref: '#/components/parameters/UnchangedSince'}
         - in: header
           name: Idempotency-Key
           description: Required unless dry_run is true. Current role/grant is required even for replay.

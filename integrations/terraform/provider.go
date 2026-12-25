@@ -32,7 +32,7 @@ func (*cratectlProvider) Metadata(_ context.Context, _ provider.MetadataRequest,
 
 func (*cratectlProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp *provider.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manage cratectl hosted repositories through the tenant-scoped management API.",
+		Description: "Manage a cratectl tenant and its repositories through the tenant-scoped management API.",
 		Attributes: map[string]schema.Attribute{
 			"client_config": schema.StringAttribute{
 				Required:    true,
@@ -66,7 +66,10 @@ func (*cratectlProvider) Configure(ctx context.Context, req provider.ConfigureRe
 }
 
 func (*cratectlProvider) Resources(context.Context) []func() resource.Resource {
-	return []func() resource.Resource{func() resource.Resource { return &hostedRepository{} }}
+	return []func() resource.Resource{
+		func() resource.Resource { return &hostedRepository{} },
+		func() resource.Resource { return &tenantConfiguration{} },
+	}
 }
 
 func (*cratectlProvider) DataSources(context.Context) []func() datasource.DataSource {

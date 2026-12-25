@@ -332,6 +332,9 @@ func appendEvent(ctx context.Context, tx pgx.Tx, i Identity, kind string, data a
 // transaction what it causes: messages to the tenant's webhooks and, with
 // enqueue, its entry in the index of activity.
 func appendEventIntent(ctx context.Context, tx pgx.Tx, i Identity, kind string, data any, enqueue bool) error {
+	if e := unchangedInTx(ctx, tx, kind, data); e != nil {
+		return e
+	}
 	sequence, recorded, e := appendRecord(ctx, tx, i, kind, data)
 	if e != nil {
 		return e

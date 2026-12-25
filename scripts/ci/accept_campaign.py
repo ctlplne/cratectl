@@ -10,7 +10,7 @@ import re
 import sys
 from collections import Counter
 
-from campaign_contract import COMPATIBLE_FILES, MACOS_JOURNEYS, OPTIONAL_CONTRACTS, WORKFLOWS, jobs as job_contracts
+from campaign_contract import COMPATIBLE_FILES, MACOS_JOURNEYS, OPTIONAL_CONTRACTS, WORKFLOWS, integration_part, jobs as job_contracts
 from campaign_reports import CONSOLE_CHECKS, NATIVE_COUNTS, SERVICE_CHECKS, declared_not_native, validate_custom, validate_summary
 from compose_evidence import CHECKS as COMPOSE_CHECKS
 from linux_install_evidence import CHECKS as LINUX_INSTALL_CHECKS
@@ -55,7 +55,7 @@ SHA = re.compile('[a-f0-9]{40}')
 REVIEWED_SCHEMAS = (17, 18, 19, 20, 21, 22, 23)
 SCHEMA17_UPGRADE_WORKFLOW_SHA256 = 'e4a0131a608b12834014c54df68dd35875dc15d7c05a4e66287fac3b4324db22'
 SCHEMA17_SUMMARY_SHA256 = 'fe806ef5b8712bee40c7c89e40ba3348a8640445518edaab228c7b26f9971fb3'
-PATCHED_POSTGRES = b'docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e'
+PATCHED_POSTGRES = b'docker.io/library/postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93'
 
 
 def compatible_contract(name, original, current, schema):
@@ -252,6 +252,11 @@ def file_tests(package, body):
     return {(package, name) for name in re.findall(r'^func\s+((?:Test|Fuzz)\w+)\s*\(', body, re.M)}
 
 
+# The jobs that run the integration tests: the first plain part with the other
+# suites, the other plain parts, and the parts under the race detector.
+NATIVE_KINDS = ('native', 'native-part', 'native-race')
+
+
 def native_file_cases(package, body):
     """Inventory the reviewed Linux build constraints without running candidate code."""
     constraints = re.findall(r'^//go:build (.+)$', body, re.M)
@@ -271,10 +276,11 @@ def editor_file_cases(package, body):
     return file_tests(package, body) if re.findall(r'^//go:build (.+)$', body, re.M) in EDITOR_CONSTRAINTS else set()
 
 
-def native_outcomes(text, source, arch, phase='integration'):
+def native_outcomes(text, source, arch, phase='integration', part=1):
     """Bind each named outcome to the make step that actually emitted it.
 
-    The plain and race passes have a job each, and each must name every case.
+    The plain and race passes have a job for each part, and each job must name every
+    case of its part. Every case is in one part, so the parts together name all.
     """
     excluded = []
     if '.github/workflows/ci.yml' in source.paths and b'not_native:' in source('.github/workflows/ci.yml'):
@@ -282,6 +288,7 @@ def native_outcomes(text, source, arch, phase='integration'):
     cases = {(p, name) for p, name in source.native_cases if name not in excluded}
     require(cases and len(cases) + len(excluded) == len(source.native_cases)
             and len(set(excluded)) == len(excluded), 'native_exclusion_inventory')
+    cases = {(p, name) for p, name in cases if integration_part(name) == part}
     return step_outcomes(text, cases, 'integration', (phase,))
 
 
@@ -328,8 +335,8 @@ def check_log(raw, spec, source):
     text = raw.decode('utf-8', errors='replace')
     require(not re.search(r'--- (?:FAIL|SKIP|UNFINISHED):', text), 'native_test_failure_or_skip')
     kind = spec['kind']
-    if kind in ('native', 'native-race') and getattr(source, 'native_cases', None) is not None:
-        native_outcomes(text, source, spec['arch'], 'integration-race' if kind == 'native-race' else 'integration')
+    if kind in NATIVE_KINDS and getattr(source, 'native_cases', None) is not None:
+        native_outcomes(text, source, spec['arch'], 'integration-race' if kind == 'native-race' else 'integration', spec['part'])
     if stock_analyzers(spec, source):
         require(len(re.findall(r'(?m)^\S+ --- PASS: TestScannerSandboxRunsStockAnalyzers \([0-9.]+s\)$', text)) == 2,
                 'stock_analyzer_inventory')
@@ -478,6 +485,9 @@ def check_log(raw, spec, source):
         require(len(re.findall(r'(?m)^\S+ \{"archives": 2, "findings": 0, "provenance_verified": true\}$', text)) == 1
                 and len(re.findall(r'(?m)^\S+ PASS: candidate scan clean with positive control; provenance attested and verified; tampered archives refused$', text)) == 1
                 and not re.search(r'(?m)^\S+ finding ', text), 'candidate_assurance_result')
+        # The images of the evaluation, the chart and the offline media.
+        require(len(re.findall(r'(?m)^\S+ PASS: cratectl images for linux/amd64 and linux/arm64 have no fixable high or critical vulnerability and no secret; the PostgreSQL image is reported$', text)) == 1
+                and not re.search(r'(?m)^\S+ image finding: ', text), 'candidate_image_result')
     if kind == 'cocoapods-macos':
         # The macOS workflow reports three invocations and the installation.
         # Require every Xcode and SwiftPM subtest, including both sides of the
@@ -498,12 +508,12 @@ def check_log(raw, spec, source):
         require(all(text.count('--- PASS: ' + name + ' (') == 1 for name in MACOS_JOURNEYS)
                 and len(re.findall(r'(?m)^\S+ PASSED: ' + str(NATIVE_COUNTS['installation']) + r' assertions; blank native install with trusted TLS$', text)) == 1,
                 'macos_client_inventory')
-    if kind in ('native', 'native-race') and 'scripts/ci/bootstrap_linux.sh' in source.paths:
+    if kind in NATIVE_KINDS and 'scripts/ci/bootstrap_linux.sh' in source.paths:
         machine = {'amd64': 'x86_64', 'arm64': 'aarch64'}[spec['arch']]
         versions = re.findall(r'(?m)^\S+ PASS: Swift (.+)$', text)
         require(versions == [f'6.4.3 (swift-6.4.3-RELEASE) on {machine}-unknown-linux-gnu'], 'swift_linux_release')
-    if kind in ('native', 'native-race', 'go'):
-        # Each package passes once in the plain job and once in the race job;
+    if kind in (*NATIVE_KINDS, 'go'):
+        # Each package has tests in every part and passes once in each job;
         # the Go module job runs both passes itself. From
         # e6ab856 the native integration targets summarize each package through
         # scripts/ci/go_test_outcomes.py instead of go test's ok line; a log
@@ -521,7 +531,7 @@ def check_log(raw, spec, source):
         machine = {'amd64': 'x86_64', 'arm64': 'aarch64', 'darwin-arm64': 'arm64'}[spec['arch']]
         require('PASS: ' + str(count) + ' bounded native Go fuzz targets' in text
                 and 'Native ' + system + ' ' + machine + ': ' + str(count) + ' Go fuzz targets, 5 seconds each' in text, 'native_fuzz_inventory')
-    needs_ports = kind in ('native', 'native-race', 'go', 'gradle', 'ivy', 'sbt', 'oci', 'upgrades', 'producer') or kind.startswith('browser-')
+    needs_ports = kind in (*NATIVE_KINDS, 'go', 'gradle', 'ivy', 'sbt', 'oci', 'upgrades', 'producer') or kind.startswith('browser-')
     if needs_ports and 'scripts/ci/prepare_owned_ports.py' in source.paths:
         observations = []
         for line in text.splitlines():

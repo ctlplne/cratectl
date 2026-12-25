@@ -48,6 +48,23 @@ of a workload, whose secrets are never stored; and the protocol between
 replicas, which has its own digests and lease. The description lists the key
 where an operation takes it.
 
+## Change only what you have read
+
+Two people can change the same setting at the same time. To notice that, read the
+journal's head first, then the setting, and send the sequence of that head with your
+change:
+
+```bash
+curl --fail --header @/private/admin.header https://REGISTRY/api/v1/audit/checkpoint
+curl --fail --request PUT --header @/private/admin.header \
+  --header 'Cratectl-Unchanged-Since: 4711' --header 'Content-Type: application/json' \
+  --data '{"labels": {"team": "a"}}' https://REGISTRY/api/v1/repositories/apps/labels
+```
+
+If somebody has changed these labels since entry 4711, you get 409 `changed_since`
+and nothing changes. Changes of other things do not matter. The settings of a
+repository count as one thing, with its quota and its policies.
+
 Package clients need no key. Publication is repeatable through the digests and
 coordinates of each format.
 

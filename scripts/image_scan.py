@@ -111,7 +111,12 @@ def main():
         shutil.rmtree(work, ignore_errors=True)
     pathlib.Path(args.output).write_text(json.dumps(report, indent=1) + '\n')
     print(json.dumps({'failures': len(report['failures']), 'inputs': [{k: i[k] for k in ('image', 'counts')} for i in report['inputs']]}, indent=1))
-    return 1 if report['failures'] else 0
+    for failure in report['failures']:
+        print('image finding:', failure)
+    if report['failures']:
+        return 1
+    print('PASS: cratectl images for linux/amd64 and linux/arm64 have no fixable high or critical vulnerability and no secret; the PostgreSQL image is reported')
+    return 0
 
 
 if __name__ == '__main__':

@@ -30,7 +30,7 @@ class TerraformProviderEvidence(unittest.TestCase):
         self.assertEqual(validate(report), report)
         spec = jobs('terraform-provider')['Terraform and OpenTofu with real PostgreSQL (arm64)']
         self.assertEqual(validate_custom(report, report['candidate'], 31, spec, lambda _: b'owned-source'),
-                         {'records': 1, 'checks': 38})
+                         {'records': 1, 'checks': 52})
         with self.assertRaisesRegex(EvidenceError, 'terraform_provider_source_identity'):
             validate_custom(report, report['candidate'], 31, spec, lambda _: b'different-source')
         with self.assertRaises(EvidenceError):

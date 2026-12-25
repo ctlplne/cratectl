@@ -179,7 +179,8 @@ cratectl repository-import --config "$CLIENT" --tenant first-team --name package
 Import prints a new manifest from the active hosted repository. Version 1
 manages the repository name, hosted format, access and review requirement.
 Use the corresponding management APIs to change lifecycle, source settings,
-grants and policies. Review and reconcile drift explicitly with an administrator.
+grants and policies, or keep the whole tenant as [a manifest](configuration.md).
+Review and reconcile drift explicitly with an administrator.
 
 ### Assign service credentials
 

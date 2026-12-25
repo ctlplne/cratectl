@@ -1306,12 +1306,13 @@
       "id": "DEFECT.0122",
       "summary": "GitHub ARM durable-jobs journey fails after68assertions; raw failure detail was not collected",
       "first_failure": "evidence/2026-11-06/go-checksum-5380e84-ci-partial.json",
-      "state": "Open intermittent; original5380ARM68assertion failure didnotreproduce in5eeall29selectedjobs/7workflows. BothLinux durablejobs71andalllaterprofilespass. Exactoriginalassertion/rootcauseunavailable; diagnosticcoverageonly, no demonstratedbehaviorfix.",
-      "repair": "Diagnostic coverage only: bounded encrypted failed job assertion/last completed check and fixed owned registry/worker logs, excluding token/config files and command arguments. No demonstrated behavior repair or retry increase.",
-      "limits": "Original failure, failed safe summary and zero-record encrypted metadata retained. Source/unit/43fuzz pass on3nativehosts; skipped subsequent ARM runtime profiles are not passes.",
+      "state": "explained by DEFECT.0203 and repaired with it at d4962d3; the step passed on both native Linux architectures in all seven campaigns accepted since",
+      "repair": "On 2026-12-04 the same step failed again after the same 68 assertions, this time with its raw detail: one event job was in flight at two graceful stops of a worker, which spent its two attempts, so the next check waited in vain for it. A stopping worker has since given back what it has not finished (DEFECT.0203).",
+      "limits": "The raw detail of the two earlier failures was never collected. That they had this cause follows from the same step, the same number of completed assertions, and the check that comes next, which can fail in this way only while a worker does not give back its work.",
       "replay": "evidence/2026-11-06/github-5ee4fbc-checkpoint.json",
       "later_durable_jobs_observation": "evidence/2026-11-19/github-55ccc7c-main-amd64-safe-failure.json",
-      "later_observation_scope": "The original 55ccc7c Linux x64 durable-jobs report failed at 68 checks. The bounded evidence leaves the exact failed assertion and any relationship to the historical ARM64 failure unresolved."
+      "later_observation_scope": "The original 55ccc7c Linux x64 durable-jobs report failed at 68 checks. The bounded evidence leaves the exact failed assertion and any relationship to the historical ARM64 failure unresolved.",
+      "explained_by": "evidence/2026-12-04/github-eca758f-durable-jobs-abandoned-attempts.json"
     },
     {
       "id": "DEFECT.0123",
@@ -2995,6 +2996,16 @@
       "repair": "The table is a region that has a name and takes the focus. scripts/check_architecture.py demands this of every table that can scroll.",
       "replay": "evidence/2026-12-25/trial-runs-4c0e2379.json",
       "limits": "The checked screen is 1440 pixels wide, where the table does not scroll."
+    },
+    {
+      "id": "DEFECT.0295",
+      "summary": "In Firefox, the browser's message about a missing entry stayed open over the page when its form was closed with Escape, and the next click at that place went to the message instead of the page.",
+      "state": "repaired and replayed locally",
+      "candidate": "686aa88edf2fe48c8922a1b1c2c62c6dc4e49156",
+      "first_failure": "evidence/2026-12-25/trial-runs-686aa88e.json",
+      "repair": "A dialog gives up the focus before it leaves the page, so that the browser takes its message down. The journey of automatic retirement checks this in every engine.",
+      "replay": "evidence/2026-12-25/trial-runs-686aa88e.json",
+      "limits": "Seen in one form in Firefox for Linux. Every dialog of the console closes the same way."
     }
   ]
 }

@@ -32628,10 +32628,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "cmd/cratectl/repository_manifest.go",
+      "implementation": "internal/management (manifest, plan and apply); cmd/cratectl/configuration.go; internal/store/unchanged.go; integrations/terraform/configuration.go; cmd/cratectl/repository_manifest.go",
       "surfaces": {
-        "api": "GET session and retained repository configuration/state, POST repositories",
-        "cli": "repository-plan, repository-apply, repository-import",
+        "api": "Cratectl-Unchanged-Since on every change; the management API of repositories, access, policies, templates, stages, webhooks, queues, workload identities and sign-in",
+        "cli": "configuration-read, configuration-plan, configuration-apply; repository-plan, repository-apply, repository-import; Terraform and OpenTofu cratectl_tenant_configuration",
         "ui": null
       },
       "core": true,
@@ -32661,10 +32661,11 @@
       "evidence": [
         "evidence/2026-11-18/repository-manifest-12b04b6-native.json",
         "evidence/2026-12-21/mcp-051d5b07-local.json",
-        "evidence/2026-12-21/mcp-a940de8c-local.json"
+        "evidence/2026-12-21/mcp-a940de8c-local.json",
+        "evidence/2026-12-25/tenant-manifest-local.json"
       ],
-      "limits": "Native macOS ARM64, real PostgreSQL 16.15 and stock npm verify 19 scoped hosted repository checks. Version 1 covers approved creation, exact import and read-only drift. Other operational resources and full reconciliation remain open. At a940de8c the manifest fixture passed 25 macOS arm64 checks including the MCP build, consent, npm lifecycle and PostgreSQL checks. The manifest still manages hosted creation, import and drift.",
-      "next_action": "Extend declarative coverage to additional managed resources with revision-checked reconciliation and native platform qualification."
+      "limits": "Native macOS ARM64, real PostgreSQL 16.15 and stock npm verify 19 scoped hosted repository checks. Version 1 covers approved creation, exact import and read-only drift. Other operational resources and full reconciliation remain open. At a940de8c the manifest fixture passed 25 macOS arm64 checks including the MCP build, consent, npm lifecycle and PostgreSQL checks. The manifest still manages hosted creation, import and drift. One manifest now describes a tenant: repositories of every mode with their settings, labels, owners, grants, selectors, quota and policies, and templates, release stages, webhooks, queues, workload identities and sign-in (ADR 0265). A plan is approved by its digest and applied exactly, or not at all if the tenant has changed since. A change made meanwhile is never overwritten. It names what it leaves alone, and never removes a repository. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "UX.TERRAFORM-PROVIDER",
@@ -32685,7 +32686,7 @@
       ],
       "implementation": "integrations/terraform/",
       "surfaces": {
-        "api": "Tenant-scoped management session and hosted repository configuration, lifecycle and creation",
+        "api": "Tenant-scoped management session, hosted repository configuration, lifecycle and creation, and the whole configuration of a tenant",
         "cli": "Stock Terraform and OpenTofu provider protocol 6",
         "ui": null
       },
@@ -32717,10 +32718,11 @@
       "evidence": [
         "evidence/2026-11-18/terraform-provider-5429b9a-native.json",
         "evidence/2026-11-18/github-3639a74-terraform-provider-native.json",
-        "evidence/2026-12-24/unscanned-modules-local.json"
+        "evidence/2026-12-24/unscanned-modules-local.json",
+        "evidence/2026-12-25/tenant-manifest-local.json"
       ],
-      "limits": "Both stock clients pass nine scoped checks on macOS ARM64 and both native Linux architectures with real PostgreSQL 16.15 and trusted TLS. Hosted repository create, import and drift are covered. Repository retirement and configuration changes require explicit operator reconciliation. Additional resources and provider distribution remain open. The provider's gRPC library was updated on 2026-12-24 (DEFECT.0265); stock Terraform and OpenTofu passed again locally.",
-      "next_action": "Extend the provider to revision-checked operational resources and qualify distribution."
+      "limits": "Both stock clients pass nine scoped checks on macOS ARM64 and both native Linux architectures with real PostgreSQL 16.15 and trusted TLS. Hosted repository create, import and drift are covered. Repository retirement and configuration changes require explicit operator reconciliation. Additional resources and provider distribution remain open. The provider's gRPC library was updated on 2026-12-24 (DEFECT.0265); stock Terraform and OpenTofu passed again locally. The resource cratectl_tenant_configuration keeps a whole tenant as its manifest says, with changes, drift, import and saved plans; both stock clients passed 16 checks each on macOS arm64. The provider is still built from source.",
+      "next_action": "Review at the next accepted campaign. Distribute the provider, for example through a Terraform registry of cratectl itself."
     },
     {
       "id": "UX.MCP",
@@ -32739,9 +32741,9 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "integrations/mcp/",
+      "implementation": "integrations/mcp/; internal/management for planned changes",
       "surfaces": {
-        "api": "Scoped read-only management APIs over authenticated HTTPS",
+        "api": "Scoped management APIs over authenticated HTTPS; changes only with --allow-changes and the digest of a plan that a person has read",
         "cli": "cratectl-mcp and the official Go SDK stdio client",
         "ui": null
       },
@@ -32773,10 +32775,11 @@
         "evidence/2026-11-18/mcp-2b1ec79-native.json",
         "evidence/2026-12-21/mcp-051d5b07-local.json",
         "evidence/2026-12-21/mcp-a940de8c-local.json",
-        "evidence/2026-12-21/mcp-integration-93c418a-local.json"
+        "evidence/2026-12-21/mcp-integration-93c418a-local.json",
+        "evidence/2026-12-25/tenant-manifest-local.json"
       ],
-      "limits": "Five read-only tools passed 16 scoped checks on macOS ARM64 with the official SDK, PostgreSQL 16.15, TLS and stock npm. Scope includes tenant, grant, policy, digest evidence, restart and revocation. Additional evidence resources and native host coverage remain open. At a940de8c six read-only tools passed 28 native checks. The new lifecycle tool requires write access and an exact digest. Hold, deletion, restoration, role, tenant, credential and restart checks used the live registry. The earlier 16-format session limit was fixed in 9ddff306. On macOS arm64 at 93c418a2 a generic artifact passed all 28 SDK checks in clean ordinary and race integration runs with two daemon restarts. The test is required on both Linux architectures.",
-      "next_action": "Include TestMCPScopedArtifactLifecycleWithOfficialSDK in both Linux phases of an accepted campaign. Extend scoped operations beyond the six read-only tools."
+      "limits": "Five read-only tools passed 16 scoped checks on macOS ARM64 with the official SDK, PostgreSQL 16.15, TLS and stock npm. Scope includes tenant, grant, policy, digest evidence, restart and revocation. Additional evidence resources and native host coverage remain open. At a940de8c six read-only tools passed 28 native checks. The new lifecycle tool requires write access and an exact digest. Hold, deletion, restoration, role, tenant, credential and restart checks used the live registry. The earlier 16-format session limit was fixed in 9ddff306. On macOS arm64 at 93c418a2 a generic artifact passed all 28 SDK checks in clean ordinary and race integration runs with two daemon restarts. The test is required on both Linux architectures. Search, scans, impact, releases, builds and a plan of the tenant's configuration are tools as well. An agent can apply such a plan only if the person who starts the server allows changes, and only with a digest that this person has read elsewhere, since the plan that the agent sees does not contain it. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "UX.ACCESSIBILITY",
@@ -33023,8 +33026,8 @@
         "evidence/2026-11-07/owned-ci-ports-development.json",
         "evidence/2026-12-25/second-object-store-local.json"
       ],
-      "limits": "Each campaign runs all integration tests on both Linux architectures against real PostgreSQL and stock clients, plainly and with the race detector. DEFECT.0122, a rare failure of the durable jobs suite, has no known cause. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class.",
-      "next_action": "Settle DEFECT.0122 and list the storage backends that the tests use, then review at an accepted campaign.",
+      "limits": "Each campaign runs all integration tests on both Linux architectures against real PostgreSQL and stock clients, plainly and with the race detector. Nine object store journeys also passed on SeaweedFS 4.59 locally on 2026-12-25, which reports the chosen storage class. The tests store files in a folder, in Versity Gateway 1.12.0 (S3 over a folder) and in SeaweedFS 4.59 (S3). The rare failure of the durable jobs suite (DEFECT.0122) had the cause of DEFECT.0203, repaired on 2026-12-04.",
+      "next_action": "Review at the next accepted campaign.",
       "fixture_cleanup_validation": {
         "source": "e111dbbaee435e08d238c5449213d03defeb67ee",
         "evidence": "evidence/2026-10-31/timing-helper-cleanup-checkpoint.json",
@@ -33579,7 +33582,7 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "scripts/image_scan.py: pinned Trivy scans of the shipped evaluation images (both architectures) and the pinned PostgreSQL image, failing on fixable HIGH/CRITICAL or unanalyzed cratectl binaries.",
+      "implementation": "scripts/image_scan.py: pinned Trivy scans of the evaluation image on both architectures, which the offline media carry and the chart can run, and of the pinned PostgreSQL image; it fails on fixable HIGH or CRITICAL findings, secrets or unanalyzed cratectl binaries. scripts/ci/candidate_assurance.sh runs it on both Linux architectures.",
       "surfaces": {
         "api": null,
         "cli": "python3 scripts/image_scan.py --trivy PATH --output REPORT",
@@ -33588,8 +33591,12 @@
       "core": true,
       "dependencies": [],
       "acceptance_journey": "J.QUAL.IMAGE-SCAN",
-      "clients": [],
-      "client_versions": {},
+      "clients": [
+        "Trivy"
+      ],
+      "client_versions": {
+        "Trivy": "0.77.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -33606,10 +33613,11 @@
       "candidate": "aa10a98f746eba1bf79a6e897eac9a8961ee3d60",
       "evidence": [
         "evidence/2026-12-16/qual-image-scan-aa10a98-local.json",
-        "evidence/2026-12-16/qual-image-scan-aa10a98-trivy-report.json"
+        "evidence/2026-12-16/qual-image-scan-aa10a98-trivy-report.json",
+        "evidence/2026-12-25/image-scan-local.json"
       ],
-      "limits": "Trivy 0.77.0 (vulnerability DB updated 2026-12-16T01:11:48.179131099Z) scanned the candidate evaluation image for linux/amd64 and linux/arm64 (built from freshly cross-compiled binaries) and found no vulnerabilities or secrets; it analyzed usr/local/bin/cratectld and usr/local/bin/cratectl as Go binaries (linux/amd64: {'usr/local/bin/cratectl': 20, 'usr/local/bin/cratectld': 27}; linux/arm64: {'usr/local/bin/cratectl': 20, 'usr/local/bin/cratectld': 27}). The pinned compose PostgreSQL image docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e carries {'HIGH': 39, 'UNKNOWN': 13, 'MEDIUM': 45, 'LOW': 16, 'CRITICAL': 1}, including 40 HIGH/CRITICAL with fixes: OS packages fixed by the rebuilt postgres:16-alpine (digest 7f634ea2...) and the Go standard library in upstream's gosu, which no current upstream image fixes. At aa10a98.",
-      "next_action": "Move the compose and CI PostgreSQL pin to the rebuilt image under an amended campaign contract, scan the Helm and offline-bundle images, and run in Linux CI."
+      "limits": "The image with cratectld and cratectl has no known vulnerability of any severity and no secret on linux/amd64 and linux/arm64 (Trivy 0.77.0, database of 2026-12-25). It is the image of the evaluation and the offline media, and one that the chart can run; the chart names none of its own. The evaluation, the offline media and every workflow moved to the newer official image of PostgreSQL 16.16, which has 32 high findings instead of 51. Of those with a fix, three are left in its system packages (one vulnerability of BusyBox) and 30 in gosu, which the makers of that image built with an old Go release. Both are in the image of PostgreSQL, whose fixes come from its makers. The scan runs in the workflow of the release archives, and a campaign is accepted only with its result. Local evidence only.",
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "QUAL.SBOM",

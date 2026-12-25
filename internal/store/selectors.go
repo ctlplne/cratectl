@@ -175,6 +175,41 @@ func (s *Store) PathGrants(ctx context.Context, i Identity, repo, actor string) 
 	return out, err
 }
 
+// ActorSelector is one selector of one actor.
+type ActorSelector struct {
+	Actor string `json:"actor"`
+	PathSelector
+}
+
+// AllPathGrants lists every actor's selectors on a repository, after the actor and
+// the selector of an earlier answer; administrators and the repository's owners
+// only.
+func (s *Store) AllPathGrants(ctx context.Context, i Identity, repo string, after ActorSelector, limit int) ([]ActorSelector, bool, error) {
+	out, more := []ActorSelector{}, false
+	if limit < 1 || limit > MaxGrantPage {
+		return out, false, ErrConflict
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		if err := mayManageGrantsInTx(ctx, tx, i, repo); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT actor,selector,can_write FROM cratectl.repository_path_grants
+ WHERE repository=$1 AND (actor COLLATE "C",selector COLLATE "C")>($2 COLLATE "C",$3 COLLATE "C") ORDER BY actor COLLATE "C",selector COLLATE "C" LIMIT $4`, repo, after.Actor, after.Selector, limit+1)
+		if err != nil {
+			return err
+		}
+		var g ActorSelector
+		_, err = pgx.ForEachRow(rows, []any{&g.Actor, &g.Selector, &g.Write}, func() error {
+			if more = len(out) == limit; !more {
+				out = append(out, g)
+			}
+			return nil
+		})
+		return err
+	})
+	return out, more, err
+}
+
 // SetPathGrants replaces an actor's selectors on a repository; administrators
 // and the repository's owners only. An empty list revokes selected access.
 func (s *Store) SetPathGrants(ctx context.Context, i Identity, repo, actor string, selectors []PathSelector) error {

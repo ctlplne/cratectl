@@ -252,25 +252,29 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	commitID := strings.TrimSpace(run(writer, lib, true, "rev-parse", "v2^{commit}"))
 	// The gate orders the two requests: the first fill's pack waits until
 	// the second request has missed the cache and is rereading the refs,
-	// which wait until the first fill is stored.
+	// which wait until the first fill is stored. The second request comes after
+	// the first one's refs, whose answer it would share if it came during that read.
 	var refsReads, packs atomic.Int64
-	firstRefs, secondRefs, releaseSecond := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	firstPack, secondRefs, releaseSecond, ended := make(chan struct{}), make(chan struct{}), make(chan struct{}), make(chan struct{})
 	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/info/refs") {
-			switch refsReads.Add(1) {
-			case 1:
-				close(firstRefs)
-			case 2:
-				close(secondRefs)
-				<-releaseSecond
+		wait := func(event <-chan struct{}) {
+			select {
+			case <-event:
+			case <-ended:
 			}
 		}
+		if strings.HasSuffix(r.URL.Path, "/info/refs") && refsReads.Add(1) == 2 {
+			close(secondRefs)
+			wait(releaseSecond)
+		}
 		if strings.HasSuffix(r.URL.Path, "/git-upload-pack") && packs.Add(1) == 1 {
-			<-secondRefs
+			close(firstPack)
+			wait(secondRefs)
 		}
 		backend.Config.Handler.ServeHTTP(w, r)
 	}))
 	defer gate.Close()
+	defer close(ended)
 	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "vcs-race", Format: store.VCSFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
 		Upstream: &upstream.Config{URL: gate.URL + "/git/", Networks: p.s.PrivateUpstreamNetworks},
 		Cache:    store.CacheSettings{AllowNoStore: true}}})
@@ -283,7 +287,11 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	}
 	tagDone, commitDone := make(chan *httptest.ResponseRecorder, 1), make(chan *httptest.ResponseRecorder, 1)
 	go object(tagID, tagDone)
-	<-firstRefs
+	select {
+	case <-firstPack:
+	case w := <-tagDone:
+		t.Fatal("the tag object ended before its pack was asked for", w.Code, w.Body.String())
+	}
 	go object(commitID, commitDone)
 	if w := <-tagDone; w.Code != 200 {
 		t.Fatal("the tag object through the proxy", w.Code, w.Body.String())
@@ -291,6 +299,9 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	close(releaseSecond)
 	if w := <-commitDone; w.Code != 200 || w.Body.Len() == 0 {
 		t.Fatal("an object stored by a concurrent fill", w.Code, w.Body.String())
+	}
+	if refs, fetched := refsReads.Load(), packs.Load(); refs != 2 || fetched != 1 {
+		t.Fatal("the source was asked for the refs", refs, "times and for packs", fetched, "times")
 	}
 	// A proxy that keeps nothing fresh clones revalidated refs, and with its
 	// source offline the stale window serves the cached release.

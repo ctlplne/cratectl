@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from linux_offline_media import (ED25519_SPKI, IMAGE_FILES, MANIFEST, POSTGRES, PREVIOUS_POSTGRES,
+from linux_offline_media import (EARLIER_POSTGRES, ED25519_SPKI, IMAGE_FILES, MANIFEST, POSTGRES,
                                  PROFILE, SIGNATURE, aliases, contract, image_id, members,
                                  saved_image_configuration, verify_media)
 
@@ -41,8 +41,10 @@ class LinuxOfflineMediaTests(unittest.TestCase):
             images['postgres']['source'] = POSTGRES
             manifest = {'schema': 1, 'profile': PROFILE, 'candidate': candidate,
                         'platform': 'linux/arm64', 'images': images, 'members': objects}
-            images['postgres']['source'] = PREVIOUS_POSTGRES
-            self.assertEqual(contract(json.dumps(manifest).encode(), 'arm64'), manifest)
+            self.assertNotIn(POSTGRES, EARLIER_POSTGRES)
+            for earlier in EARLIER_POSTGRES:
+                images['postgres']['source'] = earlier
+                self.assertEqual(contract(json.dumps(manifest).encode(), 'arm64'), manifest)
             images['postgres']['source'] = POSTGRES.rsplit(':', 1)[0] + ':' + 'a' * 64
             with self.assertRaisesRegex(ValueError, 'PostgreSQL pin differs'):
                 contract(json.dumps(manifest).encode(), 'arm64')

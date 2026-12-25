@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BUSL-1.1
-import {useEffect,useId,useRef,useState} from 'react';
+import {useEffect,useId,useLayoutEffect,useRef,useState} from 'react';
 import type {FormEvent,ReactNode} from 'react';
 import {ApiError,pending} from './api';
 import type {Client,PendingRequest,RequestSpec} from './api';
@@ -51,6 +51,10 @@ export function CursorPages({after,next,more,last,setAfter,label}:{after:string;
 }
 export function Modal({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){
   const id=useId();const ref=useRef<HTMLDialogElement>(null);const previous=useRef<HTMLElement|null>(null);
+  // This runs before the dialog leaves the page. A field that goes with the focus
+  // gets no blur event, and Firefox would keep its message about a missing entry
+  // open over whatever comes next, where it takes the clicks.
+  useLayoutEffect(()=>{const dialog=ref.current;return()=>{const field=document.activeElement;if(field instanceof HTMLElement&&dialog?.contains(field))field.blur()}},[]);
   useEffect(()=>{const dialog=ref.current;previous.current=document.activeElement as HTMLElement;dialog?.showModal();return()=>{dialog?.close();if(previous.current?.isConnected)previous.current.focus()}},[]);
   useEffect(()=>{const dialog=ref.current;const field=dialog?.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled),select:not(:disabled),textarea:not(:disabled)');(field??dialog?.querySelector<HTMLElement>('button'))?.focus()},[title]);
   return <dialog ref={ref}aria-labelledby={id}onCancel={e=>{e.preventDefault();onClose()}}><div className="modal-heading"><h2 id={id}>{title}</h2><button aria-label="Close dialog"onClick={onClose}>Close</button></div>{children}</dialog>;

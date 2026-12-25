@@ -41,7 +41,7 @@ jobs:
       CRATECTL_PREVIOUS: 2b52270497e750a4573a634db4220bf4ac74e12d
     services:
       cratectl-postgres:
-        image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        image: docker.io/library/postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         env:
           POSTGRES_USER: cratectl_owner
           POSTGRES_DB: cratectl

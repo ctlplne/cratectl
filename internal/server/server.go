@@ -417,6 +417,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 503, "go_export_session_budget", "Inspect retained export sessions, reconcile expiry or cancel finished sessions, or adjust the operator session budget. Unreconciled expiry retains object protection.")
 	case errors.Is(e, errIdempotencyKey):
 		fail(w, 400, "invalid_idempotency_key", "Send one Idempotency-Key of 8–128 characters, or none. Repeat it only with the identical request.")
+	case errors.Is(e, store.ErrChangedSince):
+		fail(w, 409, "changed_since", "Somebody changed this after the journal entry that you named in Cratectl-Unchanged-Since. Read it again, then decide.")
 	case errors.Is(e, store.ErrKeyReused):
 		fail(w, 409, "idempotency_key_reused", "You used this Idempotency-Key for another request. Repeat a request with the key and bytes that it was first sent with, and use a new key for a new one.")
 	case errors.Is(e, store.ErrConflict):
@@ -833,6 +835,14 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	r = fingerprinted(r)
+	if since := r.Header.Values("Cratectl-Unchanged-Since"); len(since) > 0 {
+		sequence, err := strconv.ParseInt(since[0], 10, 64)
+		if err != nil || sequence < 0 || len(since) > 1 {
+			fail(w, 400, "invalid_unchanged_since", "Send one Cratectl-Unchanged-Since with the sequence of a journal entry, or none.")
+			return
+		}
+		r = r.WithContext(store.UnchangedSince(r.Context(), sequence))
+	}
 	if s.tenantExport(w, r, i, p) {
 		return
 	}

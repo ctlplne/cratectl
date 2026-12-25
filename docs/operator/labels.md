@@ -141,7 +141,8 @@ Listings, artifact pages and other protocols keep the repository hidden from
 a selected actor. `/api/v1/search` finds the paths that its path selectors
 name, but not those of expression selectors
 ([ADR 0237](../adr/0237-search-within-selectors.md)). Writing also needs a writer credential.
-Repository owners may manage selectors, and an empty list revokes them.
+Repository owners may manage selectors, and an empty list revokes them. Read them at the
+same address: everybody's in pages, or one actor's with `?actor=acme-ci`.
 
 An actor's access is its repository grant together with its selectors.
 Revoking the grant leaves the selectors in force, and an actor with a read

@@ -59,13 +59,13 @@ func TestMCPScopedArtifactLifecycleWithOfficialSDK(t *testing.T) {
 	other := config("mcp-other", provision("cratectl-other", "operator", "admin"))
 	admin := config("mcp-admin", f.admin)
 	dir := filepath.Join(filepath.Dir(f.cli), "mcp-qualification")
-	phase := func(name, client string, expected int) {
+	phase := func(name, client string, expected int, more ...string) {
 		t.Helper()
 		run, cancel := context.WithTimeout(ctx, 45*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(run, filepath.Join(dir, "client"), "--server", filepath.Join(dir, "cratectl-mcp"),
+		cmd := exec.CommandContext(run, filepath.Join(dir, "client"), append([]string{"--server", filepath.Join(dir, "cratectl-mcp"),
 			"--config", client, "--authority", f.url(), "--tenant", tenant, "--phase", name,
-			"--repository", repo, "--artifact-path", path, "--digest", digest)
+			"--repository", repo, "--artifact-path", path, "--digest", digest}, more...)...)
 		cmd.Env = []string{"HOME=" + f.private, "PATH=/usr/bin:/bin", "GORACE=atexit_sleep_ms=10"}
 		cmd.Dir = f.private
 		out, err := cmd.CombinedOutput()
@@ -98,6 +98,7 @@ func TestMCPScopedArtifactLifecycleWithOfficialSDK(t *testing.T) {
 	}
 	phase("admin-pending", admin, 7)
 	phase("reader-ungranted", reader, 2)
+	phase("reader-tools", reader, 3)
 	change("PUT", repository+"/grants", "grant", map[string]any{"actor": "cratectl-reader", "read": true, "write": false})
 	phase("reader-pending", reader, 4)
 	phase("other-tenant", other, 3)
@@ -113,6 +114,26 @@ func TestMCPScopedArtifactLifecycleWithOfficialSDK(t *testing.T) {
 		t.Fatal("deleted reference still available", code)
 	}
 	transition("restore", 3)
+	change("PUT", "/api/v1/builds", "build", map[string]any{"name": "cratectl-build", "number": "7", "modules": []any{map[string]any{"id": "files", "artifacts": []any{map[string]any{"name": "file.bin", "repository": repo, "path": path, "sha256": digest}}}}})
+	change("POST", "/api/v1/releases", "release", map[string]any{"name": "cratectl-release", "version": "1.0", "artifacts": []any{map[string]any{"repository": repo, "path": path, "digest": digest}}})
+	phase("admin-evidence", admin, 6)
+	// An administrator reviews the plan on the command line and passes its digest on.
+	manifest := `{"version":2,"tenant":"` + tenant + `","repositories":{"` + repo + `":{"format":"generic","access":"restricted","labels":{"set-by":"agent"}}}}`
+	manifestFile := filepath.Join(f.private, "tenant.json")
+	if err := configfile.WriteNewPrivate(manifestFile, []byte(manifest)); err != nil {
+		t.Fatal(err)
+	}
+	reviewed, err := exec.CommandContext(ctx, f.cli, "configuration-plan", "--config", admin, "--manifest", manifestFile).Output()
+	var plan struct {
+		Approval string `json:"approval_sha256"`
+	}
+	if err != nil || json.Unmarshal(reviewed, &plan) != nil || len(plan.Approval) != 64 {
+		t.Fatal("review the plan", err, string(reviewed))
+	}
+	phase("admin-configured", admin, 6, "--manifest", manifest, "--approval", plan.Approval)
+	if code, answer := f.request("GET", repository+"/labels", "", nil); code != 0 || !bytes.Contains(answer, []byte(`"set-by":"agent"`)) {
+		t.Fatal("the approved plan did not reach the registry", code, string(answer))
+	}
 	stopProcess(t, process)
 	f.serveTLS("mcp-restored")
 	phase("admin-restored", admin, 2)

@@ -1,0 +1,26 @@
+{
+ "date": "2026-12-25",
+ "candidates": {
+  "ci.yml 51784094279": "4c0e23794369a2c79f5b71b251561dc89e6bed0e",
+  "console-engines.yml 51803997907": "686aa88edf2fe48c8922a1b1c2c62c6dc4e49156"
+ },
+ "purpose": "The rest of the trial runs on GitHub, outside a campaign. The first part is in trial-runs-4c0e2379.json.",
+ "ci": {
+  "result": "Failed. All four integration jobs, on native Linux amd64 and arm64 and with and without the race detector, had the same two failures and nothing else. 1,193 tests passed on arm64 and 1,202 on amd64.",
+  "TestLiveBackupRestoresToAChosenMoment": "A fault of the test. It compared the restored journal with the one of the chosen moment after a worker had started, which had gone on with its work. The comparison now comes first.",
+  "TestVCSRepositoriesWithStockGit": "A fault of the test, which waited for a second request to ask the source as well. Since 4c0e2379 a request shares the answer that another one is just getting (ADR 0261), so it did not. The test then waited for itself until the limit of three hours, and the 15 server tests after it did not run. It now starts the second request after that answer, counts what the source was asked, and ends when it fails.",
+  "time": "With the race detector on amd64 the finished tests took 165 minutes of the 180 that a job allows. Each of these jobs now runs in two parts, by the names of the tests, which take 48 to 84 minutes with the measured times. scripts/ci/test_accept_campaign.py shows that every test is in one part, and a campaign counts both.",
+  "history scan": "Reported the made-up credential of 4c0e2379 that .gitleaks.toml has named since 686aa88e."
+ },
+ "console-engines": {
+  "result": "Chromium on arm64 and WebKit on both architectures passed the complete suite of 27 specs with 214 checks. Firefox failed on both at the journey of automatic retirement.",
+  "cause": "DEFECT.0295. Firefox kept its message about a missing entry open over the page after the form had gone, and the next click at that place went to the message."
+ },
+ "replays": {
+  "Server tests on macOS arm64": "Both repaired tests and all server tests that no job had reached passed, except the one that needs a token of GitHub Actions and those of the editors, which have workflows of their own.",
+  "Firefox for Linux arm64": "In Firefox 151 the old console lost the click in both rounds of a short script, and in neither of the two in which the field lost the focus first. The repaired console passed all four. In Firefox 157, which the workflow uses, it passed the complete journey and the ten that come after it in the suite."
+ },
+ "limits": [
+  "The repaired workflows have not run on GitHub."
+ ]
+}

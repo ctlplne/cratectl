@@ -11702,7 +11702,8 @@
       "evidence": [
         "evidence/2026-11-18/repository-manifest-12b04b6-native.json",
         "evidence/2026-12-21/mcp-051d5b07-local.json",
-        "evidence/2026-12-21/mcp-a940de8c-local.json"
+        "evidence/2026-12-21/mcp-a940de8c-local.json",
+        "evidence/2026-12-25/tenant-manifest-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11711,7 +11712,7 @@
         "failure/recovery"
       ],
       "limits": "Native macOS ARM64, real PostgreSQL 16.15 and stock npm verify 19 scoped hosted repository checks. Version 1 covers approved creation, exact import and read-only drift. Other operational resources and full reconciliation remain open. At a940de8c the manifest fixture passed 25 macOS arm64 checks including the MCP build, consent, npm lifecycle and PostgreSQL checks. The manifest still manages hosted creation, import and drift.",
-      "next_action": "Extend declarative coverage to additional managed resources with revision-checked reconciliation and native platform qualification."
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.UX.TERRAFORM-PROVIDER",
@@ -11721,7 +11722,8 @@
       "evidence": [
         "evidence/2026-11-18/terraform-provider-5429b9a-native.json",
         "evidence/2026-11-18/github-3639a74-terraform-provider-native.json",
-        "evidence/2026-12-24/unscanned-modules-local.json"
+        "evidence/2026-12-24/unscanned-modules-local.json",
+        "evidence/2026-12-25/tenant-manifest-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11739,7 +11741,8 @@
         "evidence/2026-11-18/mcp-2b1ec79-native.json",
         "evidence/2026-12-21/mcp-051d5b07-local.json",
         "evidence/2026-12-21/mcp-a940de8c-local.json",
-        "evidence/2026-12-21/mcp-integration-93c418a-local.json"
+        "evidence/2026-12-21/mcp-integration-93c418a-local.json",
+        "evidence/2026-12-25/tenant-manifest-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -11748,7 +11751,7 @@
         "failure/recovery"
       ],
       "limits": "Five read-only tools passed 16 scoped checks on macOS ARM64 with the official SDK, PostgreSQL 16.15, TLS and stock npm. Scope includes tenant, grant, policy, digest evidence, restart and revocation. Additional evidence resources and native host coverage remain open. At a940de8c six read-only tools passed 28 native checks. The new lifecycle tool requires write access and an exact digest. Hold, deletion, restoration, role, tenant, credential and restart checks used the live registry. The earlier 16-format session limit was fixed in 9ddff306. On macOS arm64 at 93c418a2 a generic artifact passed all 28 SDK checks in clean ordinary and race integration runs with two daemon restarts. The test is required on both Linux architectures.",
-      "next_action": "Include TestMCPScopedArtifactLifecycleWithOfficialSDK in both Linux phases of an accepted campaign. Extend scoped operations beyond the six read-only tools."
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.UX.ACCESSIBILITY",
@@ -11881,7 +11884,8 @@
           "evidence": "evidence/2026-11-02/github-ci-1678ed5-checkpoint.json",
           "scope": "All nine named main CI jobs passed. Earlier repair-browser defect remains open; full capability is unfinished."
         }
-      ]
+      ],
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.QUAL.RACE",
@@ -12154,7 +12158,8 @@
       "candidate": "aa10a98f746eba1bf79a6e897eac9a8961ee3d60",
       "evidence": [
         "evidence/2026-12-16/qual-image-scan-aa10a98-local.json",
-        "evidence/2026-12-16/qual-image-scan-aa10a98-trivy-report.json"
+        "evidence/2026-12-16/qual-image-scan-aa10a98-trivy-report.json",
+        "evidence/2026-12-25/image-scan-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -12163,7 +12168,7 @@
         "failure/recovery"
       ],
       "limits": "Trivy 0.77.0 (vulnerability DB updated 2026-12-16T01:11:48.179131099Z) scanned the candidate evaluation image for linux/amd64 and linux/arm64 (built from freshly cross-compiled binaries) and found no vulnerabilities or secrets; it analyzed usr/local/bin/cratectld and usr/local/bin/cratectl as Go binaries (linux/amd64: {'usr/local/bin/cratectl': 20, 'usr/local/bin/cratectld': 27}; linux/arm64: {'usr/local/bin/cratectl': 20, 'usr/local/bin/cratectld': 27}). The pinned compose PostgreSQL image docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e carries {'HIGH': 39, 'UNKNOWN': 13, 'MEDIUM': 45, 'LOW': 16, 'CRITICAL': 1}, including 40 HIGH/CRITICAL with fixes: OS packages fixed by the rebuilt postgres:16-alpine (digest 7f634ea2...) and the Go standard library in upstream's gosu, which no current upstream image fixes. At aa10a98.",
-      "next_action": "Move the compose and CI PostgreSQL pin to the rebuilt image under an amended campaign contract, scan the Helm and offline-bundle images, and run in Linux CI."
+      "next_action": "Review at the next accepted campaign."
     },
     {
       "id": "J.QUAL.SBOM",

@@ -21,6 +21,23 @@ systems.
   versioned and locked object stores, the console's setup texts, the conformance
   suite and both license boundaries. Collection and disconnected sites were held
   back for faults that are described below or still being repaired.
+- **[A tenant as a file](evidence/2026-12-25/tenant-manifest-local.json).** One manifest describes repositories with their
+  access and policies, templates, release stages, webhooks, queues and sign-in.
+  `cratectl configuration-plan` shows what differs, and `configuration-apply` makes exactly the
+  approved changes, or none if somebody has changed the tenant since (ADR 0265).
+  Terraform and OpenTofu have it as a resource. An agent can plan a change, but
+  apply only what a person has read and approved. [The guide](docs/operator/configuration.md)
+  has an example. Local evidence only.
+- **[The whole suite on GitHub](evidence/2026-12-25/trial-runs-686aa88e.json).** A trial of the new state failed at two tests
+  that were wrong, one of which then waited for itself for more than an hour. Both
+  are repaired. The race detector had come within 15 minutes of the limit of three
+  hours, so each integration job now runs in two parts, which a campaign counts
+  together.
+- **[A newer PostgreSQL image](evidence/2026-12-25/image-scan-local.json).** The evaluation, the offline media and the workflows
+  use the current official image of PostgreSQL 16.16, which has 79 known
+  vulnerabilities instead of 130. cratectl's own image has none. Media made with
+  earlier images still verify. A campaign now needs a scan of the images too. Local
+  evidence only.
 - **[More clients, and what they found](evidence/2026-12-25/more-clients-local.json).** nuget.exe, Chocolatey,
   Chef's knife, conda and mamba, Codex with plugins, and JFrog's client for files and
   builds now work with a repository, a proxy and a group where the format has them
@@ -62,7 +79,9 @@ systems.
   NuGet, CRAN, Chef and APT too, and nine journeys of the object store also run on
   [SeaweedFS](evidence/2026-12-25/second-object-store-local.json). The console's workflows pass in WebKit; a new workflow will run them
   in Firefox and WebKit on both architectures. Its [first trial](evidence/2026-12-25/trial-runs-4c0e2379.json) failed for
-  want of ORAS, which it installs now. The systemd journey passed on both architectures.
+  want of ORAS, which it installs now. In the second, Firefox kept a message about a
+  missing entry open over the page, where it took the next click (DEFECT.0295). That is
+  repaired. The systemd journey passed on both architectures.
 - **[Releases keep their files](evidence/2026-12-25/releases-keep-files-local.json).** A retention policy had retired files that
   releases name, also those that a stage was serving, and a purge made that final
   (DEFECT.0286). Policies and purges now leave them (ADR 0257). Deleting one by hand

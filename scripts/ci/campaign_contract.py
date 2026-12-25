@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BUSL-1.1
 """Reviewed native job inventory. Changes require matching workflow qualification."""
+import zlib
 
 WORKFLOWS = {
     'ci.yml': 'main', 'go-modules.yml': 'go', 'jvm-clients.yml': 'jvm',
@@ -33,6 +34,17 @@ MACOS_JOURNEYS = (
     'TestRubyGemsSurviveDaemonRestartAndInterruptedPush',
     'TestVCSSurviveDaemonRestartAndInterruptedPush',
 )
+# The integration tests run in parts, each on a machine of its own. A test belongs to
+# a part by its name, so a new one needs no list. The letter makes the parts take
+# about as long as each other.
+INTEGRATION_PACKAGES = ('store', 'server', 'conformance', 'observability')
+INTEGRATION_PARTS = 2
+
+
+def integration_part(name):
+    return zlib.crc32(('c' + name).encode()) % INTEGRATION_PARTS + 1
+
+
 VALIDATOR_FILES = ['scripts/ci/' + name + '_evidence.py' for name in
                    ['maven', 'gradle', 'ivy', 'sbt', 'go_module', 'journal', 'go_export_portability', 'go_common_export_portability', 'go_requirement_export_portability', 'windows_cli', 'compose']]
 LINUX_INSTALL_CONTRACT = {'.github/workflows/linux-install.yml', 'scripts/ci/linux_install_evidence.py'}
@@ -74,9 +86,11 @@ def jobs(family, schema=17, requirement_portability=False):
         raise ValueError('Requirement portability needs its reviewed schema 18, 19, 20, 21, 22 or 23 contract')
     result = {}
 
-    def add(name, arch, required, artifact=None, kind=None):
+    def add(name, arch, required, artifact=None, kind=None, part=None):
         result[name] = {'platform': PLATFORMS[arch], 'arch': arch,
                         'required': required, 'artifact': artifact, 'kind': kind}
+        if part:
+            result[name]['part'] = part
 
     if family == 'main':
         add('Select runtime qualification inputs', 'amd64', ['Select from exact bounded Git changes'], 'ci-selection', 'selection')
@@ -102,10 +116,17 @@ def jobs(family, schema=17, requirement_portability=False):
                         'Filesystem inventory and integrity sweeps', 'Cross-reference legal-hold matters', 'Prepare bounded native evidence summary']
             if arch == 'amd64':
                 required.append('Chromium console workflows and accessibility')
-            add('Real PostgreSQL and stock clients (' + arch + ')', arch, required, 'ci-summary-' + arch, 'native')
-            # The same tests under the race detector, on a runner of their own.
-            add('Real PostgreSQL with Go race detector (' + arch + ')', arch,
-                ['Prepare checked stock clients and fresh database', 'Real PostgreSQL integration with Go race detector'], kind='native-race')
+            prepare = 'Prepare checked stock clients and fresh database'
+            for part in range(1, INTEGRATION_PARTS + 1):
+                # The first part also runs the other suites and reports them.
+                name = 'Real PostgreSQL and stock clients (' + arch + ', part ' + str(part) + ')'
+                if part == 1:
+                    add(name, arch, required, 'ci-summary-' + arch, 'native', part=part)
+                else:
+                    add(name, arch, [prepare, 'Real PostgreSQL integration and timing'], kind='native-part', part=part)
+                # The same tests under the race detector, on a runner of their own.
+                add('Real PostgreSQL with Go race detector (' + arch + ', part ' + str(part) + ')', arch,
+                    [prepare, 'Real PostgreSQL integration with Go race detector'], kind='native-race', part=part)
         elif family == 'go':
             add('Stock Go hosted and group modules (' + arch + ')', arch,
                 ['Real PostgreSQL Go module regressions', 'Real PostgreSQL Go module regressions with race detector',
@@ -275,8 +296,21 @@ def jobs(family, schema=17, requirement_portability=False):
     return result
 
 
+def integration_tests(part):
+    """The tests, fuzz seeds and examples of one part, from the source of their packages."""
+    import re
+    from pathlib import Path
+    internal = Path(__file__).resolve().parents[2] / 'internal'
+    names = {name for package in INTEGRATION_PACKAGES for path in (internal / package).glob('*_test.go')
+             for name in re.findall(r'^func\s+((?:Test|Fuzz|Example)\w*)\s*\(', path.read_text(), re.M)}
+    return sorted(name for name in names if name != 'TestMain' and integration_part(name) == part)
+
+
 if __name__ == '__main__':
     import sys
-    if sys.argv[1:] != ['macos-journeys']:
-        raise SystemExit('usage: campaign_contract.py macos-journeys')
-    print('^(' + '|'.join(MACOS_JOURNEYS) + ')$')
+    if sys.argv[1:] == ['macos-journeys']:
+        print('^(' + '|'.join(MACOS_JOURNEYS) + ')$')
+    elif len(sys.argv) == 3 and sys.argv[1] == 'integration-part' and sys.argv[2] in map(str, range(1, INTEGRATION_PARTS + 1)):
+        print('^(' + '|'.join(integration_tests(int(sys.argv[2]))) + ')$')
+    else:
+        raise SystemExit('usage: campaign_contract.py macos-journeys | integration-part 1..' + str(INTEGRATION_PARTS))

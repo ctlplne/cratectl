@@ -43,7 +43,11 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			return true
 		}
 		stage.Name = parts[1]
-		s.change(w, r, func(ctx context.Context) error { return s.DB.SetReleaseStage(ctx, i, stage) })
+		if err := s.changed(w, r, func(ctx context.Context) error { return s.DB.SetReleaseStage(ctx, i, stage) }); errors.Is(err, store.ErrConflict) {
+			fail(w, 409, "conflict", "A stage has a position from 1 to 64 that no other stage has, up to 16 approvals, and for each source repository another hosted repository of the same format as its target.")
+		} else if err != nil {
+			respondErr(w, err)
+		}
 	case p == "releases" && r.Method == http.MethodPost:
 		var body struct {
 			Name      string                  `json:"name"`

@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64 with PostgreSQL 16, Terraform 1.17.2, OpenTofu 1.13.9 and the official MCP Go SDK 1.8.0",
+ "before": "A manifest covered the creation of a hosted repository. Everything else was set request by request, and two administrators who changed the same setting at once did not notice each other.",
+ "tests": {
+  "TestATenantFollowsItsManifest": "Passed. One manifest described repositories of three modes with settings, labels, owners, grants of people and a team, selectors, a quota, a vulnerability policy, retention and a purge schedule, and a template, a release stage, a webhook, a queue, a workload identity and sign-in through SCIM and OpenID Connect. The plan named each change and made none. An apply with another digest than the plan's changed nothing. A lost answer was asked for again, and the journal has that change once. Changes made by hand were shown until a new plan was approved. A change that somebody made right before the command wrote the same policy stayed, and the command said that 1 of 2 changes were made. What the manifest named with null went, what it did not name stayed, and a manifest that asks for something impossible changed nothing. configuration-read wrote a manifest that the tenant matches and that holds no credential. A reader and an administrator of another tenant were refused.",
+  "TestAChangeDependsOnWhatItsCallerRead": "Passed. A change that names the journal entry up to which its caller has read is refused if the same thing changed after it, and made if only other things did. An entry that the journal does not have is refused.",
+  "TestSelectorsOfEveryActorAreListed": "Passed. An administrator reads the path selectors of everybody, page by page.",
+  "internal/management, FuzzParseManifest": "Passed.",
+  "scripts/terraform_repository_fixture.py": "Terraform and OpenTofu passed 16 checks each, 7 of them with the new resource. The plan shows each change of the tenant and makes none, stock apply makes them, drift is planned alone, a saved plan that has become stale changes nothing, an import describes the tenant as it is, and destroying the resource keeps the tenant.",
+  "TestMCPScopedArtifactLifecycleWithOfficialSDK": "Passed. An agent searches, reads scans, impact, releases and builds, and plans a change of the tenant. It applies one only if the person who starts the server allows changes, and only with a digest that this person has read with cratectl configuration-plan; the plan that the agent sees does not contain it."
+ },
+ "limits": [
+  "An apply is many requests. If one is refused, the earlier ones stay and the command says how many.",
+  "Credentials are not in a manifest, and it never removes a repository.",
+  "The provider is built from source. It is not in a public registry.",
+  "Native Linux CI has not run this."
+ ]
+}

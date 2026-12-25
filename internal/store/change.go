@@ -39,9 +39,9 @@ func WithChange(ctx context.Context, c *Change) context.Context {
 }
 
 // apart makes a change that is not the request's own, such as the record of a
-// refusal. It takes neither the key nor the answer.
+// refusal. It takes neither the key nor the answer, and depends on nothing.
 func apart(ctx context.Context) context.Context {
-	return context.WithValue(ctx, changeContext{}, (*Change)(nil))
+	return context.WithValue(context.WithValue(ctx, changeContext{}, (*Change)(nil)), unchangedContext{}, (*unchanged)(nil))
 }
 
 func changeOf(ctx context.Context) *Change {

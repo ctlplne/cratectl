@@ -1,0 +1,44 @@
+{
+ "date": "2026-12-25",
+ "candidate": "The commit that adds this file",
+ "scanner": "Trivy 0.77.0 with its vulnerability database of 2026-12-25 13:08 UTC",
+ "cratectl": {
+  "image": "deploy/compose/Dockerfile with cratectld and cratectl. The evaluation runs it, the offline media carry it, and the chart can run it; the chart names no image of its own.",
+  "linux/amd64": "No vulnerability of any severity and no secret. Trivy read 29 Go packages in cratectld and 23 in cratectl.",
+  "linux/arm64": "The same."
+ },
+ "postgresql": {
+  "before": {
+   "image": "postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+   "critical": 1,
+   "high": 51,
+   "medium": 57,
+   "low": 20,
+   "unknown": 1,
+   "high_or_critical_with_a_fix": {
+    "system packages": 22,
+    "gosu": 30
+   }
+  },
+  "now": {
+   "image": "postgres:16.16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93",
+   "critical": 1,
+   "high": 32,
+   "medium": 38,
+   "low": 7,
+   "unknown": 1,
+   "high_or_critical_with_a_fix": {
+    "system packages": 3,
+    "gosu": 30
+   }
+  },
+  "both_architectures": "The numbers are the same for linux/amd64 and linux/arm64.",
+  "left": "CVE-2026-124747 in BusyBox has a fix that the official image does not have yet. gosu, which that image uses to start the server as another user, was built with an old Go release by its makers."
+ },
+ "changed": "The evaluation, the offline media and every workflow use the newer official image of the same PostgreSQL release. Media made with either earlier image still verify. The workflow that scans the release archives now builds and scans the images too, on both architectures, and a campaign is accepted only with its result.",
+ "limits": [
+  "The changed workflow has not run on GitHub.",
+  "An operator chooses the PostgreSQL server of an installation. The image that is scanned here belongs to the evaluation and the offline media.",
+  "A scan finds what its database knows on that day."
+ ]
+}

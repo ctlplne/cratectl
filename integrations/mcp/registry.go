@@ -31,9 +31,10 @@ var (
 )
 
 type bridge struct {
-	config string
-	scope  scope
-	slots  chan struct{}
+	config  string
+	scope   scope
+	slots   chan struct{}
+	changes bool // offer the tool that applies an approved plan
 }
 
 type scope struct {

@@ -18,7 +18,8 @@ import accept_campaign as acceptance
 from test_go_export_portability_evidence import complete as complete_legacy_contract
 from test_go_common_export_portability_evidence import complete as complete_common_contract
 from test_go_requirement_export_portability_evidence import complete as complete_requirement_contract
-from campaign_contract import COMPATIBLE_FILES, MACOS_JOURNEYS, OPTIONAL_CONTRACTS, VALIDATOR_FILES, WORKFLOWS, jobs
+from campaign_contract import (COMPATIBLE_FILES, INTEGRATION_PACKAGES, INTEGRATION_PARTS, MACOS_JOURNEYS, OPTIONAL_CONTRACTS, VALIDATOR_FILES,
+                               WORKFLOWS, integration_part, integration_tests, jobs)
 from campaign_reports import CONSOLE_CHECKS, NATIVE_COUNTS, SECRET_RULE_CASES, SERVICE_CHECKS
 from campaign_transport import EvidenceError, REPOSITORY
 from test_windows_cli_evidence import complete as complete_windows
@@ -415,13 +416,13 @@ class CampaignAcceptance(unittest.TestCase):
                 acceptance.validate_portable_pairs(pairs, runners)
 
     def test_catalog_covers_every_existing_native_job_template(self):
-        expected = {'main': 11, 'go': 2, 'jvm': 8, 'oci': 2, 'upgrades': 2, 'portable': 2, 'library': 2, 'browser': 3,
+        expected = {'main': 15, 'go': 2, 'jvm': 8, 'oci': 2, 'upgrades': 2, 'portable': 2, 'library': 2, 'browser': 3,
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
                     'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1, 'editors': 2, 'assurance': 2, 'console-engines': 2,
                     'linux-service': 2}
-        self.assertEqual(sum(expected.values()), 81)
+        self.assertEqual(sum(expected.values()), 85)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -438,12 +439,14 @@ class CampaignAcceptance(unittest.TestCase):
     def test_assurance_log_requires_a_clean_scan_and_verified_provenance_once(self):
         stamp = '2026-12-22T05:00:00.0Z '
         lines = ['{"archives": 2, "findings": 0, "provenance_verified": true}',
-                 'PASS: candidate scan clean with positive control; provenance attested and verified; tampered archives refused']
+                 'PASS: candidate scan clean with positive control; provenance attested and verified; tampered archives refused',
+                 'PASS: cratectl images for linux/amd64 and linux/arm64 have no fixable high or critical vulnerability and no secret; the PostgreSQL image is reported']
         log = ''.join(stamp + line + '\n' for line in lines)
         for spec in jobs('assurance').values():
             acceptance.check_log(log.encode(), spec, Source())
             for bad in (log.replace('"findings": 0', '"findings": 1'), log.replace('"archives": 2', '"archives": 1'),
                         log.replace('true', 'false'), stamp + lines[0] + '\n', stamp + lines[1] + '\n', log + log,
+                        log.replace(lines[2], ''), log + stamp + 'image finding: linux/amd64: a fixable vulnerability\n',
                         log + stamp + 'finding cratectl_linux_amd64.tar.gz GO-2026-0001 stdlib 1.27.5 7.5\n'):
                 with self.subTest(bad=bad[-90:]), self.assertRaises(EvidenceError):
                     acceptance.check_log(bad.encode(), spec, Source())
@@ -567,8 +570,8 @@ class CampaignAcceptance(unittest.TestCase):
         summarized = ''.join(f'2026-12-19T23:02:11.0Z PASS ctlplne.dev/cratectl/internal/{p} ({s}s): {n} passed, 0 failed, 0 skipped\n'
                              for p, s, n in (('store', '528.46', 307), ('server', '5323.09', 650), ('conformance', '24.73', 3),
                                              ('observability', '6.64', 13)))
-        specs = [s for s in jobs('main').values() if s['kind'] in ('native', 'native-race')]
-        self.assertEqual(len(specs), 4)
+        specs = [s for s in jobs('main').values() if s['kind'] in acceptance.NATIVE_KINDS]
+        self.assertEqual(len(specs), 4 * INTEGRATION_PARTS)
         for spec in specs:
             acceptance.check_log(legacy.encode(), spec, source)
             acceptance.check_log(summarized.encode(), spec, source)
@@ -586,27 +589,59 @@ class CampaignAcceptance(unittest.TestCase):
     def test_native_log_binds_each_test_to_its_package_and_phase(self):
         source = Source()
         packages = ('store', 'server', 'conformance', 'observability')
-        source.native_cases = {(p, 'TestShared') for p in packages} | {('server', 'FuzzMetadata')}
-        specs = {s['kind']: s for s in jobs('main').values() if s['kind'] in ('native', 'native-race')}
+        # Every package has a case in each part, and the server package another one.
+        def named(prefix, part):
+            return next(prefix + str(n) for n in range(100) if integration_part(prefix + str(n)) == part)
+        source.native_cases = {(p, named('TestShared', part)) for p in packages for part in range(1, INTEGRATION_PARTS + 1)}
+        source.native_cases |= {('server', named('FuzzMetadata', part)) for part in range(1, INTEGRATION_PARTS + 1)}
         stamp = '2026-12-21T01:04:02.0Z '
-        lines = [f'--- PASS: {name} (0.10s) [ctlplne.dev/cratectl/internal/{p}]'
-                 for p, name in sorted(source.native_cases)]
-        lines += [f'PASS ctlplne.dev/cratectl/internal/{p} (1.0s): {2 if p == "server" else 1} passed, 0 failed, 0 skipped'
-                  for p in packages]
-        def phase(name, output):
-            return ''.join(stamp + line + '\n' for line in ['##[group]Run make ' + name, *output])
-        normal = phase('integration', lines)
-        race = phase('integration-race', lines)
-        # Each job proves its own pass in full; neither can stand for the other.
-        for kind, good, other in (('native', normal, race), ('native-race', race, normal)):
-            acceptance.check_log(good.encode(), specs[kind], source)
-            for bad in ('', other, good + good, good + other, good.replace(lines[0], ''),
-                        good.replace(lines[0], lines[1]), good.replace('FuzzMetadata', 'TestOther'),
+
+        def phase(name, part):
+            cases = sorted((p, name) for p, name in source.native_cases if integration_part(name) == part)
+            lines = [f'--- PASS: {name} (0.10s) [ctlplne.dev/cratectl/internal/{p}]' for p, name in cases]
+            lines += [f'PASS ctlplne.dev/cratectl/internal/{p} (1.0s): {2 if p == "server" else 1} passed, 0 failed, 0 skipped'
+                      for p in packages]
+            return lines, ''.join(stamp + line + '\n' for line in ['##[group]Run make ' + name, *lines])
+        logs = {(race, part): phase('integration-race' if race else 'integration', part) for race in (False, True) for part in range(1, INTEGRATION_PARTS + 1)}
+        checked = 0
+        for spec in jobs('main').values():
+            if spec['kind'] not in acceptance.NATIVE_KINDS:
+                continue
+            checked += 1
+            own = (spec['kind'] == 'native-race', spec['part'])
+            lines, good = logs[own]
+            acceptance.check_log(good.encode(), spec, source)
+            # Each job proves its own part of its own pass; no other can stand for it.
+            fuzz = named('FuzzMetadata', spec['part'])
+            others = [log for key, (_, log) in logs.items() if key != own]
+            for bad in ('', *others, *(good + other for other in others), good + good, good.replace(lines[0], ''),
+                        good.replace(lines[0], lines[1]), good.replace(fuzz, 'TestOther'),
                         good.replace('2 passed', '1 passed'), good.replace(lines[-1], ''),
                         good.replace('/observability]', '/store]'), good + stamp + lines[0],
                         good + stamp + '--- UNFINISHED: TestOther [ctlplne.dev/cratectl/internal/server]'):
-                with self.subTest(kind=kind, bad=bad[-120:]), self.assertRaises(EvidenceError):
-                    acceptance.check_log(bad.encode(), specs[kind], source)
+                with self.subTest(kind=spec['kind'], part=spec['part'], bad=bad[-120:]), self.assertRaises(EvidenceError):
+                    acceptance.check_log(bad.encode(), spec, source)
+        self.assertEqual(checked, 4 * INTEGRATION_PARTS)
+
+    def test_the_parts_cover_every_integration_test_once(self):
+        workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+        self.assertIn('part: [' + ', '.join(str(n) for n in range(1, INTEGRATION_PARTS + 1)) + ']', workflow)
+        self.assertEqual(workflow.count('INTEGRATION_PART=${{ matrix.part }}'), 2)
+        parts = [integration_tests(n) for n in range(1, INTEGRATION_PARTS + 1)]
+        everything = [name for names in parts for name in names]
+        self.assertEqual(len(everything), len(set(everything)))
+        for package in INTEGRATION_PACKAGES:
+            cases = {name for path in (ROOT / 'internal' / package).glob('*_test.go')
+                     for _, name in acceptance.native_file_cases(package, path.read_text())}
+            self.assertLessEqual(cases, set(everything))
+            for names in parts:
+                # A package without a test in a part would report none.
+                self.assertTrue(cases & set(names), package)
+        # What a shell passes on as one argument.
+        for names in parts:
+            self.assertLess(len('|'.join(names)), 100000)
+        # The parts are of similar size, and so of similar length.
+        self.assertLess(max(map(len, parts)), 1.15 * min(map(len, parts)))
 
     def test_native_cases_follow_build_tags_and_declared_architecture(self):
         body = "func TestHosted(t *testing.T) {}\nfunc FuzzData(f *testing.F) {}\n"
@@ -642,9 +677,12 @@ class CampaignAcceptance(unittest.TestCase):
             log = (f'2026-12-21T00:00:00Z ##[group]Run make {step} BINDIR=.cache/ci-build\n'
                    '2026-12-21T00:00:01Z --- PASS: TestHosted (1.00s) [ctlplne.dev/cratectl/internal/server]\n'
                    '2026-12-21T00:00:02Z PASS ctlplne.dev/cratectl/internal/server (1.00s): 1 passed, 0 failed, 0 skipped\n')
-            self.assertEqual(acceptance.native_outcomes(log, Scoped(), 'arm64', step), [('server', 'TestHosted')])
-            with self.assertRaises(EvidenceError):
-                acceptance.native_outcomes(log, Scoped(), 'amd64', step)
+            part = integration_part('TestHosted')
+            self.assertEqual(acceptance.native_outcomes(log, Scoped(), 'arm64', step, part), [('server', 'TestHosted')])
+            # On amd64 the other test runs too, in this part or in the next.
+            for other in ({part} if integration_part('TestVagrant') == part else {integration_part('TestVagrant')}):
+                with self.assertRaises(EvidenceError):
+                    acceptance.native_outcomes(log, Scoped(), 'amd64', step, other)
 
     def test_editor_log_names_every_tagged_journey_and_client_release(self):
         source = Source()
@@ -776,7 +814,7 @@ class CampaignAcceptance(unittest.TestCase):
         check = bootstrap[bootstrap.index('  swift_version='):bootstrap.index('\nfi\n.cache/postgresql', bootstrap.index('  swift_version='))]
         log = ''.join(f'ok  \tctlplne.dev/cratectl/internal/{p}\t1.0s\n' for p in ('store', 'server', 'conformance'))
         for spec in jobs('main').values():
-            if spec['kind'] not in ('native', 'native-race'):
+            if spec['kind'] not in acceptance.NATIVE_KINDS:
                 continue
             arch = spec['arch']
             cpu = {'amd64': 'x86_64', 'arm64': 'aarch64'}[arch]
