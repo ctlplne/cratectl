@@ -512,9 +512,19 @@
       "conclusion": "success",
       "runner_assigned": true,
       "requested_at": "2026-12-25T01:31:42Z"
+    },
+    {
+      "run_id": 51705126235,
+      "candidate": "1d3eceade0493dea48a40137b31324489de8215a",
+      "event": "workflow_dispatch",
+      "job_id": 159835604938,
+      "job": "Stock CocoaPods and real PostgreSQL (darwin-arm64)",
+      "conclusion": "cancelled",
+      "runner_assigned": false,
+      "requested_at": "2026-12-25T01:54:01Z"
     }
   ],
-  "dropped": 31,
+  "dropped": 32,
   "assigned": 19,
   "effect": "A dropped job runs no step, and it still makes its commit unacceptable, because every run at a candidate must succeed on its first attempt.",
   "observations": [
