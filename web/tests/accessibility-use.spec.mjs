@@ -27,7 +27,9 @@ async function workspace(page,request){
   }
   await page.goto(fixture.base_url+'/console/');await page.getByLabel('Tenant credential',{exact:true}).fill(token);await page.getByRole('button',{name:'Connect to installation',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Repositories',exact:true})).toBeVisible();
-  const show=async view=>{await page.evaluate(view=>{location.hash=view},view+(view==='packages'?'?repository='+longest:''));await expect(page.locator('nav a[aria-current=page]')).toHaveAttribute('href','#'+view);await expect(page.getByText(/^Loading/)).toHaveCount(0);await expect(page.locator('h1')).toHaveCount(1)};
+  // A new view begins at its title. The console moves the focus there once it is drawn.
+  const show=async view=>{const address=view+(view==='packages'?'?repository='+longest:''),moves=await page.evaluate(address=>{const moves=location.hash!=='#'+address;location.hash=address;return moves},address);
+    if(moves)await expect(page.locator('#page-title')).toBeFocused();await expect(page.locator('nav a[aria-current=page]')).toHaveAttribute('href','#'+view);await expect(page.getByText(/^Loading/)).toHaveCount(0);await expect(page.locator('h1')).toHaveCount(1)};
   return {fixture,show};
 }
 // What cannot be reached without scrolling to the side. A table may scroll inside its own region.
@@ -54,7 +56,10 @@ const prepare=page=>page.evaluate(`{const controls0=${controls};(${install})()}`
 async function walk(page,scope,limit=400){
   const start=await page.evaluate(()=>{window.began=document.activeElement;return focusOf()}),stops=start?[start]:[],seen=new Set(stops.map(stop=>stop.id));
   for(const key of ['Tab','Shift+Tab']){
-    for(let n=0;n<limit;n++){await page.keyboard.press(alternate+key);const stop=await page.evaluate(()=>focusOf());if(stop===null||seen.has(stop.id))break;seen.add(stop.id);stops.push(stop)}
+    for(let n=0;n<limit;n++){await page.keyboard.press(alternate+key);let stop=await page.evaluate(()=>focusOf());
+      // A browser can scroll to what has the focus a moment later.
+      for(let again=0;again<10&&stop&&!(stop.seen&&stop.marked);again++){await page.waitForTimeout(100);stop=await page.evaluate(()=>focusOf())}
+      if(stop===null||seen.has(stop.id))break;seen.add(stop.id);stops.push(stop)}
     await page.evaluate(()=>window.began.focus());
   }
   const needed=await page.evaluate(scope=>controlsOf(scope).map(element=>{window.known??=new Map();if(!window.known.has(element))window.known.set(element,window.known.size+1);return {id:window.known.get(element),name:nameOf(element)}}),scope);
