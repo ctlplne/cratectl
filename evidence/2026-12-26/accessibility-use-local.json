@@ -1,0 +1,20 @@
+{
+ "date": "2026-12-26",
+ "candidate": "The commit that adds this file",
+ "platform": "macOS 27.2 arm64; Chromium and WebKit on macOS, Firefox on Linux arm64 in a container",
+ "before": "The console was scanned with axe in more than 200 states, and one journey tried the keyboard on one dialog. Nothing checked what WCAG 2.2 AA asks of the use of a page.",
+ "tests": {
+  "web/tests/accessibility-use.spec.mjs, views": "Passed in the three engines. In each of the 15 views Tab reaches every control in the order of the page. The focus is always marked with at least two pixels, is not covered, and no box around it cuts the mark off. No view scrolls to the side at 320 pixels or at a zoom of 200 percent, also with a repository name of 63 characters and a path of 150, and wider spacing of the text cuts nothing off. axe finds nothing at a zoom of 200 percent.",
+  "web/tests/accessibility-use.spec.mjs, dialogs": "Passed in the three engines. Every dialog that a button opens, 23 with the data of the test, takes the focus, keeps it, closes with Escape and gives the focus back. None scrolls to the side at 320 pixels.",
+  "web/unit/styles.test.mjs": "Passed. Borders of controls, the mark of the focus and the current view have a contrast of at least 3 on every ground, and the styles neither change the order of the page nor lock its orientation."
+ },
+ "found": {
+  "DEFECT.0306": "Text areas, dialogs and areas that scroll had no clear mark when the keyboard reached them. Firefox and Chromium stop at such areas, and WebKit does not.",
+  "DEFECT.0307": "At 320 pixels long names of repositories, paths and an example were cut off at the edge of their panel."
+ },
+ "list": "docs/qualification/accessibility.md names each of the 55 criteria and what checks it.",
+ "limits": [
+  "No person who depends on a screen reader has tried the console.",
+  "GitHub has not run it yet."
+ ]
+}

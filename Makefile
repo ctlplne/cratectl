@@ -107,7 +107,7 @@ console:
 	python3 scripts/build_console.py
 console-check:
 	python3 scripts/build_console.py --check
-	node --test web/unit/client.test.mjs
+	node --test web/unit/client.test.mjs web/unit/styles.test.mjs
 # INTEGRATION_SKIP names journeys a platform cannot run natively; CI records
 # them as not run there (scripts/ci/evidence_summary.py). Empty runs all.
 INTEGRATION_SKIP ?=

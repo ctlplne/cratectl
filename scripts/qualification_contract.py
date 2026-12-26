@@ -14,7 +14,7 @@ CURRENT_SCHEMA = 23
 CURRENT_TENANT_TABLES = 102
 
 # A focused run must select exactly one test and its own browser proof.
-CONSOLE_TEST_COUNT = 27
+CONSOLE_TEST_COUNT = 29
 CONSOLE_FOCUSED_SPECS = {
     'repair': 'zzzz-repair.spec.mjs',
     'retention': 'zzzzzz-retention.spec.mjs',

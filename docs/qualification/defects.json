@@ -3106,6 +3106,26 @@
       "repair": "The search keeps its room, and the list goes to the next line. The pagination journey checks the button at five widths with the longest name.",
       "replay": "evidence/2026-12-26/console-amd64-trial.json",
       "limits": "Found with other fonts than the ones on GitHub."
+    },
+    {
+      "id": "DEFECT.0306",
+      "summary": "In the console text areas, dialogs and areas that scroll had no clear mark when the keyboard reached them.",
+      "state": "repaired and replayed locally",
+      "candidate": "e957f896a773c1b23aba0f88835c2050bdbd62e6",
+      "first_failure": "evidence/2026-12-26/accessibility-use-local.json",
+      "repair": "One rule marks the focus on everything, inside the edge where a box would cut it off. A journey checks it in every view and dialog.",
+      "replay": "evidence/2026-12-26/accessibility-use-local.json",
+      "limits": "Which areas the keyboard reaches differs between browsers."
+    },
+    {
+      "id": "DEFECT.0307",
+      "summary": "At a width of 320 pixels long repository names and paths were cut off in the Packages view and its dialogs.",
+      "state": "repaired and replayed locally",
+      "candidate": "e957f896a773c1b23aba0f88835c2050bdbd62e6",
+      "first_failure": "evidence/2026-12-26/accessibility-use-local.json",
+      "repair": "Long words break everywhere but in tables, which scroll. A journey checks every view and dialog with the longest name.",
+      "replay": "evidence/2026-12-26/accessibility-use-local.json",
+      "limits": "None known."
     }
   ]
 }

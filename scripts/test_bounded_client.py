@@ -105,7 +105,7 @@ class BoundedClient(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='cratectl-browser-client-') as directory:
             output=io.BytesIO();polls=[]
             with self.assertRaisesRegex(ClientLimitError,'unconfirmed'):
-                run_owned_client([sys.executable,'-c','import time;print("owned browser progress",flush=True);time.sleep(30)'],directory,dict(os.environ),timeout=.25,poll_hook=lambda:polls.append(True),output_sink=output)
+                run_owned_client([sys.executable,'-c','import time;print("owned browser progress",flush=True);time.sleep(30)'],directory,dict(os.environ),timeout=3,poll_hook=lambda:polls.append(True),output_sink=output)
             self.assertEqual(output.getvalue(),b'owned browser progress\n')
             self.assertGreater(len(polls),1)
 

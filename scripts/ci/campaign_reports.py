@@ -74,7 +74,7 @@ CONTRACTS = {'maven_cache_contract': safe_maven_cache_contract, 'gradle_contract
 # four checks against the live registry (196 before). The private gallery
 # proofs add 4 for JetBrains, 3 for VSIX and 3 for Agent Plugins. Ending
 # sign-in sessions adds one (f58e73f9).
-CONSOLE_CHECKS = 217
+CONSOLE_CHECKS = 221
 # scripts/conformance_service.py: 13 checks, and 5 for each of the two services.
 SERVICE_CHECKS = 23
 BROWSER_TEST = re.compile(rb'^test\(', re.M)

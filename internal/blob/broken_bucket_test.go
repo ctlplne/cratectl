@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -23,24 +24,32 @@ func TestABrokenBucketIsNotADamagedObject(t *testing.T) {
 	keys := &crypt.Keyring{Current: "k1", Keys: map[string][]byte{"k1": bytes.Repeat([]byte{1}, 32)}}
 	for name, sealing := range map[string]*crypt.Keyring{"plain": nil, "sealed": keys} {
 		t.Run(name, func(t *testing.T) {
-			var held []byte
-			cut, digest := 0, crypt.Digest(plain)
+			// A request can still be answered when its client has gone on, so each
+			// takes what the bucket holds at that moment.
+			type bucket struct {
+				held []byte
+				cut  int
+			}
+			var state atomic.Pointer[bucket]
+			digest := crypt.Digest(plain)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.Method == http.MethodPut {
-					held, _ = io.ReadAll(r.Body)
+					body, _ := io.ReadAll(r.Body)
+					state.Store(&bucket{held: body})
 					return
 				}
-				if held == nil {
+				now := state.Load()
+				if now == nil {
 					w.WriteHeader(404)
 					return
 				}
-				w.Header().Set("Content-Length", fmt.Sprint(len(held)))
-				if r.Method == http.MethodGet && cut > 0 {
-					_, _ = w.Write(held[:cut])
+				w.Header().Set("Content-Length", fmt.Sprint(len(now.held)))
+				if r.Method == http.MethodGet && now.cut > 0 {
+					_, _ = w.Write(now.held[:now.cut])
 					panic(http.ErrAbortHandler)
 				}
 				if r.Method == http.MethodGet {
-					_, _ = w.Write(held)
+					_, _ = w.Write(now.held)
 				}
 			}))
 			defer server.Close()
@@ -72,19 +81,23 @@ func TestABrokenBucketIsNotADamagedObject(t *testing.T) {
 					t.Error(why, "a read says", err)
 				}
 			}
+			held := state.Load().held
 			check("whole", "verified", false)
-			for _, cut = range []int{5, 70, 70 << 10, len(held) - 1} {
+			for _, cut := range []int{5, 70, 70 << 10, len(held) - 1} {
+				state.Store(&bucket{held: held, cut: cut})
 				check(fmt.Sprint("cut after ", cut), "io_error", false)
 			}
-			cut = 0
+			state.Store(&bucket{held: held})
 			if sealing != nil {
 				s.SetRemote(remote, &crypt.Keyring{Current: "k2", Keys: map[string][]byte{"k2": bytes.Repeat([]byte{2}, 32)}})
 				check("without its key", "io_error", false)
 				s.SetRemote(remote, sealing)
 			}
-			held[len(held)/2] ^= 1
+			other := bytes.Clone(held)
+			other[len(other)/2] ^= 1
+			state.Store(&bucket{held: other})
 			check("other bytes", "corrupt", true)
-			held[len(held)/2] ^= 1
+			state.Store(&bucket{held: held})
 			check("whole again", "verified", false)
 		})
 	}

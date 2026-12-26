@@ -75,7 +75,7 @@ try:
     initial=dict(env,CRATECTL_OWNER_DSN=database_dsn(env['CRATECTL_OWNER_DSN']),CRATECTL_DSN=database_dsn(env['CRATECTL_DSN']))
     owner_config=private('database.json',{'owner':initial['CRATECTL_OWNER_DSN'],'runtime':initial['CRATECTL_DSN']})
     receipt=json.loads(command([BIN/'cratectld','init','--directory',PRIVATE/'installation','--tenant','console-a'],initial))
-    for identity,tenant,role in [('reader','console-a','reader'),('writer','console-a','writer'),('repair-admin','console-a','admin'),('schedule-admin','console-a','admin'),('schedule-recovery','console-a','admin'),('retention-admin','console-a','admin'),('retention-recovery','console-a','admin'),('retention-auto-admin','console-a','admin'),('retention-auto-recovery','console-a','admin'),('hold-admin','console-a','admin'),('hold-recovery','console-a','admin'),('case-admin','console-a','admin'),('case-recovery','console-a','admin'),('matter-admin','console-a','admin'),('matter-approver','console-a','admin'),('matter-recovery','console-a','admin'),('native-admin','console-a','admin'),('native-reader','console-a','reader'),('native-writer','console-a','writer'),('nuget-admin','console-a','admin'),('nuget-reader','console-a','reader'),('helm-admin','console-a','admin'),('helm-reader','console-a','reader'),('staging-admin','console-a','admin'),('cas-admin','console-a','admin'),('go-export-admin','console-a','admin'),('credential-admin','console-a','admin'),('credential-target','console-a','reader'),('credential-grace','console-a','reader'),('gallery-admin','console-galleries','admin'),('other','console-b','admin')]:
+    for identity,tenant,role in [('reader','console-a','reader'),('writer','console-a','writer'),('repair-admin','console-a','admin'),('schedule-admin','console-a','admin'),('schedule-recovery','console-a','admin'),('retention-admin','console-a','admin'),('retention-recovery','console-a','admin'),('retention-auto-admin','console-a','admin'),('retention-auto-recovery','console-a','admin'),('hold-admin','console-a','admin'),('hold-recovery','console-a','admin'),('case-admin','console-a','admin'),('case-recovery','console-a','admin'),('matter-admin','console-a','admin'),('matter-approver','console-a','admin'),('matter-recovery','console-a','admin'),('native-admin','console-a','admin'),('native-reader','console-a','reader'),('native-writer','console-a','writer'),('nuget-admin','console-a','admin'),('nuget-reader','console-a','reader'),('helm-admin','console-a','admin'),('helm-reader','console-a','reader'),('staging-admin','console-a','admin'),('cas-admin','console-a','admin'),('go-export-admin','console-a','admin'),('credential-admin','console-a','admin'),('credential-target','console-a','reader'),('credential-grace','console-a','reader'),('gallery-admin','console-galleries','admin'),('views-admin','console-views','admin'),('other','console-b','admin')]:
         command([BIN/'cratectld','provision','--tenant',tenant,'--actor',identity,'--role',role,'--token-file',PRIVATE/(identity+'.token')],initial)
     install=PRIVATE/'installation'
     fixture={'run':RUN,'base_url':base,'root':str(ROOT),'binary_directory':str(BIN),'private':str(PRIVATE),'owner_config':str(owner_config),'admin_token':str(install/'admin.token'),'worker_token':str(install/'worker.token'),'reader_token':str(PRIVATE/'reader.token'),'writer_token':str(PRIVATE/'writer.token'),'other_token':str(PRIVATE/'other.token'),'repair_admin_token':str(PRIVATE/'repair-admin.token'),'schedule_admin_token':str(PRIVATE/'schedule-admin.token'),'schedule_recovery_token':str(PRIVATE/'schedule-recovery.token')}
@@ -121,7 +121,7 @@ try:
     command([ROOT/'.cache/postgresql-16.15-install/bin/psql','-X','-v','ON_ERROR_STOP=1','-At','-c','INSERT INTO cratectl_private.tokens(hash,tenant,actor,role,expires_at,created_by,description) VALUES '+','.join(rows)],dict(pgenv,PGDATABASE=database))
     # The operator journey needs a blank console-a, whatever order the files run
     # in, so the gallery journeys publish in a tenant of their own.
-    fixture.update(gallery_admin_token=str(PRIVATE/'gallery-admin.token'))
+    fixture.update(gallery_admin_token=str(PRIVATE/'gallery-admin.token'),views_admin_token=str(PRIVATE/'views-admin.token'))
     if args.workflow in ('agent-plugins','all'):
         plugin=io.BytesIO()
         with zipfile.ZipFile(plugin,'w',compression=zipfile.ZIP_DEFLATED) as archive:
@@ -166,10 +166,11 @@ try:
     browser_env=dict(runtime_env,CRATECTL_CONSOLE_FIXTURE_JSON=str(fixture_path),PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'.cache/playwright-browsers'),CRATECTL_CONSOLE_BROWSER=args.browser,PLAYWRIGHT_JSON_OUTPUT_NAME=str(PRIVATE/'browser-results.json'))
     # The full suite runs in order, in batches that a slow browser finishes within
     # the owned client bound. The reclamation journeys inventory everything that
-    # earlier workflows stored, so they come last.
+    # earlier workflows stored, so they come last. The journey through every view and
+    # dialog with the keyboard takes minutes by itself.
     reclaim = [CONSOLE_FOCUSED_SPECS[key] for key in ('staging-reclaim', 'cas-reclaim')]
-    specs = [path.name for path in sorted((ROOT/'web/tests').glob('*.spec.mjs')) if path.name not in reclaim]
-    batches=[['tests/'+name for name in names] for names in [*(specs[at:at+8] for at in range(0,len(specs),8)),reclaim]] if args.workflow=='all' else [[CONSOLE_FOCUSED_SPECS[args.workflow]]]
+    specs = [path.name for path in sorted((ROOT/'web/tests').glob('*.spec.mjs')) if path.name not in reclaim and path.name != 'accessibility-use.spec.mjs']
+    batches=[['tests/'+name for name in names] for names in [['accessibility-use.spec.mjs'],*(specs[at:at+6] for at in range(0,len(specs),6)),reclaim]] if args.workflow=='all' else [[CONSOLE_FOCUSED_SPECS[args.workflow]]]
     report={'stats':{key:0 for key in ['expected','unexpected','skipped','flaky']}}
     for n,batch in enumerate(batches):
         output=PRIVATE/f'browser-results-{n}.json'
@@ -192,6 +193,7 @@ try:
         ('retention_schedule_browser','retention-schedule-browser-proof.json'),('retention_browser','retention-browser-proof.json'),
         ('schedule_browser','schedule-browser-proof.json'),('repair_browser','repair-browser-proof.json'),
         ('source_configuration_browser','source-configuration-browser-proof.json'),('lifecycle_browser','lifecycle-browser-proof.json'),
+        ('accessibility_views_browser','accessibility-views-browser-proof.json'),('accessibility_dialogs_browser','accessibility-dialogs-browser-proof.json'),
         ('schema_browser','schema-browser-proof.json'),('pagination_browser','pagination-browser-proof.json'),('browser','browser-proof.json')]
     for key,filename in proofs:
         proof=json.loads((PRIVATE/filename).read_text());result[key]=proof;checks.extend(proof['checks'])

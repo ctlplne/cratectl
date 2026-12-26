@@ -35,6 +35,15 @@ systems.
   well: a source setting that was changed right after its form had appeared was lost
   without a word (DEFECT.0304). Three more faults were found on the way (DEFECT.0296,
   DEFECT.0298, DEFECT.0305).
+- **[The console with the keyboard, narrow and zoomed](evidence/2026-12-26/accessibility-use-local.json).** A new journey goes through
+  every view and dialog in three engines. It found areas without a mark for the focus
+  (DEFECT.0306) and names that were cut off on a narrow screen (DEFECT.0307).
+  [A list](docs/qualification/accessibility.md) names each criterion of WCAG 2.2 A and AA and what checks it.
+  Local evidence only.
+- The campaign at `e957f89` stopped after four minutes, because the fake bucket of a new
+  test shared data between two threads. The product was not at fault. By then the console
+  had passed in every engine on both architectures, and so had macOS, the systemd
+  services, the offline media and the scans of the images.
 - The first campaign at `84c28a1` stopped at that console and at a test of live backups
   that compared two moments. Everything else passed, with macOS, both halves of the
   integration suite, the scan of the images and media with the newer PostgreSQL image
